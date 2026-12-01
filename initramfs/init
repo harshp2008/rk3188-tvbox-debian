@@ -1,8 +1,18 @@
 #!/bin/sh
-# /init of the RK3188 first-test initramfs (busybox ash).
-# Built and checked on the laptop only. Read-only towards all storage except
-# that it mounts (read-only) an SD/USB filesystem labelled "rootfs" if present.
-# It never touches the box's internal eMMC (that controller is disabled in the DT).
+# /init of the RK3188 test-2 initramfs (busybox ash).
+# Built and checked on the laptop only. It never touches the box's internal
+# eMMC (that controller is disabled in the DT). It writes ONLY to a filesystem
+# labelled "rootfs" on a USB stick or SD card, and only on the very first boot
+# of a freshly written Debian image (to finish the package installation).
+#
+# Stages (each prints a line starting with "[init]"):
+#   1. diagnostics (kernel, CPU, memory, regulators, network, last dmesg lines)
+#   2. USB gadget on the micro-USB OTG port: usb0 = 192.168.7.2/24 (laptop
+#      192.168.7.1), ttyGS0 = serial console over the same cable
+#   3. Ethernet eth0: wait for a cable, DHCP
+#   4. look for LABEL=rootfs on sda1, sda2, sda, mmcblk0p1 (20 s)
+#   5. first boot only: run the Debian second stage natively (long!)
+#   6. switch_root to /sbin/init (systemd) - or a busybox shell on failure
 
 export PATH=/sbin:/bin:/usr/sbin:/usr/bin
 umask 022
@@ -17,20 +27,21 @@ mount -t tmpfs tmpfs /run
 echo 8 > /proc/sys/kernel/printk
 
 say() { echo "[init] $*"; }
+hr() { echo "=================================================="; }
 
 echo
-echo "=================================================="
+hr
 echo " RK3188 test kernel: up"
-echo "=================================================="
+hr
 cat /etc/os-release
 echo "--- uname -a"
 uname -a
 echo "--- /proc/cmdline"
 cat /proc/cmdline
-echo "--- /proc/cpuinfo"
-cat /proc/cpuinfo
-echo "--- /proc/meminfo (first lines)"
-head -n 6 /proc/meminfo
+echo "--- CPU / memory"
+grep -E '^(model name|Processor)' /proc/cpuinfo | head -n 1
+grep -c '^processor' /proc/cpuinfo
+head -n 3 /proc/meminfo
 echo "--- regulators (name / microvolts / state)"
 for r in /sys/class/regulator/regulator.*; do
 	[ -e "$r/name" ] || continue
@@ -38,39 +49,96 @@ for r in /sys/class/regulator/regulator.*; do
 done
 echo "--- network interfaces"
 ip link
-echo "--- dmesg | tail -n 40"
-dmesg | tail -n 40
-echo "=================================================="
+echo "--- dmesg: Ethernet / MDIO / USB lines"
+dmesg | grep -i -E 'emac|mdio|phy|dwc2|usb|udc|gadget' | tail -n 40
+hr
+
+# ---------------------------------------------------------------- USB gadget
+# configfs composite gadget on the OTG controller (10180000, dr_mode =
+# "peripheral" in the DT): CDC-ECM (network) + CDC-ACM (serial).
+# Linux laptops bind cdc_ether + cdc_acm with no driver install.
+GADGET=/sys/kernel/config/usb_gadget/rk3188
+gadget_up() {
+	mkdir -p /sys/kernel/config
+	mountpoint -q /sys/kernel/config || mount -t configfs configfs /sys/kernel/config || {
+		say "gadget: cannot mount configfs (kernel without CONFIG_CONFIGFS_FS?)"
+		return 1
+	}
+	if [ ! -d /sys/kernel/config/usb_gadget ]; then
+		say "gadget: no /sys/kernel/config/usb_gadget (kernel without CONFIG_USB_CONFIGFS?)"
+		return 1
+	fi
+	UDC=$(ls /sys/class/udc 2>/dev/null | head -n 1)
+	if [ -z "$UDC" ]; then
+		say "gadget: no USB device controller in /sys/class/udc (dwc2 10180000.usb not in peripheral mode?)"
+		dmesg | grep -i -E '10180000|dwc2' | tail -n 10
+		return 1
+	fi
+	mkdir -p "$GADGET" || return 1
+	echo 0x1d6b > "$GADGET/idVendor"	# Linux Foundation
+	echo 0x0104 > "$GADGET/idProduct"	# Multifunction Composite Gadget
+	echo 0x0100 > "$GADGET/bcdDevice"
+	echo 0x0200 > "$GADGET/bcdUSB"
+	echo 0xEF > "$GADGET/bDeviceClass"	# misc / IAD: lets hosts bind both functions
+	echo 0x02 > "$GADGET/bDeviceSubClass"
+	echo 0x01 > "$GADGET/bDeviceProtocol"
+	mkdir -p "$GADGET/strings/0x409"
+	echo 0200000000de > "$GADGET/strings/0x409/serialnumber"
+	echo "rk3188-box" > "$GADGET/strings/0x409/manufacturer"
+	echo "RK3188 KIUI box (ECM network + ACM console)" > "$GADGET/strings/0x409/product"
+	mkdir -p "$GADGET/configs/c.1/strings/0x409"
+	echo "ECM + ACM" > "$GADGET/configs/c.1/strings/0x409/configuration"
+	echo 0xC0 > "$GADGET/configs/c.1/bmAttributes"	# self-powered
+	echo 2 > "$GADGET/configs/c.1/MaxPower"
+	# fixed, locally administered MACs so the laptop sees the same interface
+	mkdir -p "$GADGET/functions/ecm.usb0"
+	echo 02:00:00:00:00:01 > "$GADGET/functions/ecm.usb0/dev_addr"
+	echo 02:00:00:00:00:02 > "$GADGET/functions/ecm.usb0/host_addr"
+	mkdir -p "$GADGET/functions/acm.GS0"
+	ln -s "$GADGET/functions/ecm.usb0" "$GADGET/configs/c.1/" 2>/dev/null
+	ln -s "$GADGET/functions/acm.GS0" "$GADGET/configs/c.1/" 2>/dev/null
+	echo "$UDC" > "$GADGET/UDC" || { say "gadget: binding to $UDC failed"; return 1; }
+	IFN=$(cat "$GADGET/functions/ecm.usb0/ifname" 2>/dev/null)
+	[ -n "$IFN" ] || IFN=usb0
+	ip addr add 192.168.7.2/24 dev "$IFN"
+	ip link set "$IFN" up
+	say "gadget: UDC $UDC bound; $IFN = 192.168.7.2/24 (laptop side: 192.168.7.1/24); serial console on /dev/ttyGS0"
+	return 0
+}
+gadget_up || say "gadget: NOT available (see the lines above)"
 
 # ---------------------------------------------------------------- Ethernet
 if [ -e /sys/class/net/eth0 ]; then
-	say "eth0 found, bringing it up"
+	say "eth0 found (EMAC + PHY OK), bringing it up"
 	ip link set eth0 up
 	i=0
-	while [ "$i" -lt 10 ]; do
+	while [ "$i" -lt 8 ]; do
 		[ "$(cat /sys/class/net/eth0/carrier 2>/dev/null)" = "1" ] && break
 		sleep 1
 		i=$((i + 1))
 	done
-	say "eth0 carrier=$(cat /sys/class/net/eth0/carrier 2>/dev/null) after ${i}s"
-	say "trying DHCP (udhcpc, 5 tries)"
-	if udhcpc -i eth0 -n -q -t 5 -T 3 -s /usr/share/udhcpc/default.script; then
-		say "DHCP OK"
+	if [ "$(cat /sys/class/net/eth0/carrier 2>/dev/null)" = "1" ]; then
+		say "eth0 link up after ${i}s; trying DHCP (udhcpc, 3 tries)"
+		if udhcpc -i eth0 -n -q -t 3 -T 3 -s /usr/share/udhcpc/default.script; then
+			say "DHCP OK"
+		else
+			say "DHCP failed (no server answered)"
+		fi
+		ip addr show eth0
 	else
-		say "DHCP failed (no cable, no server, or the PHY is not powered)"
+		say "eth0: no link after ${i}s (no cable?) - skipping DHCP"
 	fi
-	ip addr show eth0
-	ip route
 else
-	say "no eth0 (EMAC driver did not probe: see dmesg | grep -i -e emac -e phy)"
+	say "no eth0: EMAC/PHY did not probe. Check: dmesg | grep -i -e emac -e mdio -e phy"
 fi
-# telnetd is in busybox but NOT started (no password!). Only on a trusted LAN,
-# by hand:  telnetd -l /bin/sh -p 23     (default OFF on purpose)
+# telnetd is in busybox but NOT started (no password!).
 
 # ---------------------------------------------------------------- root filesystem
-# Accept ONLY /dev/mmcblk0p1 (SD card) or /dev/sda1 (USB stick) with the label "rootfs".
+CANDIDATES="/dev/sda1 /dev/sda2 /dev/sda /dev/mmcblk0p1"
+WAIT=20
+
 find_rootfs() {
-	for dev in /dev/mmcblk0p1 /dev/sda1; do
+	for dev in $CANDIDATES; do
 		[ -b "$dev" ] || continue
 		if blkid "$dev" 2>/dev/null | grep -q 'LABEL="rootfs"'; then
 			echo "$dev"
@@ -80,47 +148,144 @@ find_rootfs() {
 	return 1
 }
 
-say "looking for a filesystem labelled 'rootfs' on /dev/mmcblk0p1 or /dev/sda1 (up to 10 s)"
+why_not() {
+	for dev in $CANDIDATES; do
+		if [ ! -b "$dev" ]; then
+			say "  $dev: no such block device"
+		else
+			b=$(blkid "$dev" 2>/dev/null)
+			if [ -z "$b" ]; then
+				say "  $dev: present, but no filesystem signature found"
+			else
+				say "  $dev: present, but not labelled rootfs: $b"
+			fi
+		fi
+	done
+}
+
+usb_report() {
+	echo "--- USB devices (lsusb)"
+	lsusb 2>/dev/null || echo "(lsusb failed)"
+	echo "--- /sys/bus/usb/devices (product names)"
+	for d in /sys/bus/usb/devices/*; do
+		[ -e "$d/idVendor" ] || continue
+		echo "$(basename "$d") $(cat "$d/idVendor"):$(cat "$d/idProduct") $(cat "$d/product" 2>/dev/null)"
+	done
+	echo "--- dmesg: USB / SCSI lines"
+	dmesg | grep -i -E 'usb|dwc2|scsi|sd [0-9]|sd[a-z]|uas|storage' | tail -n 40
+	echo "--- /proc/partitions"
+	cat /proc/partitions
+}
+
+say "looking for a filesystem labelled 'rootfs' on: $CANDIDATES (up to $WAIT s)"
 say "press ENTER within that time to stay in this initramfs shell instead"
 ROOTDEV=""
 stay=0
 i=0
-while [ "$i" -lt 10 ]; do
+while [ "$i" -lt "$WAIT" ]; do
 	ROOTDEV=$(find_rootfs) && break
 	if read -t 1 -r _ 2>/dev/null; then
 		stay=1
 		break
 	fi
 	i=$((i + 1))
+	[ $((i % 5)) = 0 ] && say "  still waiting for the USB stick / SD card (${i}s)"
 done
-echo "--- block devices"
-cat /proc/partitions
 
-if [ "$stay" = 0 ] && [ -n "$ROOTDEV" ]; then
-	say "found rootfs on $ROOTDEV, mounting read-only"
-	mkdir -p /newroot
-	if mount -o ro "$ROOTDEV" /newroot; then
-		if [ -x /newroot/sbin/init ] || [ -L /newroot/sbin/init ]; then
-			say "switching to $ROOTDEV:/sbin/init"
-			for d in dev proc sys run; do
-				[ -d "/newroot/$d" ] && mount --move "/$d" "/newroot/$d"
-			done
-			exec switch_root /newroot /sbin/init
-			say "switch_root FAILED"
-		else
-			say "$ROOTDEV has no /sbin/init, not switching"
-			umount /newroot
-		fi
-	else
-		say "mount of $ROOTDEV failed"
+# first boot of a freshly written image: debootstrap --foreign left its
+# second stage in /debootstrap. Run it natively on this CPU (needs rw).
+first_boot() {
+	R=/newroot
+	LOG=$R/var/log/rk3188-first-boot.log
+	hr
+	say "FIRST BOOT of this Debian image: configuring all packages natively."
+	say "This takes a long time on the RK3188 (expect 20-60 minutes)."
+	say "Do NOT power off. Progress is shown here and logged to /var/log/rk3188-first-boot.log"
+	hr
+	mount -o remount,rw "$R" || { say "first boot: cannot remount $ROOTDEV read-write"; return 1; }
+	if [ -s "$R/etc/rk3188-build-date" ]; then
+		date -s "$(cat "$R/etc/rk3188-build-date")" >/dev/null 2>&1 && say "clock set to the image build date: $(date)"
 	fi
-elif [ "$stay" = 1 ]; then
+	mount --bind /dev "$R/dev"
+	mkdir -p "$R/dev/pts"
+	mount -t devpts devpts "$R/dev/pts"
+	mount -t tmpfs tmpfs "$R/run"
+	rc=0
+	if [ -e "$R/debootstrap/debootstrap" ]; then
+		say "step 1/2: debootstrap --second-stage (unpacks and configures every package)"
+		rm -f /tmp/stage2.rc
+		( chroot "$R" /debootstrap/debootstrap --second-stage; echo $? > /tmp/stage2.rc ) 2>&1 | tee -a "$LOG"
+		rc=$(cat /tmp/stage2.rc 2>/dev/null)
+		[ "$rc" = 0 ] && say "step 1/2 OK"
+	fi
+	if [ "$rc" = 0 ] && [ ! -e "$R/var/lib/rk3188/firstboot-done" ]; then
+		say "step 2/2: /usr/local/sbin/rk3188-firstboot (network, ssh, getty, samba, apt sources)"
+		mountpoint -q "$R/proc" || mount -t proc proc "$R/proc"
+		mountpoint -q "$R/sys" || mount -t sysfs sysfs "$R/sys"
+		rm -f /tmp/stage2.rc
+		( chroot "$R" /usr/local/sbin/rk3188-firstboot; echo $? > /tmp/stage2.rc ) 2>&1 | tee -a "$LOG"
+		rc=$(cat /tmp/stage2.rc 2>/dev/null)
+		[ "$rc" = 0 ] && say "step 2/2 OK"
+	fi
+	umount "$R/run" 2>/dev/null
+	umount "$R/dev/pts" 2>/dev/null
+	umount "$R/dev" 2>/dev/null
+	umount "$R/proc" 2>/dev/null
+	umount "$R/sys" 2>/dev/null
+	sync
+	if [ "$rc" != 0 ]; then
+		say "FIRST BOOT FAILED (exit code ${rc:-unknown}). Log: /newroot/var/log/rk3188-first-boot.log"
+		say "Staying in the initramfs; $ROOTDEV stays mounted read-write on /newroot."
+		return 1
+	fi
+	mount -o remount,ro "$R"
+	say "first boot finished OK"
+	return 0
+}
+
+if [ "$stay" = 1 ]; then
 	say "staying in the initramfs (ENTER pressed)"
+elif [ -z "$ROOTDEV" ]; then
+	say "NO filesystem labelled 'rootfs' found after ${WAIT}s. Why:"
+	why_not
+	usb_report
+	say "hints: no USB devices above = host port not powered / PHY problem;"
+	say "       a USB device but no sdX = usb-storage/SCSI problem; sdX but no label = wrong image"
 else
-	say "no filesystem labelled 'rootfs' found"
+	say "found rootfs on $ROOTDEV ($(blkid "$ROOTDEV" 2>/dev/null))"
+	mkdir -p /newroot
+	if ! mount -t ext4 -o ro "$ROOTDEV" /newroot; then
+		say "mount of $ROOTDEV (ext4, read-only) FAILED"
+		dmesg | grep -i -E 'ext4|sd[a-z]' | tail -n 10
+	else
+		say "mounted $ROOTDEV read-only on /newroot"
+		ok=1
+		if [ -e /newroot/debootstrap/debootstrap ] || \
+		   { [ -x /newroot/usr/local/sbin/rk3188-firstboot ] && [ ! -e /newroot/var/lib/rk3188/firstboot-done ]; }; then
+			first_boot || ok=0
+		fi
+		if [ "$ok" = 1 ]; then
+			if [ -x /newroot/sbin/init ] || [ -L /newroot/sbin/init ]; then
+				say "switching to $ROOTDEV:/sbin/init ($(readlink /newroot/sbin/init 2>/dev/null || echo file))"
+				for d in dev proc sys run; do
+					[ -d "/newroot/$d" ] && mount --move "/$d" "/newroot/$d"
+				done
+				exec switch_root /newroot /sbin/init
+				say "switch_root FAILED"
+			else
+				say "$ROOTDEV has no /sbin/init, not switching"
+				umount /newroot
+			fi
+		fi
+	fi
 fi
 
 # ---------------------------------------------------------------- shell
+# serial console + a second shell on the USB ACM port (if the gadget is up)
+if [ -c /dev/ttyGS0 ]; then
+	say "also starting a shell on /dev/ttyGS0 (laptop: screen /dev/ttyACM0)"
+	( while true; do setsid sh -c 'exec /bin/sh -l </dev/ttyGS0 >/dev/ttyGS0 2>&1'; sleep 1; done ) &
+fi
 say "starting a busybox shell on the console (exit restarts it)"
 while true; do
 	setsid cttyhack /bin/sh -l
