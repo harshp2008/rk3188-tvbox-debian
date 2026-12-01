@@ -152,7 +152,9 @@ class TestOutImages(unittest.TestCase):
         sums = os.path.join(out, "SHA256SUMS")
         if not os.path.exists(sums):
             raise unittest.SkipTest("out/ not built yet")
-        for line in open(sums):
+        with open(sums) as f:
+            lines = f.read().splitlines()
+        for line in lines:
             digest, name = line.split()
             name = name.lstrip("*")
             with open(os.path.join(out, name), "rb") as f:

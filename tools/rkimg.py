@@ -204,18 +204,22 @@ def build_android(kernel, ramdisk, second=b"", meta=None, header_page=None, id_b
 
 
 # ----------------------------------------------------------------- CLI
+def _read(path):
+    with open(path, "rb") as f:
+        return f.read()
+
+
 def _write_checked(path, data):
     tmp = path + ".tmp"
     with open(tmp, "wb") as f:
         f.write(data)
     os.replace(tmp, path)
-    with open(path, "rb") as f:
-        if f.read() != data:
-            raise RkImgError("read-back of %s differs" % path)
+    if _read(path) != data:
+        raise RkImgError("read-back of %s differs" % path)
 
 
 def cmd_info(a):
-    data = open(a.file, "rb").read()
+    data = _read(a.file)
     print("file: %s  size %d  sha256 %s" % (a.file, len(data), hashlib.sha256(data).hexdigest()))
     if data[:4] == KRNL_MAGIC:
         i = parse_krnl(data)
@@ -256,7 +260,7 @@ def cmd_info(a):
 
 
 def cmd_unpack_krnl(a):
-    data = open(a.file, "rb").read()
+    data = _read(a.file)
     i = parse_krnl(data)
     if i["crc_stored"] != i["crc_calc"]:
         raise RkImgError("CRC mismatch in input")
@@ -271,11 +275,11 @@ def cmd_unpack_krnl(a):
 
 
 def cmd_pack_krnl(a):
-    payload = open(a.payload, "rb").read()
+    payload = _read(a.payload)
     out = build_krnl(payload, a.pad_to, a.partition_size, a.margin)
     verify_krnl_bytes(out, a.partition_size, a.margin)
     _write_checked(a.out, out)
-    verify_krnl_bytes(open(a.out, "rb").read(), a.partition_size, a.margin)
+    verify_krnl_bytes(_read(a.out), a.partition_size, a.margin)
     content = 12 + len(payload)
     print("packed %s: content %d bytes, file %d bytes, crc %08x, sha256 %s"
           % (a.out, content, len(out), rkcrc32(payload), hashlib.sha256(out).hexdigest()))
@@ -285,13 +289,13 @@ def cmd_pack_krnl(a):
 
 
 def cmd_verify_krnl(a):
-    data = open(a.file, "rb").read()
+    data = _read(a.file)
     i = verify_krnl_bytes(data, a.partition_size, a.margin)
     print("OK %s: payload %d, crc %08x, file %d" % (a.file, i["length"], i["crc_calc"], len(data)))
 
 
 def cmd_unpack_android(a):
-    data = open(a.file, "rb").read()
+    data = _read(a.file)
     h, parts = parse_android(data)
     os.makedirs(a.outdir, exist_ok=True)
     for k in ("header_page", "kernel", "ramdisk", "second"):
@@ -306,10 +310,10 @@ def cmd_unpack_android(a):
 
 
 def cmd_pack_android(a):
-    kernel = open(a.kernel, "rb").read()
-    ramdisk = open(a.ramdisk, "rb").read()
-    second = open(a.second, "rb").read() if a.second else b""
-    header_page = open(a.header_page, "rb").read() if a.header_page else None
+    kernel = _read(a.kernel)
+    ramdisk = _read(a.ramdisk)
+    second = _read(a.second) if a.second else b""
+    header_page = _read(a.header_page) if a.header_page else None
     out = build_android(kernel, ramdisk, second, header_page=header_page, pad_to=a.pad_to,
                         partition_size=a.partition_size, margin=a.margin)
     parse_android(out)
