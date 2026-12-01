@@ -22,7 +22,9 @@ for n in $UARTS; do
 done
 
 # --- rollback copy of the original kernel partition (byte-identical, checked)
-cp "$BACKUP/kernel.img" "$OUT/ORIGINAL-kernel.img"
+# copied only when missing/different, so an existing good copy is never rewritten
+echo "$ORIG_KERNEL_SHA  $OUT/ORIGINAL-kernel.img" | sha256sum -c --status - 2>/dev/null \
+  || cp "$BACKUP/kernel.img" "$OUT/ORIGINAL-kernel.img"
 echo "$ORIG_KERNEL_SHA  $OUT/ORIGINAL-kernel.img" | sha256sum -c -
 
 # --- plan B: Android boot images for the "boot" partition, one per console UART.
@@ -51,19 +53,20 @@ for n in $LIKELY_UART $(echo $UARTS | tr ' ' '\n' | grep -vx "$LIKELY_UART"); do
       --ramdisk "$STAGE/empty-ramdisk.cpio.gz" --pad-to 0x1000000
   $RK verify-android "$OUT/plan-b/boot-planB-uart$n.img"
 done
-cp "$BACKUP/boot.img" "$OUT/plan-b/ORIGINAL-boot.img"
+echo "$ORIG_BOOT_SHA  $OUT/plan-b/ORIGINAL-boot.img" | sha256sum -c --status - 2>/dev/null \
+  || cp "$BACKUP/boot.img" "$OUT/plan-b/ORIGINAL-boot.img"
 echo "$ORIG_BOOT_SHA  $OUT/plan-b/ORIGINAL-boot.img" | sha256sum -c -
 
 # --- metadata
 cd "$OUT"
 {
-  echo "kernel: Linux $KVER (kernel.org longterm), localversion -kiui-test1"
+  echo "kernel: Linux $KVER (kernel.org longterm), localversion -kiui-test2"
   echo "kernel release: $(cat "$KOBJ/include/config/kernel.release")"
   echo "zImage: $(stat -c %s "$ZIMAGE") bytes, sha256 $(sha256sum "$ZIMAGE" | cut -d' ' -f1)"
   echo "toolchain: $("${CROSS_COMPILE}gcc" --version | head -1)"
   echo "busybox: $BBVER (static, $(stat -c %s "$BBOBJ/busybox") bytes)"
   echo "built: $(date -u +%Y-%m-%dT%H:%MZ) on the laptop."
-  echo "plan-b boot images: Rockchip SHA1 id (fixed 2026-12-01 after 'SHA ERROR!'). NOT tried on the box."
+  echo "plan-b boot images: Rockchip SHA1 id. test-1 build booted on the box 2026-12-01; this test-2 build is NOT tried on the box."
 } > VERSION.txt
 {
   printf '%-40s %10s %10s\n' file file_bytes content_bytes
