@@ -175,3 +175,23 @@ has no `nftables` package yet: `apt install nftables` on the box.
 | patch 0003 | arc_emac: stall check while NAPI is owned, TX lock around the restart's TX-ring reset, restart report at most every 10 s with counts | see the record, goal 4 |
 | DT | `&usbphy1 { phy-supply = <&vcca_33>; }` | both USB controllers probe after the ACT8846 has set its rails (test 3: the host port came up before the PMIC changed vcc_io/vcc_ldo6) |
 | size | see `out/test4/SIZES.txt` | |
+
+## Test 5 additions (2026-12-01, late night): fixes from the test-4 box run
+
+Source of the evidence: `data/serial-test6-test4kernel-uart2.log` (three
+boots of test 4). Resolved config: `kernel/config-6.18.66-kiui-test5`. The
+only config changes against test 4 are the name and dynamic debug; the fixes
+are three new local patches (applied after 0001–0003 by
+`tools/build-kernel.sh`) and the initramfs.
+
+| item | change | evidence / reason |
+|---|---|---|
+| `LOCALVERSION` | `-kiui-test5` | build name |
+| `DYNAMIC_DEBUG` (+ `DYNAMIC_DEBUG_CORE`) | on | dwc2 reports transaction errors, babble and halts only with `dev_dbg()`; with this they can be turned on on the box at runtime (`/sys/kernel/debug/dynamic_debug/control`). Nothing extra is printed unless asked. |
+| patch 0004 `usb-dwc2-rk3188-host-fifo-layout-from-vendor` | rockchip dwc2 params: host RX FIFO 525 → **512**; host FIFO sizes checked against the **total** FIFO depth (GHWCFG3) instead of each register's reset value; one info line with the final layout and the hardware values | every test-4 probe printed `dwc2_check_params: Invalid parameter host_rx_fifo_size=525`, so dwc2 ran the RX FIFO at the GRXFSIZ reset value. The vendor kernel (`dwc_otg_core_host_init`, disassembled from the box's `kernel.img`) programs GRXFSIZ = 0x200, GNPTXFSIZ = 0x80 @ 0x200, HPTXFSIZ = 0x100 @ 0x280 (896 words) and uses the same AHB burst (INCR16) as mainline. **Candidate** for bug 1 (large-transfer resets); not proven. |
+| patch 0005 `phy-rockchip-usb-release-reset-on-failed-probe` | the PHY's `of_reset_control_get()` is released on a failed probe (devm action) | test 4's `phy-supply` makes the PHY probe defer once; the leaked exclusive reset made the retry fail (`WARNING … drivers/reset/core.c:799` ×2 per boot) and both USB PHYs ran **without** the reset that patch 0001 does in `power_on`. Regression of test 4, fixed. |
+| patch 0006 `net-arc-emac-tx-watchdog-link-reset-ethtool-stats` | `ndo_tx_timeout` (restart from a work item, NAPI and BHs off); repeat the TX poll demand while BDs are still owned by the EMAC; `open()` forgets the last link/speed/duplex so the first link-up reprograms ENFL; no `SPEED_UNKNOWN` to the GRF; `ethtool -S` counters (`stall_restarts`, `tx_timeout_restarts`, `tx_repolls`, `tx_in_flight`) | the driver set `watchdog_timeo` but had no `ndo_tx_timeout`, so a TX ring that stopped completing stayed stuck (ssh: Send-Q 1041 for 120 s, `Timeout before authentication`); `speed 4294967295 not supported` on every link-down. Recovery + evidence, **not** a proven root cause of the ssh stall. |
+
+Kept from test 4: `phy-supply` on the host PHY (its side effect is fixed by
+0005; the probe-order idea itself did not cure the boot debounce failure:
+dwc2 probed at 2.9 s after the PMIC and still failed at 6.3 s).

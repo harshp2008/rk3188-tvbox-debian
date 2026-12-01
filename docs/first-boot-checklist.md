@@ -1,6 +1,34 @@
-# First boot checklist — test 4 (Debian-capable kernel), then tests 3 and 2 below
+# First boot checklist — test 5, then tests 4, 3 and 2 below
 
-## Test 4 (2026-12-01, night) — NOT yet tried on the box
+## Test 5 (2026-12-01, late night) — NOT yet tried on the box
+
+Test 4 ran on the box (`data/serial-test6-test4kernel-uart2.log`): Debian 13
+installed and boots; four problems left (pen drive resets under large
+transfers, host port only up after late rebinds, ssh over Ethernet stalls,
+no root fsck). **Test 5** = `out/test5/plan-b/boot-planB-uart2.img`, sha256
+`b9c67381c4510170e19e50a39c44da9190b1db123e8c9b3a9e05979cb35d3175`
+(Rockchip id `676c01ca56709864b2762542d74ab03a765cba90`), kernel
+`6.18.66-kiui-test5`. Write and rollback: `docs/flash-and-rollback.md`, top
+section. **What to run and send back: `docs/test5-plan.md`.**
+
+| area | change | for |
+|---|---|---|
+| kernel patch 0004 | dwc2 host FIFOs = the vendor kernel's 512/128/256 words (mainline's 525 was rejected by this controller) | bug 1, pen drive resets (candidate fix) |
+| kernel patch 0005 | USB PHY keeps its reset after the deferred probe (test 4 lost it) | bug 2, host port at boot |
+| kernel patch 0006 | EMAC: TX watchdog restart, poll demand repeated, link state reset on open, `ethtool -S` counters | bug 3, ssh stall (recovery + evidence) |
+| kernel config | `DYNAMIC_DEBUG` | runtime dwc2 debug for bug 1 if it persists |
+| initramfs | host-port rebind every ~10 s until 180 s, one register snapshot per try (`/run/rk3188/usb-host.log`) | bug 2 |
+| initramfs | `max_sectors_kb` 32 on the pen drive (safety net, lift it by hand to test 0004) | bug 1 |
+| initramfs | Debian's `e2fsck -p` on the root fs **before** mounting; systemd's own check is then skipped (drop-in in `/run`) | bug 4 |
+| DT | none (comments only; DTBs byte-identical to test 4) | |
+
+What you should see on uart2, in order: `Linux version 6.18.66-kiui-test5`;
+`dwc2 101c0000.usb: host FIFOs rx 512, np-tx 128, p-tx 256 of N words …`;
+no `reset/core.c:799` WARN; `[init] usb: host port up …`; `[init] usb cap:
+sda max_sectors_kb 120 -> 32`; `[init] fsck: exit 0 (clean)`; `mounted
+/dev/sda read-only`; the switch to Debian as in test 4.
+
+## Test 4 (2026-12-01, night) — ran on the box (`data/serial-test6-test4kernel-uart2.log`)
 
 Test 3 is on the box (`data/serial-test5-test3kernel-uart2.log`): Ethernet
 100/Full + DHCP OK; USB host port `connect-debounce failed` at boot, fixed by

@@ -1,6 +1,69 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 4 — current image (built 2026-12-01 night, NOT yet tried on the box)
+## Test 5 — current image (built 2026-12-01 late night, NOT yet tried on the box)
+
+| | |
+|---|---|
+| file to flash | `out/test5/plan-b/boot-planB-uart2.img` (console on uart2, the CN1 header) |
+| sha256 | `b9c67381c4510170e19e50a39c44da9190b1db123e8c9b3a9e05979cb35d3175` |
+| Rockchip id (header id field) | `676c01ca56709864b2762542d74ab03a765cba90` |
+| kernel | `6.18.66-kiui-test5`, zImage 6,378,800 B + DTB 24,339 B (DTB byte-identical to test 4); image 16,777,216 B = the whole `boot` partition |
+| where | `boot` partition: **offset 0x8000, size 0x8000** sectors (512 B) |
+| rollback file | `out/plan-b/ORIGINAL-boot.img`, sha256 `c43cb88a832ed3d0e0623c1388eefbce7d52610f0f2df5aa2688d74f1b8ab856` (vendor Android boot) |
+| softer rollback | `out/test4/plan-b/boot-planB-uart2.img`, sha256 `0903a95abf4821f394100d9f8579523657c8309f34a3d57033f705f740f54957` (what the box runs now) |
+
+What to do after it boots: `docs/test5-plan.md`. Other consoles, only if
+uart2 stays silent: `out/test5/plan-b/boot-planB-uart{1,3,0}.img` (hashes in
+`out/SHA256SUMS`). Check on the laptop first:
+
+```bash
+python3 tools/rkimg.py verify-android out/test5/plan-b/boot-planB-uart2.img
+```
+
+It must print `OK … rockchip id 676c01ca56709864b2762542d74ab03a765cba90`.
+
+**Write** (box in loader mode: hold reset while powering on; `lsusb` shows
+`2207:310b`; only the commands `r`, `w`, `b`):
+
+```bash
+rkflashtool r 0x8000 0x8000 > build/pre-test5-boot.img
+```
+
+```bash
+sha256sum build/pre-test5-boot.img
+```
+
+It must be the test-4 image, `0903a95a…4957`. If it is not, stop and keep the file.
+
+```bash
+rkflashtool w 0x8000 0x8000 < out/test5/plan-b/boot-planB-uart2.img
+```
+
+```bash
+rkflashtool r 0x8000 0x8000 > build/rb-test5-after.img
+```
+
+```bash
+sha256sum build/rb-test5-after.img out/test5/plan-b/boot-planB-uart2.img
+```
+
+Both must be `b9c67381…3175`. Start the serial capture, then:
+
+```bash
+rkflashtool b
+```
+
+**Rollback**: write `out/test4/plan-b/boot-planB-uart2.img` (read-back
+`0903a95a…4957`) or `out/plan-b/ORIGINAL-boot.img` (read-back
+`c43cb88a…b856`) the same way, then `rkflashtool b`.
+
+The pen drive: these steps never write it. The test-5 initramfs runs
+`e2fsck -p` on the `rootfs` filesystem before mounting it (it repairs only
+what preen mode may repair; it stops in a shell instead of mounting if
+errors are left) and sets `max_sectors_kb` = 32 for the drive (sysfs, not
+stored). Otherwise as test 4.
+
+## Test 4 (built 2026-12-01 night; ran on the box: `data/serial-test6-test4kernel-uart2.log`)
 
 | | |
 |---|---|
