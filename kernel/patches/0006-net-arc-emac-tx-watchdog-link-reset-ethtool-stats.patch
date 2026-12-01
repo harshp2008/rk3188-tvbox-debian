@@ -1,0 +1,199 @@
+--- a/drivers/net/ethernet/arc/emac.h
++++ b/drivers/net/ethernet/arc/emac.h
+@@ -165,6 +165,12 @@
+ 	unsigned int restarts;		/* restarts since the last report */
+ 	unsigned long restarts_total;
+ 	unsigned long restart_report;	/* jiffies of the last report */
++
++	/* KIUI-3188 local patch (test 5): TX watchdog recovery, counters */
++	struct net_device *ndev;
++	struct work_struct tx_timeout_work;
++	unsigned long tx_timeouts;	/* netdev watchdog fired */
++	unsigned long tx_repolls;	/* TX poll demand repeated */
+ };
+ 
+ /**
+--- a/drivers/net/ethernet/arc/emac_main.c
++++ b/drivers/net/ethernet/arc/emac_main.c
+@@ -20,6 +20,7 @@
+ #include <linux/of_irq.h>
+ #include <linux/of_mdio.h>
+ #include <linux/of_net.h>
++#include <linux/rtnetlink.h>
+ 
+ #include "emac.h"
+ 
+@@ -57,7 +58,12 @@
+ 	if (priv->speed != phy_dev->speed) {
+ 		priv->speed = phy_dev->speed;
+ 		state_changed = 1;
+-		if (priv->set_mac_speed)
++		/*
++		 * KIUI-3188 local patch: on link down phylib reports
++		 * SPEED_UNKNOWN; the GRF has no such setting ("speed
++		 * 4294967295 not supported"). Keep the last speed there.
++		 */
++		if (priv->set_mac_speed && priv->speed != SPEED_UNKNOWN)
+ 			priv->set_mac_speed(priv, priv->speed);
+ 	}
+ 
+@@ -94,7 +100,45 @@
+ 	strscpy(info->driver, priv->drv_name, sizeof(info->driver));
+ }
+ 
++/*
++ * KIUI-3188 local patch: "ethtool -S <if>" shows the recovery counters of
++ * this driver (stall restarts, TX watchdog restarts, repeated TX poll
++ * demands) so a box test can tell which path ran.
++ */
++static const char arc_emac_stat_names[][ETH_GSTRING_LEN] = {
++	"stall_restarts",
++	"tx_timeout_restarts",
++	"tx_repolls",
++	"tx_in_flight",
++};
++
++static int arc_emac_get_sset_count(struct net_device *ndev, int sset)
++{
++	return sset == ETH_SS_STATS ? ARRAY_SIZE(arc_emac_stat_names) :
++				      -EOPNOTSUPP;
++}
++
++static void arc_emac_get_strings(struct net_device *ndev, u32 sset, u8 *buf)
++{
++	if (sset == ETH_SS_STATS)
++		memcpy(buf, arc_emac_stat_names, sizeof(arc_emac_stat_names));
++}
++
++static void arc_emac_get_ethtool_stats(struct net_device *ndev,
++				       struct ethtool_stats *stats, u64 *data)
++{
++	struct arc_emac_priv *priv = netdev_priv(ndev);
++
++	data[0] = priv->restarts_total;
++	data[1] = priv->tx_timeouts;
++	data[2] = priv->tx_repolls;
++	data[3] = (priv->txbd_curr + TX_BD_NUM - priv->txbd_dirty) % TX_BD_NUM;
++}
++
+ static const struct ethtool_ops arc_emac_ethtool_ops = {
++	.get_sset_count	= arc_emac_get_sset_count,
++	.get_strings	= arc_emac_get_strings,
++	.get_ethtool_stats = arc_emac_get_ethtool_stats,
+ 	.get_drvinfo	= arc_emac_get_drvinfo,
+ 	.get_link	= ethtool_op_get_link,
+ 	.get_link_ksettings = phy_ethtool_get_link_ksettings,
+@@ -161,6 +205,18 @@
+ 
+ 	if (netif_queue_stopped(ndev) && arc_emac_tx_avail(priv))
+ 		netif_wake_queue(ndev);
++
++	/*
++	 * KIUI-3188 local patch: BDs are still owned by the EMAC after this
++	 * clean-up. Repeat the poll demand (the same write arc_emac_tx()
++	 * does for every frame) so that a demand the EMAC missed while it
++	 * was busy cannot leave frames sitting in the ring until the next
++	 * transmit. Harmless if the EMAC is already working on them.
++	 */
++	if (priv->txbd_dirty != READ_ONCE(priv->txbd_curr)) {
++		priv->tx_repolls++;
++		arc_reg_set(priv, R_STATUS, TXPL_MASK);
++	}
+ }
+ 
+ /**
+@@ -443,6 +499,16 @@
+ 	linkmode_and(phy_dev->advertising, phy_dev->advertising,
+ 		     phy_dev->supported);
+ 
++	/*
++	 * KIUI-3188 local patch: R_CTRL is written from scratch below
++	 * (full-duplex bit ENFL clear). Forget the link state of the last
++	 * open so that the first arc_emac_adjust_link() programs duplex and
++	 * speed again, whatever phylib remembered in between.
++	 */
++	priv->link = 0;
++	priv->speed = SPEED_UNKNOWN;
++	priv->duplex = DUPLEX_UNKNOWN;
++
+ 	priv->last_rx_bd = 0;
+ 
+ 	/* Allocate and set buffers for Rx BD's */
+@@ -880,10 +946,59 @@
+ 	}
+ }
+ 
++/*
++ * KIUI-3188 local patch: the driver set watchdog_timeo but had no
++ * ndo_tx_timeout, so the netdev watchdog never ran and a TX ring that
++ * stopped completing stayed stuck (socket send queues full, nothing on the
++ * wire) until the interface was taken down. Restart the EMAC from process
++ * context with NAPI disabled; arc_emac_restart() then owns both rings.
++ */
++static void arc_emac_tx_timeout_work(struct work_struct *work)
++{
++	struct arc_emac_priv *priv =
++		container_of(work, struct arc_emac_priv, tx_timeout_work);
++	struct net_device *ndev = priv->ndev;
++	unsigned int in_flight;
++
++	rtnl_lock();
++	if (netif_running(ndev)) {
++		in_flight = (priv->txbd_curr + TX_BD_NUM - priv->txbd_dirty) %
++			    TX_BD_NUM;
++		netdev_warn(ndev,
++			    "TX timeout #%lu: %u TX BDs in flight (curr %u, dirty %u), R_STATUS %08x, R_ENABLE %08x, R_CTRL %08x; restarting EMAC\n",
++			    priv->tx_timeouts, in_flight, priv->txbd_curr,
++			    priv->txbd_dirty, arc_reg_get(priv, R_STATUS),
++			    arc_reg_get(priv, R_ENABLE),
++			    arc_reg_get(priv, R_CTRL));
++		napi_disable(&priv->napi);
++		/*
++		 * arc_emac_restart() takes netif_tx_lock(), which the
++		 * watchdog timer (softirq) also takes: no BHs meanwhile.
++		 */
++		local_bh_disable();
++		arc_emac_restart(ndev);
++		local_bh_enable();
++		napi_enable(&priv->napi);
++		/* arc_emac_restart() left only the error interrupt on */
++		arc_reg_or(priv, R_ENABLE, RXINT_MASK | TXINT_MASK);
++		napi_schedule(&priv->napi);
++	}
++	rtnl_unlock();
++}
++
++static void arc_emac_tx_timeout(struct net_device *ndev, unsigned int txqueue)
++{
++	struct arc_emac_priv *priv = netdev_priv(ndev);
++
++	priv->tx_timeouts++;
++	schedule_work(&priv->tx_timeout_work);
++}
++
+ static const struct net_device_ops arc_emac_netdev_ops = {
+ 	.ndo_open		= arc_emac_open,
+ 	.ndo_stop		= arc_emac_stop,
+ 	.ndo_start_xmit		= arc_emac_tx,
++	.ndo_tx_timeout		= arc_emac_tx_timeout,
+ 	.ndo_set_mac_address	= arc_emac_set_address,
+ 	.ndo_get_stats		= arc_emac_stats,
+ 	.ndo_set_rx_mode	= arc_emac_set_rx_mode,
+@@ -932,6 +1047,8 @@
+ 
+ 	priv = netdev_priv(ndev);
+ 	priv->dev = dev;
++	priv->ndev = ndev;
++	INIT_WORK(&priv->tx_timeout_work, arc_emac_tx_timeout_work);
+ 
+ 	priv->regs = devm_ioremap_resource(dev, &res_regs);
+ 	if (IS_ERR(priv->regs)) {
+@@ -1069,6 +1186,8 @@
+ 	phy_disconnect(ndev->phydev);
+ 	arc_mdio_remove(priv);
+ 	unregister_netdev(ndev);
++	/* KIUI-3188 local patch: the TX watchdog work (it takes rtnl) */
++	cancel_work_sync(&priv->tx_timeout_work);
+ 	netif_napi_del(&priv->napi);
+ 
+ 	if (!IS_ERR(priv->clk))
