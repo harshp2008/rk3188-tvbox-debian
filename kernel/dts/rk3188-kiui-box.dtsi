@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * KIUI-3188 Android TV box (board "RK3188_BOX V1.0", 2013) - TEST 3.
+ * KIUI-3188 Android TV box (board "RK3188_BOX V1.0", 2013) - TEST 4.
+ *
+ * Test 4 = test 3 + one change: the host USB PHY names a PMIC rail
+ * (phy-supply on &usbphy1) so USB probes after the ACT8846 (see there).
+ * Test 3 on the box (data/serial-test5-*): Ethernet 100/Full + DHCP OK;
+ * host port debounce failure at boot, fixed by a manual dwc2 rebind.
  *
  * Test 3 = test 2 + one change: the USB host controller gets the Rockchip
  * dwc2 compatible (see &usb_host). Test 2 on the box (data/serial-test4-*):
@@ -390,6 +395,23 @@
 &usbphy1 {
 	resets = <&cru SRST_USBPHY1>;
 	reset-names = "phy-reset";
+	/*
+	 * TEST 4: probe ORDER fix for the host port. In test 3
+	 * (data/serial-test5-*) dwc2 101c0000 started its root port at
+	 * 1.20-1.25 s, BEFORE the ACT8846 driver probed and moved vcc_io
+	 * 3.0 -> 3.3 V (1.30 s) and vcc_ldo6 3.3 -> 1.8 V (1.33 s); the vendor
+	 * kernel set the PMIC up before USB. The port then failed
+	 * "connect-debounce" at 4.64 s and never retried, while a rebind 150 s
+	 * later enumerated hub + pen drive at once. Naming a PMIC rail here
+	 * makes the phy core defer the whole usbphy device (and so both dwc2
+	 * controllers) until the ACT8846 has registered every rail.
+	 * Which rail really feeds the USB PHY analog part on this board is
+	 * ASSUMED (RK3188 reference design: 3.3 V analog = VCCA_33); the
+	 * rail is always-on, so this changes nothing but the probe order.
+	 * Whether the PMIC voltage change was the trigger: NOT PROVEN; the
+	 * initramfs keeps a rebind fallback (initramfs/init, usb_host_kick).
+	 */
+	phy-supply = <&vcca_33>;
 };
 
 /*
