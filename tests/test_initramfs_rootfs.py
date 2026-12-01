@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Static checks of the test-2 initramfs /init, the Debian rootfs overlay and
-recipe, the kernel config and the local kernel patch. Pure python, laptop only."""
+"""Static checks of the initramfs /init (test 4 since 2026-12-01 18:00), the
+Debian rootfs overlay and recipe, the test-2 kernel config and the local
+kernel patch. Pure python, laptop only."""
 import os
 import re
 import stat
@@ -19,18 +20,20 @@ class TestInit(unittest.TestCase):
         self.init = read("initramfs", "init")
 
     def test_rootfs_search(self):
-        self.assertIn('CANDIDATES="/dev/sda1 /dev/sda2 /dev/sda /dev/mmcblk0p1"', self.init)
-        self.assertIn("WAIT=20", self.init)
+        # test 4: the pen drive only (whole-device ext4 or its first partition)
+        self.assertIn('CANDIDATES="/dev/sda /dev/sda1"', self.init)
+        self.assertIn("WAIT=30", self.init)
         self.assertIn('LABEL="rootfs"', self.init)
         # failure path prints USB devices and USB dmesg lines
         self.assertIn("lsusb", self.init)
         self.assertIn("/sys/bus/usb/devices", self.init)
         self.assertRegex(self.init, r"dmesg \| grep -i -E 'usb")
-        self.assertIn("exec switch_root /newroot /sbin/init", self.init)
+        self.assertIn("R=/newroot", self.init)
+        self.assertIn('exec switch_root "$R" /sbin/init', self.init)
 
     def test_never_touches_emmc(self):
-        # the internal eMMC would be mmcblk1/mmcblk2; only the SD slot is allowed
-        self.assertNotRegex(self.init, r"mmcblk[1-9]")
+        # the internal eMMC would be mmcblk1/mmcblk2; since test 4 not even the SD slot
+        self.assertNotRegex(self.init, r"mmcblk")
         self.assertNotRegex(self.init, r"\bdd\s+(if|of)=")
         self.assertNotRegex(self.init, r"\bmkfs|mke2fs|wipefs|fdisk|sfdisk|parted")
 
@@ -48,7 +51,7 @@ class TestInit(unittest.TestCase):
         self.assertIn('mount -o remount,ro "$R"', self.init)
 
     def test_os_release(self):
-        self.assertIn('VERSION="test3', read("initramfs", "os-release"))
+        self.assertIn('VERSION="test4', read("initramfs", "os-release"))
 
 
 class TestRootfsOverlay(unittest.TestCase):

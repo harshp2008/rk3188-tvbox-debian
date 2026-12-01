@@ -1,18 +1,28 @@
 #!/bin/sh
-# /init of the RK3188 test-2 initramfs (busybox ash).
+# /init of the RK3188 test-4 initramfs (busybox ash).
 # Built and checked on the laptop only. It never touches the box's internal
-# eMMC (that controller is disabled in the DT). It writes ONLY to a filesystem
-# labelled "rootfs" on a USB stick or SD card, and only on the very first boot
-# of a freshly written Debian image (to finish the package installation).
+# eMMC (that controller is disabled in the DT) or the SD card. The ONLY device
+# it may write to is the Debian root filesystem on the USB pen drive: an ext4
+# filesystem labelled "rootfs" on /dev/sda (whole device) or /dev/sda1.
+# It writes there only to finish a first-stage Debian image (debootstrap
+# --second-stage + rk3188-firstboot, logged to /root/second-stage.log).
 #
 # Stages (each prints a line starting with "[init]"):
 #   1. diagnostics (kernel, CPU, memory, regulators, network, last dmesg lines)
 #   2. USB gadget on the micro-USB OTG port: usb0 = 192.168.7.2/24 (laptop
 #      192.168.7.1), ttyGS0 = serial console over the same cable
 #   3. Ethernet eth0: wait for a cable, DHCP
-#   4. look for LABEL=rootfs on sda1, sda2, sda, mmcblk0p1 (20 s)
-#   5. first boot only: run the Debian second stage natively (long!)
-#   6. switch_root to /sbin/init (systemd) - or a busybox shell on failure
+#   4. USB host port: if nothing has enumerated on it by ~8 s after boot,
+#      unbind + rebind the dwc2 host controller (at most twice)
+#   5. look for LABEL=rootfs on /dev/sda, /dev/sda1 (30 s), mount it read-only
+#   6. if /sbin/init is missing: debootstrap --second-stage ONCE (long!)
+#   7. switch_root to /sbin/init (systemd) - or a busybox shell on failure
+#
+# Getting a shell instead (the init stays interruptible):
+#   - press ENTER on the serial console during any "[init] ... ENTER" window, or
+#   - press ENTER on the USB console (laptop: screen /dev/ttyACM0) at any time
+#     before the switch, or run "touch /run/stay" in a shell there.
+# Every failure also ends in a shell on the serial console and on ttyGS0.
 
 export PATH=/sbin:/bin:/usr/sbin:/usr/bin
 umask 022
@@ -27,6 +37,8 @@ mount -t tmpfs tmpfs /run
 # test 3: debugfs for the live debug kit (gpio, clk_summary, dwc2 regdump);
 # harmless if the kernel has no CONFIG_DEBUG_FS
 mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
+# everything on the console while the initramfs runs (lowered again before
+# the switch to Debian; the kernel command line has no ignore_loglevel)
 echo 8 > /proc/sys/kernel/printk
 
 say() { echo "[init] $*"; }
@@ -55,6 +67,21 @@ ip link
 echo "--- dmesg: Ethernet / MDIO / USB lines"
 dmesg | grep -i -E 'emac|mdio|phy|dwc2|usb|udc|gadget' | tail -n 40
 hr
+
+# ---------------------------------------------------------------- interrupt
+# /run/stay = "do not switch, give me a shell". Set by ENTER on the serial
+# console (polled in the wait loops below) or on the USB console (a
+# background reader, started once the gadget is up).
+STAY=/run/stay
+stay_requested() { [ -e "$STAY" ]; }
+# one second of waiting that also polls the serial console for ENTER
+tick() {
+	if read -t 1 -r _ 2>/dev/null; then
+		: > "$STAY"
+		say "ENTER on the serial console: will stop in a shell"
+	fi
+}
+uptime_s() { cut -d. -f1 /proc/uptime; }
 
 # ---------------------------------------------------------------- USB gadget
 # configfs composite gadget on the OTG controller (10180000, dr_mode =
@@ -110,6 +137,15 @@ gadget_up() {
 }
 gadget_up || say "gadget: NOT available (see the lines above)"
 
+# ENTER on the USB console = stay in the initramfs. One background reader;
+# killed before switch_root so nothing of the initramfs keeps ttyGS0 open.
+GS0_READER=""
+if [ -c /dev/ttyGS0 ]; then
+	( read -r _ < /dev/ttyGS0 && : > "$STAY" ) 2>/dev/null &
+	GS0_READER=$!
+	say "USB console: press ENTER on /dev/ttyGS0 (laptop: screen /dev/ttyACM0) to stop in a shell"
+fi
+
 # ---------------------------------------------------------------- Ethernet
 if [ -e /sys/class/net/eth0 ]; then
 	say "eth0 found (EMAC + PHY OK), bringing it up"
@@ -136,9 +172,66 @@ else
 fi
 # telnetd is in busybox but NOT started (no password!).
 
+# ---------------------------------------------------------------- USB host port
+# Test 3 on the box: the host port (dwc2 101c0000, internal hub 1a40:0101 ->
+# Wi-Fi + USB-A) failed "connect-debounce" at boot and never retried; an
+# unbind + rebind of the controller enumerated hub and pen drive at once.
+# Test 4 delays the USB probe until the PMIC is set up (DT); this is the
+# fallback if the port is still empty. It only re-probes the host controller
+# (no device is written to).
+HOST_CTRL=101c0000.usb
+DWC2_DRV=/sys/bus/platform/drivers/dwc2
+host_bus() {
+	for d in /sys/bus/platform/devices/$HOST_CTRL/usb[0-9]*; do
+		[ -d "$d" ] && { echo "${d##*/usb}"; return 0; }
+	done
+	return 1
+}
+host_has_device() {
+	b=$(host_bus) || return 1
+	[ -e "/sys/bus/usb/devices/$b-1" ]
+}
+# wait until uptime >= $1 s or something enumerated on the host port
+host_wait_until() {
+	while [ "$(uptime_s)" -lt "$1" ]; do
+		host_has_device && return 0
+		stay_requested && return 1
+		tick
+	done
+	host_has_device
+}
+host_rebind() {
+	if [ ! -e "$DWC2_DRV/$HOST_CTRL" ]; then
+		say "usb: $HOST_CTRL is not bound to dwc2; cannot rebind"
+		return 1
+	fi
+	say "usb: nothing on the host port -> rebinding $HOST_CTRL (unbind, 2 s, bind)"
+	echo "$HOST_CTRL" > "$DWC2_DRV/unbind" || return 1
+	sleep 2
+	echo "$HOST_CTRL" > "$DWC2_DRV/bind" || return 1
+	return 0
+}
+USB_KICKS=0
+if [ ! -e /sys/bus/platform/devices/$HOST_CTRL ]; then
+	say "usb: no $HOST_CTRL platform device (DT?)"
+elif host_wait_until 8; then
+	say "usb: host port up at $(uptime_s) s without help: $(cat /sys/bus/usb/devices/$(host_bus)-1/product 2>/dev/null)"
+else
+	while [ "$USB_KICKS" -lt 2 ] && ! stay_requested && ! host_has_device; do
+		USB_KICKS=$((USB_KICKS + 1))
+		say "usb: host port still empty at $(uptime_s) s (dmesg: $(dmesg | grep -o 'usb[0-9]*-port[0-9]*: connect-debounce failed' | tail -n 1))"
+		host_rebind || break
+		if host_wait_until $(( $(uptime_s) + 8 )); then
+			say "usb: host port up after rebind $USB_KICKS: $(cat /sys/bus/usb/devices/$(host_bus)-1/product 2>/dev/null)"
+		fi
+	done
+	host_has_device || say "usb: host port STILL empty after $USB_KICKS rebind(s)"
+fi
+
 # ---------------------------------------------------------------- root filesystem
-CANDIDATES="/dev/sda1 /dev/sda2 /dev/sda /dev/mmcblk0p1"
-WAIT=20
+# Only the pen drive: whole-device ext4 (no partition table) or a first partition.
+CANDIDATES="/dev/sda /dev/sda1"
+WAIT=30
 
 find_rootfs() {
 	for dev in $CANDIDATES; do
@@ -180,65 +273,135 @@ usb_report() {
 	cat /proc/partitions
 }
 
-say "looking for a filesystem labelled 'rootfs' on: $CANDIDATES (up to $WAIT s)"
-say "press ENTER within that time to stay in this initramfs shell instead"
 ROOTDEV=""
-stay=0
-i=0
-while [ "$i" -lt "$WAIT" ]; do
-	ROOTDEV=$(find_rootfs) && break
-	if read -t 1 -r _ 2>/dev/null; then
-		stay=1
-		break
-	fi
-	i=$((i + 1))
-	[ $((i % 5)) = 0 ] && say "  still waiting for the USB stick / SD card (${i}s)"
-done
+R=/newroot
+LOG_REL=/root/second-stage.log
+FAILED_REL=/root/second-stage.FAILED
+if ! stay_requested; then
+	say "looking for a filesystem labelled 'rootfs' on: $CANDIDATES (up to $WAIT s)"
+	say "press ENTER within that time to stay in this initramfs shell instead"
+	i=0
+	while [ "$i" -lt "$WAIT" ]; do
+		ROOTDEV=$(find_rootfs) && break
+		ROOTDEV=""
+		stay_requested && break
+		tick
+		i=$((i + 1))
+		[ $((i % 5)) = 0 ] && say "  still waiting for the pen drive (${i}s)"
+	done
+fi
 
-# first boot of a freshly written image: debootstrap --foreign left its
-# second stage in /debootstrap. Run it natively on this CPU (needs rw).
-first_boot() {
-	R=/newroot
-	LOG=$R/var/log/rk3188-first-boot.log
+# /sbin/init of the target, resolved inside the target (it is a symlink)
+has_init() {
+	chroot "$R" /usr/bin/test -x /sbin/init 2>/dev/null
+	case $? in
+	0) return 0 ;;
+	1) return 1 ;;	# test ran: no executable /sbin/init (e.g. dangling link)
+	esac
+	# the target cannot run programs (126/127): look at the file itself
+	[ -L "$R/sbin/init" ] || [ -x "$R/sbin/init" ]
+}
+
+target_mounts() {
+	mount --bind /proc "$R/proc"
+	mount --bind /sys "$R/sys"
+	mount --bind /dev "$R/dev"
+	mkdir -p "$R/dev/pts"
+	mountpoint -q "$R/dev/pts" || mount -t devpts devpts "$R/dev/pts"
+	mount -t tmpfs tmpfs "$R/run"
+}
+target_umounts() {
+	for m in run dev/pts dev sys proc; do
+		mountpoint -q "$R/$m" && umount "$R/$m" 2>/dev/null
+	done
+}
+
+# run "$@" inside the target, append everything to the log, return its exit code
+in_target_logged() {
+	rm -f /tmp/target.rc
+	( chroot "$R" /usr/bin/env -i PATH=/usr/sbin:/usr/bin:/sbin:/bin HOME=/root \
+	      LANG=C.UTF-8 TERM=dumb DEBIAN_FRONTEND=noninteractive "$@" </dev/null; \
+	  echo $? > /tmp/target.rc ) 2>&1 | tee -a "$R$LOG_REL"
+	rc=$(cat /tmp/target.rc 2>/dev/null)
+	return "${rc:-1}"
+}
+
+# Finish a first-stage image: debootstrap --second-stage (only when /sbin/init
+# is missing), then the repo's rk3188-firstboot (network, ssh, getty, samba).
+# Runs at most once per boot; a failure leaves /root/second-stage.FAILED and
+# the next boots do NOT retry on their own (remove that file to retry).
+finish_image() {
+	need_stage2=0
+	need_firstboot=0
+	has_init || need_stage2=1
+	if [ -x "$R/usr/local/sbin/rk3188-firstboot" ] && [ ! -e "$R/var/lib/rk3188/firstboot-done" ]; then
+		need_firstboot=1
+	fi
+	[ "$need_stage2" = 0 ] && [ "$need_firstboot" = 0 ] && return 0
+
+	if [ -e "$R$FAILED_REL" ]; then
+		say "an earlier run failed ($FAILED_REL on $ROOTDEV: $(cat "$R$FAILED_REL" 2>/dev/null))"
+		say "not retrying automatically. Log: $LOG_REL. To retry: remove $FAILED_REL, reboot."
+		return 1
+	fi
+	if [ "$need_stage2" = 1 ] && [ ! -x "$R/debootstrap/debootstrap" ]; then
+		say "$ROOTDEV has no /sbin/init and no /debootstrap/debootstrap: not a usable image"
+		return 1
+	fi
+
 	hr
-	say "FIRST BOOT of this Debian image: configuring all packages natively."
-	say "This takes a long time on the RK3188 (expect 20-60 minutes)."
-	say "Do NOT power off. Progress is shown here and logged to /var/log/rk3188-first-boot.log"
+	if [ "$need_stage2" = 1 ]; then
+		say "FIRST BOOT: /sbin/init is missing -> debootstrap --second-stage on this box."
+		say "This takes a long time on the RK3188 (expect 20-60 minutes). Do NOT power off."
+	else
+		say "FIRST BOOT: running rk3188-firstboot (Debian already unpacked)."
+	fi
+	say "Log on the pen drive: $LOG_REL"
+	say "press ENTER within 5 s to skip this and stay in the initramfs shell"
 	hr
-	mount -o remount,rw "$R" || { say "first boot: cannot remount $ROOTDEV read-write"; return 1; }
+	i=0
+	while [ "$i" -lt 5 ]; do
+		stay_requested && return 1
+		tick
+		i=$((i + 1))
+	done
+	stay_requested && return 1
+
+	mount -o remount,rw "$R" || { say "cannot remount $ROOTDEV read-write"; return 1; }
+	mkdir -p "$R/root"
+	{ echo "=== $(date) kernel $(uname -r): finish_image (stage2=$need_stage2 firstboot=$need_firstboot)"; } >> "$R$LOG_REL"
 	if [ -s "$R/etc/rk3188-build-date" ]; then
 		date -s "$(cat "$R/etc/rk3188-build-date")" >/dev/null 2>&1 && say "clock set to the image build date: $(date)"
 	fi
-	mount --bind /dev "$R/dev"
-	mkdir -p "$R/dev/pts"
-	mount -t devpts devpts "$R/dev/pts"
-	mount -t tmpfs tmpfs "$R/run"
+	target_mounts
 	rc=0
-	if [ -e "$R/debootstrap/debootstrap" ]; then
+	if [ "$need_stage2" = 1 ]; then
 		say "step 1/2: debootstrap --second-stage (unpacks and configures every package)"
-		rm -f /tmp/stage2.rc
-		( chroot "$R" /debootstrap/debootstrap --second-stage; echo $? > /tmp/stage2.rc ) 2>&1 | tee -a "$LOG"
-		rc=$(cat /tmp/stage2.rc 2>/dev/null)
-		[ "$rc" = 0 ] && say "step 1/2 OK"
+		in_target_logged /debootstrap/debootstrap --second-stage
+		rc=$?
+		if [ "$rc" = 0 ] && has_init; then
+			say "step 1/2 OK"
+		else
+			[ "$rc" = 0 ] && rc=99
+			echo "debootstrap --second-stage exit $rc, $(date)" > "$R$FAILED_REL"
+		fi
 	fi
-	if [ "$rc" = 0 ] && [ ! -e "$R/var/lib/rk3188/firstboot-done" ]; then
+	if [ "$rc" = 0 ] && [ -x "$R/usr/local/sbin/rk3188-firstboot" ] && [ ! -e "$R/var/lib/rk3188/firstboot-done" ]; then
 		say "step 2/2: /usr/local/sbin/rk3188-firstboot (network, ssh, getty, samba, apt sources)"
-		mountpoint -q "$R/proc" || mount -t proc proc "$R/proc"
-		mountpoint -q "$R/sys" || mount -t sysfs sysfs "$R/sys"
-		rm -f /tmp/stage2.rc
-		( chroot "$R" /usr/local/sbin/rk3188-firstboot; echo $? > /tmp/stage2.rc ) 2>&1 | tee -a "$LOG"
-		rc=$(cat /tmp/stage2.rc 2>/dev/null)
-		[ "$rc" = 0 ] && say "step 2/2 OK"
+		in_target_logged /usr/local/sbin/rk3188-firstboot
+		rc=$?
+		if [ "$rc" = 0 ]; then
+			say "step 2/2 OK"
+		else
+			echo "rk3188-firstboot exit $rc, $(date)" > "$R$FAILED_REL"
+		fi
 	fi
-	umount "$R/run" 2>/dev/null
-	umount "$R/dev/pts" 2>/dev/null
-	umount "$R/dev" 2>/dev/null
-	umount "$R/proc" 2>/dev/null
-	umount "$R/sys" 2>/dev/null
+	echo "=== $(date) finish_image exit $rc" >> "$R$LOG_REL"
+	target_umounts
 	sync
 	if [ "$rc" != 0 ]; then
-		say "FIRST BOOT FAILED (exit code ${rc:-unknown}). Log: /newroot/var/log/rk3188-first-boot.log"
-		say "Staying in the initramfs; $ROOTDEV stays mounted read-write on /newroot."
+		say "FIRST BOOT FAILED (exit code $rc). Log: $LOG_REL on $ROOTDEV"
+		say "$ROOTDEV stays mounted read-write on $R."
 		return 1
 	fi
 	mount -o remount,ro "$R"
@@ -246,38 +409,55 @@ first_boot() {
 	return 0
 }
 
-if [ "$stay" = 1 ]; then
-	say "staying in the initramfs (ENTER pressed)"
+switch_to_debian() {
+	say "switching to $ROOTDEV:/sbin/init ($(readlink "$R/sbin/init" 2>/dev/null || echo file))"
+	say "press ENTER within 3 s to stay in the initramfs instead"
+	i=0
+	while [ "$i" -lt 3 ]; do
+		stay_requested && return 1
+		tick
+		i=$((i + 1))
+	done
+	stay_requested && return 1
+	# nothing of the initramfs may keep ttyGS0 (Debian runs a getty there)
+	[ -n "$GS0_READER" ] && kill "$GS0_READER" 2>/dev/null
+	# Debian's systemd-networkd configures eth0 itself
+	ip addr flush dev eth0 2>/dev/null
+	# console: errors only from here on (Debian's sysctl may change it). A
+	# 115200-baud console line costs ~7 ms with interrupts off; under
+	# network load warnings printed there fed the EMAC RX stalls (test 3).
+	echo "4 4 1 7" > /proc/sys/kernel/printk
+	for d in dev proc sys run; do
+		[ -d "$R/$d" ] && mount --move "/$d" "$R/$d"
+	done
+	exec switch_root "$R" /sbin/init
+	# only reached if switch_root could not even start
+	echo "[init] switch_root FAILED"
+	return 1
+}
+
+if stay_requested; then
+	say "staying in the initramfs (requested)"
 elif [ -z "$ROOTDEV" ]; then
 	say "NO filesystem labelled 'rootfs' found after ${WAIT}s. Why:"
 	why_not
 	usb_report
-	say "hints: no USB devices above = host port not powered / PHY problem;"
+	say "hints: no USB devices above = host port problem (try: diag usb, then the rebind in docs/live-poke-table.md);"
 	say "       a USB device but no sdX = usb-storage/SCSI problem; sdX but no label = wrong image"
 else
 	say "found rootfs on $ROOTDEV ($(blkid "$ROOTDEV" 2>/dev/null))"
-	mkdir -p /newroot
-	if ! mount -t ext4 -o ro "$ROOTDEV" /newroot; then
+	mkdir -p "$R"
+	if ! mount -t ext4 -o ro "$ROOTDEV" "$R"; then
 		say "mount of $ROOTDEV (ext4, read-only) FAILED"
 		dmesg | grep -i -E 'ext4|sd[a-z]' | tail -n 10
 	else
-		say "mounted $ROOTDEV read-only on /newroot"
-		ok=1
-		if [ -e /newroot/debootstrap/debootstrap ] || \
-		   { [ -x /newroot/usr/local/sbin/rk3188-firstboot ] && [ ! -e /newroot/var/lib/rk3188/firstboot-done ]; }; then
-			first_boot || ok=0
-		fi
-		if [ "$ok" = 1 ]; then
-			if [ -x /newroot/sbin/init ] || [ -L /newroot/sbin/init ]; then
-				say "switching to $ROOTDEV:/sbin/init ($(readlink /newroot/sbin/init 2>/dev/null || echo file))"
-				for d in dev proc sys run; do
-					[ -d "/newroot/$d" ] && mount --move "/$d" "/newroot/$d"
-				done
-				exec switch_root /newroot /sbin/init
-				say "switch_root FAILED"
+		say "mounted $ROOTDEV read-only on $R"
+		if finish_image; then
+			if has_init; then
+				switch_to_debian
+				say "not switching; $ROOTDEV stays mounted on $R"
 			else
 				say "$ROOTDEV has no /sbin/init, not switching"
-				umount /newroot
 			fi
 		fi
 	fi
@@ -285,12 +465,15 @@ fi
 
 # ---------------------------------------------------------------- shell
 # serial console + a second shell on the USB ACM port (if the gadget is up)
+stay_requested && say "stopped on request (ENTER on a console, or $STAY)"
+[ -n "$GS0_READER" ] && kill "$GS0_READER" 2>/dev/null
 if [ -c /dev/ttyGS0 ]; then
 	say "also starting a shell on /dev/ttyGS0 (laptop: screen /dev/ttyACM0)"
 	( while true; do setsid sh -c 'exec /bin/sh -l </dev/ttyGS0 >/dev/ttyGS0 2>&1'; sleep 1; done ) &
 fi
 say "live debug kit: 'diag' (read-only snapshot: PHY, EMAC, GRF, CRU, dwc2, gpio, clk),"
 say "                'mii dump|r|w|pr|pw|page7' (PHY registers), devmem; see docs/live-poke-table.md"
+say "to continue booting Debian from here: see docs/first-boot-checklist.md (test 4)"
 say "starting a busybox shell on the console (exit restarts it)"
 while true; do
 	setsid cttyhack /bin/sh -l
