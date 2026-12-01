@@ -1,0 +1,276 @@
+#!/bin/sh
+# diag - READ-ONLY snapshot of the Ethernet and USB-host state of the
+# KIUI-3188 (RK3188) test build, for the serial console. It never writes a
+# register, a PHY register, a sysfs file or a GPIO: devmem is only called
+# with an address and a width (= read), mii only with "dump" (= read).
+# The only state it may change: mounting debugfs on /sys/kernel/debug if
+# init did not (a mount, no hardware access).
+#
+#   diag            everything
+#   diag eth        Ethernet only
+#   diag usb        USB only
+#   diag sys        clocks, GPIOs, regulators, pinmux only
+#
+# Capture it with the serial log running; docs/live-poke-table.md says how
+# to read each value and what to try next.
+#
+# Register addresses (RK3188): GRF 0x20008000, CRU 0x20000000,
+# GPIO0 0x2000a000, GPIO3 0x20080000, EMAC 0x10204000,
+# dwc2 host 0x101c0000, dwc2 otg 0x10180000. Sources per register in
+# docs/live-poke-table.md (vendor binary / mainline 6.18 sources).
+
+GRF=0x20008000
+CRU=0x20000000
+GPIO0=0x2000a000
+GPIO3=0x20080000
+EMAC=0x10204000
+HOST=0x101c0000
+OTG=0x10180000
+DBG=${DIAG_DEBUGFS:-/sys/kernel/debug}
+# test hook (tests/test_debugkit.py): where the platform devices are
+PLAT=${DIAG_SYSFS:-/sys}/bus/platform/devices
+
+hex() { printf '0x%08x' "$(($1))"; }
+# read a 32-bit register (devmem ADDR WIDTH = read; never a third argument);
+# prints its value (0x........) or ERR
+rd() {
+	a=$(hex "$1")
+	v=$(devmem "$a" 32 2>/dev/null) || v=
+	[ -n "$v" ] || { echo ERR; return 1; }
+	echo "$v"
+}
+# show NAME ADDR [comment] -> one line, value left in $V
+show() {
+	V=$(rd "$2")
+	printf '  %-22s %s = %s  %s\n' "$1" "$(hex "$2")" "$V" "$3"
+}
+bit() { echo $(( ($1 >> $2) & 1 )); }
+bits() { echo $(( ($1 >> $2) & ((1 << $3) - 1) )); }
+sect() { echo; echo "===== $*"; }
+# clock gate check: CRU gate bit set = clock OFF; reading a block whose bus
+# clock is off can hang the bus, so such blocks are skipped
+gated() { g=$(rd "$1") || return 0; [ "$(bit "$g" "$2")" = 1 ]; }
+catf() { [ -r "$1" ] && { echo "--- $1"; cat "$1" 2>/dev/null; }; }
+
+head_info() {
+	sect "diag $(date 2>/dev/null) - $(uname -r) - up $(cut -d' ' -f1 /proc/uptime 2>/dev/null)s"
+	echo "  cmdline: $(cat /proc/cmdline)"
+	if [ -z "$DIAG_DEBUGFS" ] && ! grep -q " $DBG debugfs" /proc/mounts 2>/dev/null; then
+		mount -t debugfs debugfs "$DBG" 2>/dev/null \
+			&& echo "  (mounted debugfs on $DBG)" \
+			|| echo "  (no debugfs: kernel without CONFIG_DEBUG_FS - gpio/clk/dwc2 summaries missing)"
+	fi
+	command -v devmem >/dev/null || echo "  WARNING: no devmem in PATH - register sections will show ERR"
+}
+
+eth() {
+	sect "ETHERNET: link state (kernel view)"
+	for f in operstate carrier speed duplex; do
+		printf '  eth0 %-10s %s\n' "$f" "$(cat /sys/class/net/eth0/$f 2>/dev/null || echo '-')"
+	done
+	ip -s link show eth0 2>/dev/null | sed 's/^/  /'
+	dmesg | grep -i -E 'rockchip_emac|eth0|phy|mdio|link is' | tail -n 8 | sed 's/^/  /'
+
+	sect "ETHERNET: PHY registers (mii dump, read only)"
+	if ! ip link show eth0 2>/dev/null | grep -q '[<,]UP[,>]'; then
+		echo "  eth0 is administratively DOWN: the driver refuses MII ioctls then."
+		echo "  (diag does not change it; run 'ip link set eth0 up' and diag again)"
+	elif command -v mii >/dev/null; then
+		mii -i eth0 dump 2>&1 | sed 's/^/  /'
+		echo "  (RTL8201F page 7 is NOT read here: it needs a page-select write; see 'mii page7')"
+	else
+		echo "  mii tool missing"
+	fi
+
+	sect "ETHERNET: GRF (MAC mode, pin mux, IO)"
+	show GRF_SOC_CON1 $((GRF + 0xa4)) "vendor+mainline write 0x00030002 (bit0=0, bit1=1 = 100M)"
+	[ "$V" != ERR ] && echo "      bit0=$(bit "$V" 0)  bit1(speed 100M)=$(bit "$V" 1)"
+	show GRF_IO_CON3 $((GRF + 0x100)) "vendor ORs in 0xf (bits 3:0) - mainline never does"
+	[ "$V" != ERR ] && echo "      bits3:0=$(bits "$V" 0 4) (vendor sets 15)"
+	show GRF_GPIO3C_IOMUX $((GRF + 0x98)) "C0..C7 = RMII pins; 2 bits per pin"
+	if [ "$V" != ERR ]; then
+		l=""; for p in 0 1 2 3 4 5 6 7; do l="$l C$p=f$(bits "$V" $((p * 2)) 2)"; done
+		echo "     $l"
+		echo "      C5 = RMII clock pin: f3 = CLKIN (from PHY/osc), f2 = CLKOUT (SoC drives 50 MHz), f0 = GPIO"
+	fi
+	show GRF_GPIO3D_IOMUX $((GRF + 0x9c)) "D0 MDC, D1 MDIO (f2), D2 PHY reset (f0 GPIO), D5 OTG VBUS (f0)"
+	if [ "$V" != ERR ]; then
+		l=""; for p in 0 1 2 5; do l="$l D$p=f$(bits "$V" $((p * 2)) 2)"; done
+		echo "     $l"
+	fi
+
+	sect "ETHERNET: CRU (MAC clock, resets)"
+	show CRU_GPLL_CON0 $((CRU + 0x30)) ""
+	show CRU_GPLL_CON1 $((CRU + 0x34)) ""
+	show CRU_MODE_CON $((CRU + 0x40)) ""
+	show CRU_CLKSEL21 $((CRU + 0x98)) "MAC clock select"
+	if [ "$V" != ERR ]; then
+		echo "      mac_src parent bit0=$(bit "$V" 0) (0=gpll 1=dpll)  div bits12:8=$(bits "$V" 8 5) (divide by n+1)"
+		echo "      sclk_macref parent bit4=$(bit "$V" 4) (0=mac_src = SoC PLL, 1=ext_rmii = clock pin)"
+	fi
+	show CRU_CLKGATE2 $((CRU + 0xd8)) "bit5 mac_src gate, bit12 mac_lbtest gate (1 = clock OFF)"
+	[ "$V" != ERR ] && echo "      mac_src off=$(bit "$V" 5)  lbtest off=$(bit "$V" 12)"
+	show CRU_CLKGATE7 $((CRU + 0xec)) "bit0 hclk_emac gate (1 = OFF)"
+	show CRU_SOFTRST4 $((CRU + 0x120)) "bit2 MAC reset (1 = held in reset)"
+	[ "$V" != ERR ] && echo "      MAC reset=$(bit "$V" 2)"
+
+	sect "ETHERNET: GPIO3 levels (D2 = PHY reset, active low)"
+	show GPIO3_DR $((GPIO3 + 0x00)) "output data"
+	show GPIO3_DDR $((GPIO3 + 0x04)) "direction (1 = output)"
+	show GPIO3_EXT $((GPIO3 + 0x50)) "pin levels"
+	[ "$V" != ERR ] && echo "      D2 (bit26, PHY reset, 1 = released) = $(bit "$V" 26)   D5 (bit29, OTG VBUS, must be 0) = $(bit "$V" 29)"
+
+	sect "ETHERNET: ARC EMAC registers"
+	if [ ! -e $PLAT/10204000.ethernet/driver ]; then
+		echo "  emac driver not bound: registers skipped"
+	elif gated $((CRU + 0xec)) 0; then
+		echo "  hclk_emac is gated: registers skipped (reading could hang the bus)"
+	else
+		show EMAC_ID $((EMAC + 0x00)) "expect 0x0007fd02"
+		show EMAC_STATUS $((EMAC + 0x04)) "interrupt status (W1C; read is harmless)"
+		show EMAC_ENABLE $((EMAC + 0x08)) "interrupt enables"
+		show EMAC_CTRL $((EMAC + 0x0c)) "bit0 EN, bit3 TXRN, bit4 RXRN, bit10 FULLDUPLEX, bits 29:24 RX BD"
+		[ "$V" != ERR ] && echo "      EN=$(bit "$V" 0) FULLDUPLEX=$(bit "$V" 10)"
+		show EMAC_POLLRATE $((EMAC + 0x10)) ""
+		echo "  (RXERR 0x14 and MISS 0x18 are counters the driver accumulates: not read)"
+		show EMAC_ADDRL $((EMAC + 0x24)) "MAC address low"
+		show EMAC_ADDRH $((EMAC + 0x28)) "MAC address high"
+		show EMAC_MDIO $((EMAC + 0x34)) "last MDIO frame"
+	fi
+}
+
+dwc2_regs() { # NAME BASE
+	n=$1; b=$2
+	show "$n GOTGCTL" $((b + 0x000)) ""
+	show "$n GOTGINT" $((b + 0x004)) ""
+	show "$n GAHBCFG" $((b + 0x008)) ""
+	show "$n GUSBCFG" $((b + 0x00c)) "bit3 PHYIF(1=16bit) bit4 ULPI_UTMI_SEL bit29 FORCEHOST bit30 FORCEDEV"
+	[ "$V" != ERR ] && echo "      PHYIF16=$(bit "$V" 3) ULPI=$(bit "$V" 4) PHYSEL(FS)=$(bit "$V" 6) TRDT=$(bits "$V" 10 4) FORCEHOST=$(bit "$V" 29) FORCEDEV=$(bit "$V" 30)"
+	show "$n GRSTCTL" $((b + 0x010)) "bit31 AHBIDLE"
+	show "$n GINTSTS" $((b + 0x014)) "bit0 CURMOD(1=host) bit24 PRTINT bit29 DISCONNINT"
+	show "$n GINTMSK" $((b + 0x018)) ""
+	echo "  ($n GRXSTSP 0x020 is a FIFO pop: never read)"
+	show "$n GRXFSIZ" $((b + 0x024)) ""
+	show "$n GNPTXFSIZ" $((b + 0x028)) ""
+	show "$n GSNPSID" $((b + 0x040)) "expect 0x4f54xxxx"
+	show "$n GHWCFG1" $((b + 0x044)) ""
+	show "$n GHWCFG2" $((b + 0x048)) "bits2:0 op mode, bits7:6 HS PHY type (1=UTMI)"
+	show "$n GHWCFG3" $((b + 0x04c)) ""
+	show "$n GHWCFG4" $((b + 0x050)) "bits15:14 UTMI width (0=8,1=16,2=8/16)"
+	show "$n GPWRDN" $((b + 0x058)) ""
+	show "$n PCGCTL" $((b + 0xe00)) "bit0 STOPPCLK bit1 GATEHCLK (1 = clocks stopped by partial power-down)"
+	[ "$V" != ERR ] && echo "      STOPPCLK=$(bit "$V" 0) GATEHCLK=$(bit "$V" 1)"
+}
+
+usb() {
+	sect "USB: kernel view"
+	lsusb 2>/dev/null | sed 's/^/  /'
+	for d in /sys/bus/usb/devices/*; do
+		[ -e "$d" ] || continue
+		printf '  %-14s %s:%s %s speed=%s\n' "${d##*/}" "$(cat "$d/idVendor" 2>/dev/null)" \
+			"$(cat "$d/idProduct" 2>/dev/null)" "$(cat "$d/product" 2>/dev/null)" "$(cat "$d/speed" 2>/dev/null)"
+	done
+	for u in /sys/bus/usb/devices/usb*; do
+		[ -e "$u" ] || continue
+		echo "  ${u##*/}: power/control=$(cat "$u/power/control" 2>/dev/null) runtime_status=$(cat "$u/power/runtime_status" 2>/dev/null) driver=$(basename "$(readlink -f "$u/../driver" 2>/dev/null)" 2>/dev/null)"
+	done
+	echo "  usbcore autosuspend = $(cat /sys/module/usbcore/parameters/autosuspend 2>/dev/null) s"
+	dmesg | grep -i -E 'dwc2|usb|hub|debounce|suspend' | tail -n 12 | sed 's/^/  /'
+	catf $DBG/usb/devices | sed 's/^/  /'
+
+	sect "USB: GRF PHY control (UOC0 = OTG PHY, UOC1 = HOST PHY)"
+	for p in 0 1; do
+		base=$((GRF + 0x10c + p * 0x10))
+		show "UOC${p}_CON0" $base "bit13 SIDDQ(1=analog off) bit4 DISABLE bit0 COMMON_ON_N"
+		[ "$V" != ERR ] && echo "      SIDDQ=$(bit "$V" 13) DISABLE=$(bit "$V" 4) COMMON_ON_N=$(bit "$V" 0)"
+		show "UOC${p}_CON1" $((base + 4)) "PHY tuning (vendor never writes it)"
+		show "UOC${p}_CON2" $((base + 8)) "bit2 SOFT_CON_SEL (1 = PHY under software control/suspend)"
+		[ "$V" != ERR ] && echo "      SOFT_CON_SEL=$(bit "$V" 2)"
+		show "UOC${p}_CON3" $((base + 12)) "UTMI soft values (vendor suspend writes 0x2a)"
+	done
+	show GRF_UOC2_CON0 $((GRF + 0x12c)) "HSIC (unused)"
+	show GRF_SOC_STATUS0 $((GRF + 0xac)) "USB status bits"
+	[ "$V" != ERR ] && echo "      bits19:18=$(bits "$V" 18 2) (vendor usb20host_get_status: host line state)  bit17=$(bit "$V" 17) bit20=$(bit "$V" 20)"
+	show GRF_GPIO0A_IOMUX $((GRF + 0x60)) "A3 = host VBUS switch (f0 GPIO)"
+
+	sect "USB: CRU (PHY clocks, AHB clocks, resets)"
+	show CRU_CLKGATE1 $((CRU + 0xd4)) "bit5 otgphy0 bit6 otgphy1 (1 = OFF)"
+	[ "$V" != ERR ] && echo "      otgphy0 off=$(bit "$V" 5)  otgphy1(host) off=$(bit "$V" 6)"
+	show CRU_CLKGATE5 $((CRU + 0xe4)) "bit13 hclk_otg0 bit14 hclk_otg1 (1 = OFF)"
+	[ "$V" != ERR ] && echo "      hclk_otg0 off=$(bit "$V" 13)  hclk_otg1(host) off=$(bit "$V" 14)"
+	show CRU_SOFTRST4 $((CRU + 0x120)) "bits5-7 OTG0/PHY0/OTGC0, bits8-10 OTG1/PHY1/OTGC1 (1 = in reset)"
+	[ "$V" != ERR ] && echo "      host: USBOTG1=$(bit "$V" 8) USBPHY1=$(bit "$V" 9) OTGC1=$(bit "$V" 10)"
+
+	sect "USB: GPIO0 levels (A3 = host VBUS enable, active high)"
+	show GPIO0_DR $((GPIO0 + 0x00)) ""
+	show GPIO0_DDR $((GPIO0 + 0x04)) ""
+	show GPIO0_EXT $((GPIO0 + 0x50)) ""
+	[ "$V" != ERR ] && echo "      A3 (bit3, host VBUS) = $(bit "$V" 3)"
+
+	sect "USB: dwc2 HOST controller 101c0000 (the USB-A / internal hub side)"
+	if [ ! -e $PLAT/101c0000.usb/driver ]; then
+		echo "  dwc2 host driver not bound: registers skipped"
+	elif gated $((CRU + 0xe4)) 14; then
+		echo "  hclk_otg1 gated: registers skipped"
+	else
+		dwc2_regs HOST $HOST
+		show "HOST HCFG" $((HOST + 0x400)) "bits1:0 FS/LS PHY clock"
+		show "HOST HFIR" $((HOST + 0x404)) ""
+		show "HOST HFNUM" $((HOST + 0x408)) "frame number (changes if the port runs)"
+		show "HOST HPRT0" $((HOST + 0x440)) "root port"
+		if [ "$V" != ERR ]; then
+			ls=$(bits "$V" 10 2)
+			case $ls in 0) lst="SE0 (no pull-up seen = no device/hub)";; 1) lst="J: D+ high (FS/HS device idle)";; 2) lst="K: D- high (LS device idle)";; *) lst="SE1 (illegal)";; esac
+			echo "      CONNSTS=$(bit "$V" 0) CONNDET=$(bit "$V" 1) ENA=$(bit "$V" 2) OVRCURRACT=$(bit "$V" 4) RES=$(bit "$V" 6) SUSP=$(bit "$V" 7) RST=$(bit "$V" 8) PWR=$(bit "$V" 12) SPD=$(bits "$V" 17 2)"
+			echo "      LINESTATE=$ls = $lst"
+		fi
+	fi
+	for f in state params hw_params; do catf $DBG/101c0000.usb/$f | sed 's/^/  /'; done
+
+	sect "USB: dwc2 OTG controller 10180000 (gadget, known working: baseline)"
+	if [ ! -e $PLAT/10180000.usb/driver ]; then
+		echo "  dwc2 otg driver not bound: registers skipped"
+	elif gated $((CRU + 0xe4)) 13; then
+		echo "  hclk_otg0 gated: registers skipped"
+	else
+		dwc2_regs OTG $OTG
+	fi
+}
+
+sys() {
+	sect "GPIO lines (debugfs)"
+	if [ -r $DBG/gpio ]; then
+		grep -E 'gpiochip|vcc_host|vcc_otg|reset|phy|vbus|mdio|sd' $DBG/gpio | sed 's/^/  /'
+	else
+		echo "  $DBG/gpio not available"
+	fi
+	sect "pin mux (debugfs): GPIO0_A3 and GPIO3 C/D"
+	for f in $DBG/pinctrl/*/pinmux-pins; do
+		[ -r "$f" ] || continue
+		grep -E 'gpio0-3 |gpio3-(1[6-9]|2[0-9]|3[01]) ' "$f" | sed 's/^/  /'
+	done
+	sect "clocks (debugfs clk_summary, relevant lines)"
+	if [ -r $DBG/clk/clk_summary ]; then
+		head -n 3 $DBG/clk/clk_summary | sed 's/^/  /'
+		grep -E 'pll|xin24m|mac|rmii|emac|otg|usb|hsic' $DBG/clk/clk_summary | sed 's/^/  /'
+	else
+		echo "  $DBG/clk/clk_summary not available"
+	fi
+	sect "regulators"
+	for r in /sys/class/regulator/regulator.*; do
+		[ -e "$r/name" ] || continue
+		printf '  %-12s %-9s %s\n' "$(cat "$r/name")" "$(cat "$r/state" 2>/dev/null)" "$(cat "$r/microvolts" 2>/dev/null)"
+	done
+	catf $DBG/regulator/regulator_summary | sed 's/^/  /'
+}
+
+head_info
+case "${1:-all}" in
+	eth) eth ;;
+	usb) usb ;;
+	sys) sys ;;
+	all) eth; usb; sys ;;
+	*) echo "usage: diag [eth|usb|sys|all]"; exit 2 ;;
+esac
+echo
+echo "===== diag done (read only; nothing was changed)"

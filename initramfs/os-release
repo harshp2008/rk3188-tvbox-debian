@@ -1,6 +1,6 @@
 NAME="RK3188 test initramfs"
 ID=rk3188-test
-VERSION="test2 (2026-12-01)"
-PRETTY_NAME="RK3188 KIUI-3188 TEST 2 build - busybox initramfs - not a product"
-VARIANT="test build: USB gadget usb0 192.168.7.2, Ethernet, then switch_root to LABEL=rootfs (Debian) or a busybox shell"
+VERSION="test3 (2026-12-01)"
+PRETTY_NAME="RK3188 KIUI-3188 TEST 3 build - busybox initramfs - not a product"
+VARIANT="test build (live debug kit: diag, mii, devmem): USB gadget usb0 192.168.7.2, Ethernet, then switch_root to LABEL=rootfs (Debian) or a busybox shell"
 HOME_URL="file://<repo>/docs/first-boot-checklist.md"

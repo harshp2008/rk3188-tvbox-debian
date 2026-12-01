@@ -24,6 +24,9 @@ mkdir -p /dev/pts
 mount -t devpts devpts /dev/pts
 mount -t tmpfs tmpfs /tmp
 mount -t tmpfs tmpfs /run
+# test 3: debugfs for the live debug kit (gpio, clk_summary, dwc2 regdump);
+# harmless if the kernel has no CONFIG_DEBUG_FS
+mount -t debugfs debugfs /sys/kernel/debug 2>/dev/null
 echo 8 > /proc/sys/kernel/printk
 
 say() { echo "[init] $*"; }
@@ -286,6 +289,8 @@ if [ -c /dev/ttyGS0 ]; then
 	say "also starting a shell on /dev/ttyGS0 (laptop: screen /dev/ttyACM0)"
 	( while true; do setsid sh -c 'exec /bin/sh -l </dev/ttyGS0 >/dev/ttyGS0 2>&1'; sleep 1; done ) &
 fi
+say "live debug kit: 'diag' (read-only snapshot: PHY, EMAC, GRF, CRU, dwc2, gpio, clk),"
+say "                'mii dump|r|w|pr|pw|page7' (PHY registers), devmem; see docs/live-poke-table.md"
 say "starting a busybox shell on the console (exit restarts it)"
 while true; do
 	setsid cttyhack /bin/sh -l
