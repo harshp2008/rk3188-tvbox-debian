@@ -11,11 +11,13 @@ Scenarios
           (release, cgroup2 controllers, nf_tables, printk level)
   stay    no disk: ENTER during the rootfs wait must stop init in a shell
   debian  --disk = COPY of the first-stage rootfs image (virtio-scsi ->
-          /dev/sda): init must run debootstrap --second-stage + firstboot,
-          then switch_root to systemd up to a login prompt
-  nft     --disk = the image after "debian", --nft-dir = dir with Debian
-          nftables .debs and ruleset.nft (copied into the disk beforehand):
-          ENTER at the switch window, then dpkg -i + nft -f in a chroot
+          /dev/sda), with tools/fetch-nft-debs.sh output copied to /root/nft
+          (debugfs -w): init must run debootstrap --second-stage + firstboot
+          (or, on a finished disk, switch at once), systemd must autologin
+          root on the console; then is-system-running, failed units, cgroup2,
+          dpkg -i the nftables debs, nft -f the default-deny ruleset, poweroff
+  nft     the same nftables checks from the initramfs shell in a chroot
+          (ENTER at the switch window), for a disk whose systemd does not boot
 Exit code 0 = every check passed. The whole console goes to --log.
 """
 import argparse
@@ -27,6 +29,9 @@ import sys
 import time
 
 
+ANSI = re.compile(r"\x1b(\[[0-9;?!]*[A-Za-z]|\][^\x07]*\x07|[()][A-Z0-9])")
+
+
 class Console:
     def __init__(self, cmd, log):
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -34,6 +39,7 @@ class Console:
         self.sel = selectors.DefaultSelector()
         self.sel.register(self.p.stdout, selectors.EVENT_READ)
         self.buf = ""
+        self.pending = ""
         self.pos = 0          # expect() searches from here
         self.log = open(log, "w", errors="replace")
         self.t0 = time.time()
@@ -44,8 +50,17 @@ class Console:
             if not data:
                 return False
             text = data.decode("utf-8", "replace").replace("\r", "")
-            self.buf += text
             self.log.write(text)
+            # terminal control (colours, bracketed paste, cursor queries) out of
+            # the searchable buffer; the log keeps it
+            # a sequence may be split across two reads: hold back an
+            # unfinished one until the next chunk
+            text = self.pending + text
+            self.pending = ""
+            i = text.rfind("\x1b")
+            if i != -1 and not ANSI.match(text, i) and len(text) - i < 64:
+                self.pending, text = text[i:], text[:i]
+            self.buf += ANSI.sub("", text)
             self.log.flush()
         return self.p.poll() is None or True
 
@@ -169,7 +184,11 @@ def scenario_debian(c, chk):
     c.expect(r"\[init\] found rootfs on /dev/sda", 300)
     chk("LABEL=rootfs found on /dev/sda", True)
     m = c.expect(r"\[init\] (FIRST BOOT: /sbin/init is missing|FIRST BOOT: running rk3188-firstboot|switching to)", 120)
-    chk("second stage started because /sbin/init is missing", "init is missing" in m.group(1), m.group(1))
+    if "switching" in m.group(1):
+        # a disk that was finished by an earlier run: the normal second boot
+        chk("image already installed: no second stage, straight to the switch", True)
+    else:
+        chk("second stage started because /sbin/init is missing", "init is missing" in m.group(1), m.group(1))
     if "switching" not in m.group(1):
         m = c.expect(r"\[init\] (first boot finished OK|FIRST BOOT FAILED.*)$", 6 * 3600, progress=300)
         chk("second stage + firstboot finished", "finished OK" in m.group(1), m.group(1))
