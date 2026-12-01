@@ -48,7 +48,7 @@ class TestInit(unittest.TestCase):
         self.assertIn('mount -o remount,ro "$R"', self.init)
 
     def test_os_release(self):
-        self.assertIn('VERSION="test2', read("initramfs", "os-release"))
+        self.assertIn('VERSION="test3', read("initramfs", "os-release"))
 
 
 class TestRootfsOverlay(unittest.TestCase):

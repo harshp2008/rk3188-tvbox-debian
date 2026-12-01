@@ -1,4 +1,73 @@
-# First boot checklist — test 2 (for Harsh)
+# First boot checklist — test 3 (live debug kit), then test 2 below
+
+## Test 3 (2026-12-01, evening) — NOT yet tried on the box
+
+Test 2 is on the box (`data/serial-test4-test2kernel-uart2.log`): our kernel
+boots, EMAC + RTL8201F PHY probe (no link), USB host port dead
+(`connect-debounce failed`), USB gadget works. **Test 3** =
+`out/test3/plan-b/boot-planB-uart2.img`, sha256
+`87775a5460f5e0623c4c11b5144a2b8e217d7ff37c950a263992379c5da13723`
+(Rockchip id `13f76892134c40385d9115ab26dbb30f3d2a0d4b`), kernel
+`6.18.66-kiui-test3`. Changes from test 2, nothing else:
+
+| area | change | evidence |
+|---|---|---|
+| kernel | `/dev/mem` on (`CONFIG_DEVMEM`, STRICT: MMIO only); `CONFIG_DEBUG_FS` | test 2 had no /dev/mem, so `devmem` could not work |
+| initramfs | `/bin/diag` (read-only snapshot), `/bin/mii` (PHY registers), debugfs mounted | `docs/live-poke-table.md` |
+| DT | USB host controller gets `rockchip,rk3188-usb`, `rockchip,rk3066-usb` → dwc2 Rockchip parameters (no partial power-down) | mainline 6.18 sources; cures the silent hot-plug; boot-time debounce: unknown |
+
+Before writing (box in loader mode):
+
+```bash
+rkflashtool r 0x8000 0x8000 > build/pre-test3-boot.img
+```
+
+```bash
+rkflashtool r 0x20000 0x20000 > build/pre-test3-backup.img
+```
+
+```bash
+rkflashtool r 0x2000 0x2000 > build/pre-test3-misc.img
+```
+
+```bash
+sha256sum build/pre-test3-boot.img build/pre-test3-backup.img build/pre-test3-misc.img
+```
+
+| read-back | must be | if not |
+|---|---|---|
+| `boot` | `7b00faefefe6dbe7a9aeb88d8a397c53ab8c189215aad2994ed02e6723b074d8` (test 2, now on the box) | **stop**, send the hash |
+| `backup` | `1496cd6ea12ece02ea76a967443aafd1f68b3d52a7437ed7bacb689b4b7cc733` | **stop**: it is the loader's restore source |
+| `misc` | `bb9f8df61474d25e71fa00722318cd387396ca1736605e1248821cc0de3d3af8` (all zero) | stop |
+
+Write, read back, compare:
+
+```bash
+rkflashtool w 0x8000 0x8000 < out/test3/plan-b/boot-planB-uart2.img
+```
+
+```bash
+rkflashtool r 0x8000 0x8000 > build/rb-test3-after.img
+```
+
+```bash
+sha256sum build/rb-test3-after.img out/test3/plan-b/boot-planB-uart2.img
+```
+
+Both must be `87775a54…3723`. Then `rkflashtool b`. Rollback = write test 2
+(`out/plan-b/boot-planB-uart2.img`, 7b00faef…) the same way.
+
+Success on the console (uart2): `Linux version 6.18.66-kiui-test3`;
+`VERSION="test3 (2026-12-01)"`; `[init] live debug kit: 'diag' …`; **no**
+`dwc2 101c0000.usb: Suspend wasn't generated`; the gadget as in test 2
+(laptop sees usb0 + ttyACM). Then at the shell: `diag > /tmp/d.txt; cat /tmp/d.txt`
+(or just `diag`) with the serial log running, and work through
+`docs/live-poke-table.md` in its safe order. If `connect-debounce failed`
+is gone, plug the pen drive: the hub `1a40:0101` and the stick should appear.
+
+---
+
+# Test 2 (kept for reference)
 
 Status (2026-12-01, afternoon): **test 1 worked** — our kernel booted from
 `boot` to the busybox shell on uart2 (`data/serial-test3b-planB-fixed-uart2.log`,

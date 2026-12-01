@@ -189,3 +189,27 @@ addresses both with the vendor-verified values above.
 4. **PHY power** — GUESSED LDO5; PHY reset GPIO UNKNOWN.
 5. **SD power and card detect** — GUESSED power pin; CD worked around with polling.
 6. **USB host VBUS** — GUESSED GPIO0_A3.
+
+## Test 3 laptop work (2026-12-01, evening): more from the vendor binary
+
+Symbol names now come from the vendor kernel's own kallsyms table (39,241
+symbols; decoder in the experiment record), so the functions below are
+identified by name, not guessed from strings.
+
+| item | vendor value | label |
+|---|---|---|
+| EMAC GRF | `rk30_vmac_register_set`: GRF_SOC_CON1 (0xa4) = `0x00030002` (same as mainline), **and GRF_IO_CON3 (0x100) \|= `0x000f000f`** (mainline never does; meaning ASSUMED: MAC pad drive/IO) | VERIFIED FROM VENDOR BINARY |
+| EMAC speed | `rk29_vmac_speed_switch`: SOC_CON1 bit 1 = 1 for 100M, 0 for 10M (mask bit 17) | VERIFIED FROM VENDOR BINARY |
+| EMAC bring-up order | `vmac_open`: clk_set_rate(rmii clock, 50 MHz), enable clocks, `rmii_power_control(1)` (pins, LDO5, reset pulse 20 ms), **msleep(1000)**, MAC init, MDIO bus register, `phy_connect`, `phy_start` | VERIFIED FROM VENDOR BINARY |
+| PHY register writes | none outside phylib: the only callers of `mdiobus_write` are genphy/phylib functions; the PHY ran as "Generic PHY" | VERIFIED FROM VENDOR BINARY |
+| mainline difference | the 6.18 RTL8201F driver writes page 7 reg 0x13 = 0 (`rtl8201_config_intr`, from `phy_init_hw`); vendor never touches page 7 | VERIFIED FROM SOURCE + BINARY |
+| vendor link | the vendor logs never show a link (`PHY: 0:00 - Link is Down` only) | KNOWN (no evidence Ethernet ever worked on this box) |
+| MAC clock | `_rk30_clock_data_init`: GPLL (891 MHz) cannot give 50 MHz → flag set, mac_ref parent = rmii_clkin, message "hzb test rmii clk get form clkin" | VERIFIED FROM VENDOR BINARY |
+| DDR clock | vendor DDR runs from GPLL (`ddr_gpll_path`, /proc/clocks) → never touch GPLL live | KNOWN |
+| GRF iomux address | `iomux_set(0xBPpf)` writes GRF + 0x38 + 4·(P + 4·B) (P = 0xA..0xD); GPIO3_C = GRF+0x98, GPIO3_D = +0x9c, GPIO0_A = +0x60 | VERIFIED FROM VENDOR BINARY |
+| USB host probe order | `host20_driver_probe`: `hw_init` (GPIO0_A3 = 1) → `clock_init` → `clock_enable(1)` → `phy_suspend(0)` (GRF+0x124 = `0x00040000`) → `soft_reset` → CIL init, `dwc_otg_core_init`, `host20_hcd_init` | VERIFIED FROM VENDOR BINARY |
+| USB host soft reset | CRU+0x120: set bits 8, 9, 10 (USBOTG1, USBPHY1, OTGC1), udelay(5), clear, mdelay(2). OTG: bits 5, 6, 7, udelay(1), clear, mdelay(1) | VERIFIED FROM VENDOR BINARY |
+| USB PHY suspend | GRF UOC1_CON2 = `0x00040004` and UOC1_CON3 = `0x003f002a` (only when suspending) | VERIFIED FROM VENDOR BINARY |
+| USB status | `usb20host_get_status`: GRF_SOC_STATUS0 (0xac) bits 19:18 (line state), 17, 20 | VERIFIED FROM VENDOR BINARY (bit meanings from vendor naming: ASSUMED) |
+| hub reset/power GPIO | none: all constant-pin GPIO calls scanned; USB uses only 163 (GPIO0_A3) and 285 (GPIO3_D5). Board init drives GPIO3_C2..C4 low (`mmc1-data1..3`, Wi-Fi SDIO template, later re-muxed to RMII) and holds GPIO0_A0 (`poweronpin`) high | VERIFIED FROM VENDOR BINARY |
+| mainline host controller | `rk3xxx.dtsi` `usb_host` = `snps,dwc2` only → generic params, partial power-down; test 3 adds the Rockchip compatible | VERIFIED FROM SOURCE |

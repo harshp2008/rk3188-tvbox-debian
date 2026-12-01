@@ -88,3 +88,13 @@ and in docs/hardware-from-log.md. Highlights:
 | systemd (Debian 13) | `CGROUPS`, `CGROUP_PIDS`, `NAMESPACES` + `UTS/IPC/PID/NET_NS`, `INOTIFY_USER`, `AUTOFS_FS`, `TMPFS_POSIX_ACL`, `TMPFS_XATTR`, `EXT4_FS_POSIX_ACL`, `SECCOMP`, `POSIX_MQUEUE`, `FHANDLE`, `EPOLL`, `SIGNALFD`, `TIMERFD`, `EVENTFD`, `UNIX98_PTYS` | test 1 lacked cgroups, inotify and autofs, without which systemd does not start |
 | network | `IPV6`, `IP_MULTICAST` | Debian's sshd and systemd-networkd expect IPv6; multicast for samba later |
 
+
+## Test 3 additions (2026-12-01, evening)
+
+| what | options / DT | why |
+|---|---|---|
+| `/dev/mem` | `DEVMEM=y`, `STRICT_DEVMEM=y`, `IO_STRICT_DEVMEM` off | test 2 had `DEVMEM` off (allnoconfig), so busybox `devmem` could not open `/dev/mem`. STRICT keeps RAM out of reach; MMIO (GRF, CRU, EMAC, dwc2) is readable/writable even though drivers claim it |
+| debugfs | `DEBUG_FS=y`, `DEBUG_FS_ALLOW_ALL=y` | `/sys/kernel/debug/gpio`, `clk/clk_summary`, `regulator/regulator_summary`, `pinctrl/*/pinmux-pins`, `usb/devices`, dwc2 `101c0000.usb/{state,params,hw_params,regdump}`; init mounts it |
+| USB host controller | DT `usb_host` compatible `"rockchip,rk3188-usb", "rockchip,rk3066-usb", "snps,dwc2"` | `rk3xxx.dtsi` has only `snps,dwc2` → generic dwc2 params → partial power-down → `Suspend wasn't generated` and a dead port after autosuspend. `rockchip,rk3066-usb` selects `dwc2_set_rk_params` (power_down NONE), as for the OTG controller |
+| debug kit | `/bin/mii` (C, static, `tools/build-debugkit.sh`), `/bin/diag` (read-only shell script) | live register work without reflashing: `docs/live-poke-table.md` |
+| localversion | `-kiui-test3`; final config `kernel/config-6.18.66-kiui-test3` (`config-…-test2` kept) | console shows which build runs |
