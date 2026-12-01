@@ -1,6 +1,11 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * KIUI-3188 Android TV box (board "RK3188_BOX V1.0", 2013) - TEST 4.
+ * KIUI-3188 Android TV box (board "RK3188_BOX V1.0", 2013) - TEST 5.
+ *
+ * Test 5 = test 4 with NO device-tree change; the fixes are in the kernel
+ * patches (0004 dwc2 host FIFOs, 0005 USB PHY reset leak, 0006 EMAC) and
+ * the initramfs. Test 4 on the box (data/serial-test6-*): Debian 13 runs;
+ * host port debounce still failed at boot (see &usbphy1).
  *
  * Test 4 = test 3 + one change: the host USB PHY names a PMIC rail
  * (phy-supply on &usbphy1) so USB probes after the ACT8846 (see there).
@@ -410,6 +415,12 @@
 	 * rail is always-on, so this changes nothing but the probe order.
 	 * Whether the PMIC voltage change was the trigger: NOT PROVEN; the
 	 * initramfs keeps a rebind fallback (initramfs/init, usb_host_kick).
+	 * TEST 4 RESULT (data/serial-test6-*): dwc2 now probed at 2.9 s, after
+	 * the PMIC, and the debounce STILL failed (6.3 s): the PMIC rail
+	 * change was not the trigger. Side effect found: the deferred PHY
+	 * probe leaked its reset controls, so both PHYs ran without the PHY
+	 * reset (two WARNs at reset/core.c:799). Fixed by kernel patch 0005;
+	 * the property stays so that test 5 changes only that.
 	 */
 	phy-supply = <&vcca_33>;
 };
