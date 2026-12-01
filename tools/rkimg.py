@@ -9,13 +9,21 @@
        ...            zero padding up to the partition size (in the backup dump)
 
 2. Android boot image v0 (the "boot" and "recovery" partitions), page size 16384.
+   The 32-byte "id" field holds the hash the RK3188 loader checks ("SHA ERROR!"):
+       SHA1( kernel || u32 kernel_size || ramdisk || u32 ramdisk_size ||
+             second || u32 second_size || header bytes 0x20..0x240 )
+   followed by 12 zero bytes. Header bytes 0x20..0x240 are tags_addr, page_size,
+   header_version, os_version, name[16], cmdline[512]. This reproduces the stored
+   id of the vendor boot.img and recovery.img byte for byte (see docs/formats.md).
+   The plain AOSP id (without the header bytes) does NOT, and the loader rejected it.
 
 Sub-commands:
   info FILE
   unpack-krnl FILE OUTDIR          -> payload.bin, meta.json
   pack-krnl PAYLOAD OUT [--pad-to N] [--partition-size N] [--margin N]
   unpack-android FILE OUTDIR       -> header.bin, kernel.bin, ramdisk.bin, second.bin, meta.json
-  pack-android OUT --kernel K --ramdisk R [--meta meta.json] [--pad-to N] [--partition-size N]
+  pack-android OUT --kernel K --ramdisk R [--pad-to N] [--partition-size N]
+  verify-android FILE              -> checks the loader's SHA1 id (and the layout)
   verify-krnl FILE [--partition-size N] [--margin N]
 
 Safety rules built in (they raise, they never "fix up" silently):
@@ -24,6 +32,11 @@ Safety rules built in (they raise, they never "fix up" silently):
   * every packed file is re-read and its CRC re-checked before success is reported.
   * verify-krnl refuses a wrong magic, a length that runs past the file, a bad CRC,
     or non-zero bytes in the padding.
+  * every Android image built here gets the Rockchip id recomputed, and is re-verified
+    with verify_android_bytes() before it is written; a header whose stored id does not
+    match its parts is refused. header_version, os_version, name and cmdline must be
+    zero: the vendor images (our only proof) have them zero, so the order in which the
+    loader hashes them is not proven for non-zero values.
 """
 import argparse
 import hashlib
@@ -163,6 +176,8 @@ def parse_android(data):
 
 
 def aosp_id(kernel, ramdisk, second):
+    """Plain AOSP mkbootimg id. NOT what the RK3188 loader checks (kept only to
+    explain and pin the plan-B bug of 2026-12-01: the loader said 'SHA ERROR!')."""
     s = hashlib.sha1()
     for blob in (kernel, ramdisk, second):
         s.update(blob)
@@ -170,10 +185,53 @@ def aosp_id(kernel, ramdisk, second):
     return s.digest() + b"\0" * 12
 
 
+RK_ID_REGION = (0x20, 0x240)       # tags_addr .. end of cmdline in the header
+RK_ID_ZERO_FIELDS = ("header_version", "os_version", "name", "cmdline")
+
+
+def rk_id(header, kernel, ramdisk, second):
+    """The id the RK3188 loader (Boot ver 2013-11-21#1.28) verifies: AOSP SHA1
+    extended with header bytes 0x20..0x240, then 12 zero bytes. `header` is the
+    header page (or at least its first 0x240 bytes); its sizes must match the parts."""
+    s = hashlib.sha1()
+    for blob in (kernel, ramdisk, second):
+        s.update(blob)
+        s.update(struct.pack("<I", len(blob)))
+    s.update(bytes(header[RK_ID_REGION[0]:RK_ID_REGION[1]]))
+    return s.digest() + b"\0" * 12
+
+
+def verify_android_bytes(data, partition_size=BOOT_PARTITION_SIZE):
+    """Raise RkImgError unless data is an Android v0 boot image whose id is the one
+    the RK3188 loader accepts. Returns (header dict, parts)."""
+    h, parts = parse_android(data)
+    if len(data) > partition_size:
+        raise RkImgError("REFUSED: file %d bytes > partition %d" % (len(data), partition_size))
+    for f in RK_ID_ZERO_FIELDS:
+        v = h[f]
+        if (v.count(0) != len(v)) if isinstance(v, bytes) else v != 0:
+            raise RkImgError("REFUSED: header field %s is not zero; the loader's hash is only "
+                             "proven for zero %s" % (f, "/".join(RK_ID_ZERO_FIELDS)))
+    want = rk_id(data, parts["kernel"], parts["ramdisk"], parts["second"])
+    if h["id"] != want:
+        hint = " (this is the plain AOSP id: the loader rejects it)" if \
+            h["id"] == aosp_id(parts["kernel"], parts["ramdisk"], parts["second"]) else ""
+        raise RkImgError("REFUSED: id mismatch stored=%s rockchip=%s%s"
+                         % (h["id"][:20].hex(), want[:20].hex(), hint))
+    tail = data[parts["end"]:]
+    if tail.count(0) != len(tail):
+        raise RkImgError("REFUSED: bytes after the last part are not all zero")
+    return h, parts
+
+
 def build_android(kernel, ramdisk, second=b"", meta=None, header_page=None, id_bytes=None,
-                  pad_to=None, partition_size=BOOT_PARTITION_SIZE, margin=DEFAULT_MARGIN):
+                  pad_to=None, partition_size=BOOT_PARTITION_SIZE, margin=DEFAULT_MARGIN,
+                  verify=True):
     """Build an Android v0 boot image. If header_page is given (round trip), the
-    original header page bytes are reused verbatim after checking the sizes match."""
+    original header page bytes are reused verbatim after checking the sizes match.
+    Otherwise the header is generated and the id is the Rockchip id (rk_id) unless
+    id_bytes is given. With verify=True (the default; only tests turn it off) the
+    result must pass verify_android_bytes(), so a stale or wrong id is refused."""
     m = dict(meta or {})
     page = m.get("page_size", 16384)
     if header_page is not None:
@@ -183,12 +241,15 @@ def build_android(kernel, ramdisk, second=b"", meta=None, header_page=None, id_b
             raise RkImgError("header page sizes do not match the parts")
         out = bytearray(header_page)
     else:
-        idb = id_bytes if id_bytes is not None else aosp_id(kernel, ramdisk, second)
-        hdr = struct.pack(
-            HDR_FMT, ANDROID_MAGIC, len(kernel), m.get("kernel_addr", 0x60408000),
-            len(ramdisk), m.get("ramdisk_addr", 0x62000000), len(second),
-            m.get("second_addr", 0x60F00000), m.get("tags_addr", 0x60088000), page,
-            0, 0, b"", b"", idb, b"")
+        def _hdr(idb):
+            return struct.pack(
+                HDR_FMT, ANDROID_MAGIC, len(kernel), m.get("kernel_addr", 0x60408000),
+                len(ramdisk), m.get("ramdisk_addr", 0x62000000), len(second),
+                m.get("second_addr", 0x60F00000), m.get("tags_addr", 0x60088000), page,
+                0, 0, b"", b"", idb, b"")
+        idb = id_bytes if id_bytes is not None else \
+            rk_id(_hdr(b""), kernel, ramdisk, second)
+        hdr = _hdr(idb)
         out = bytearray(hdr + b"\0" * (page - len(hdr)))
     for blob in (kernel, ramdisk, second):
         if blob:
@@ -200,7 +261,10 @@ def build_android(kernel, ramdisk, second=b"", meta=None, header_page=None, id_b
         if pad_to > partition_size or len(out) > pad_to:
             raise RkImgError("bad pad-to %d" % pad_to)
         out += b"\0" * (pad_to - len(out))
-    return bytes(out)
+    out = bytes(out)
+    if verify:
+        verify_android_bytes(out, partition_size)
+    return out
 
 
 # ----------------------------------------------------------------- CLI
@@ -253,6 +317,9 @@ def cmd_info(a):
             print("  %-14s %s" % (k, v))
         for k in ("kernel", "ramdisk", "second"):
             print("  %s sha256 %s" % (k, hashlib.sha256(parts[k]).hexdigest()))
+        want = rk_id(data, parts["kernel"], parts["ramdisk"], parts["second"])
+        print("  rockchip id   %s -> %s" % (want[:20].hex(),
+              "OK" if want == h["id"] else "BAD (loader will say SHA ERROR!)"))
         print("  used %d of %d bytes; tail all zero: %s" % (
             parts["end"], len(data), data[parts["end"]:].count(0) == len(data) - parts["end"]))
     else:
@@ -316,9 +383,19 @@ def cmd_pack_android(a):
     header_page = _read(a.header_page) if a.header_page else None
     out = build_android(kernel, ramdisk, second, header_page=header_page, pad_to=a.pad_to,
                         partition_size=a.partition_size, margin=a.margin)
-    parse_android(out)
+    h, _ = verify_android_bytes(out, a.partition_size)
     _write_checked(a.out, out)
-    print("packed %s: %d bytes sha256 %s" % (a.out, len(out), hashlib.sha256(out).hexdigest()))
+    verify_android_bytes(_read(a.out), a.partition_size)
+    print("packed %s: %d bytes, rockchip id %s, sha256 %s"
+          % (a.out, len(out), h["id"][:20].hex(), hashlib.sha256(out).hexdigest()))
+
+
+def cmd_verify_android(a):
+    data = _read(a.file)
+    h, parts = verify_android_bytes(data, a.partition_size)
+    print("OK %s: rockchip id %s, kernel %d, ramdisk %d, second %d, file %d"
+          % (a.file, h["id"][:20].hex(), h["kernel_size"], h["ramdisk_size"],
+             h["second_size"], len(data)))
 
 
 def main(argv=None):
@@ -346,6 +423,9 @@ def main(argv=None):
     s.add_argument("--partition-size", type=lambda x: int(x, 0), default=BOOT_PARTITION_SIZE)
     s.add_argument("--margin", type=lambda x: int(x, 0), default=DEFAULT_MARGIN)
     s.set_defaults(fn=cmd_pack_android)
+    s = sub.add_parser("verify-android"); s.add_argument("file")
+    s.add_argument("--partition-size", type=lambda x: int(x, 0), default=BOOT_PARTITION_SIZE)
+    s.set_defaults(fn=cmd_verify_android)
     a = p.parse_args(argv)
     try:
         a.fn(a)

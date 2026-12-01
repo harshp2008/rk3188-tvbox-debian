@@ -144,6 +144,102 @@ class TestAndroidRoundTrip(unittest.TestCase):
             self.assertEqual(parts["kernel"], k, n)
 
 
+class TestRockchipId(unittest.TestCase):
+    """The hash the RK3188 loader checks ("SHA ERROR!" on 2026-12-01, test 2)."""
+
+    STORED = {"boot.img": "457708c85a9690146c89233b4421eaf9e4cd3bb5",
+              "recovery.img": "040c1143ac4a6f6e952487e17532674f50780785"}
+    # out/plan-b/boot-planB-uart2.img as built in commit 6769a66 and flashed in
+    # test 2; the box read it back identical (build/rbB-after.img) and rejected it.
+    OLD_PLANB_SHA = "19ea3834483f50e04bf2c4d1c0eb50467c9174c29e060084daa7b6dc74234c84"
+
+    def test_reproduces_vendor_ids(self):
+        for name, want in self.STORED.items():
+            d = load(name)
+            h, p = rkimg.parse_android(d)
+            self.assertEqual(h["id"].hex(), want + "00" * 12, name)
+            self.assertEqual(rkimg.rk_id(d, p["kernel"], p["ramdisk"], p["second"]), h["id"], name)
+            # the plain AOSP rule does not reproduce it (rejected hypothesis)
+            self.assertNotEqual(rkimg.aosp_id(p["kernel"], p["ramdisk"], p["second"]), h["id"])
+            rkimg.verify_android_bytes(d, partition_size=len(d))
+
+    def test_a_unmodified_repack_is_identical(self):
+        orig = load("boot.img")
+        h, p = rkimg.parse_android(orig)
+        meta = {k: h[k] for k in ("kernel_addr", "ramdisk_addr", "second_addr", "tags_addr",
+                                  "page_size")}
+        # no id given: the packer recomputes it, and must land on the vendor bytes
+        r = rkimg.build_android(p["kernel"], p["ramdisk"], p["second"], meta=meta,
+                                pad_to=len(orig))
+        self.assertEqual(hashlib.sha256(r).hexdigest(), KNOWN["boot.img"])
+        self.assertEqual(r, orig)
+        with tempfile.TemporaryDirectory(dir=os.path.join(ROOT, "build")) as t:
+            for k in ("kernel", "ramdisk"):
+                with open(os.path.join(t, k), "wb") as f:
+                    f.write(p[k])
+            out = os.path.join(t, "boot.img")
+            self.assertEqual(rkimg.main(["pack-android", out, "--kernel", os.path.join(t, "kernel"),
+                                         "--ramdisk", os.path.join(t, "ramdisk"),
+                                         "--pad-to", "0x1000000"]), 0)
+            with open(out, "rb") as f:
+                self.assertEqual(f.read(), orig)
+            self.assertEqual(rkimg.main(["verify-android", out]), 0)
+
+    def test_b_changed_kernel_gets_valid_id(self):
+        orig = load("boot.img")
+        h, p = rkimg.parse_android(orig)
+        k2 = bytearray(p["kernel"]); k2[1000] ^= 0xFF; k2 += b"extra"
+        r = rkimg.build_android(bytes(k2), p["ramdisk"], b"", pad_to=len(orig))
+        h2, _ = rkimg.verify_android_bytes(r)
+        self.assertNotEqual(h2["id"], h["id"])
+        # independent recomputation, written out longhand
+        s = hashlib.sha1()
+        for blob in (bytes(k2), p["ramdisk"], b""):
+            s.update(blob); s.update(struct.pack("<I", len(blob)))
+        s.update(struct.pack("<II", 0x60088000, 16384) + b"\0" * (8 + 16 + 512))
+        self.assertEqual(h2["id"], s.digest() + b"\0" * 12)
+        # a stale id (the original header page with the new kernel) is refused
+        bad = bytearray(r)
+        bad[576:608] = h["id"]   # id field: offset 0x240, 32 bytes
+        with self.assertRaises(rkimg.RkImgError):
+            rkimg.verify_android_bytes(bytes(bad))
+        # an explicit wrong id is refused at build time
+        with self.assertRaises(rkimg.RkImgError):
+            rkimg.build_android(bytes(k2), p["ramdisk"], b"", id_bytes=h["id"])
+
+    def test_c_old_planb_image_fails(self):
+        payload = os.path.join(ROOT, "build", "package", "payload-uart2.bin")
+        ramdisk = os.path.join(ROOT, "build", "package", "empty-ramdisk.cpio.gz")
+        if not (os.path.exists(payload) and os.path.exists(ramdisk)):
+            raise unittest.SkipTest("build/package not present")
+        with open(payload, "rb") as f:
+            k = f.read()
+        with open(ramdisk, "rb") as f:
+            r = f.read()
+        # rebuild exactly what the old packer made (plain AOSP id)
+        old = rkimg.build_android(k, r, b"", id_bytes=rkimg.aosp_id(k, r, b""),
+                                  pad_to=rkimg.BOOT_PARTITION_SIZE, verify=False)
+        self.assertEqual(hashlib.sha256(old).hexdigest(), self.OLD_PLANB_SHA)
+        with self.assertRaisesRegex(rkimg.RkImgError, "plain AOSP id"):
+            rkimg.verify_android_bytes(old)
+        # the box's own read-back of the flashed image, if it is on the laptop
+        rb = os.path.join(ROOT, "build", "rbB-after.img")
+        if os.path.exists(rb):
+            with open(rb, "rb") as f:
+                d = f.read()
+            self.assertEqual(hashlib.sha256(d).hexdigest(), self.OLD_PLANB_SHA)
+            with self.assertRaises(rkimg.RkImgError):
+                rkimg.verify_android_bytes(d)
+        # and the same parts packed by the fixed packer pass
+        rkimg.verify_android_bytes(rkimg.build_android(k, r, b"", pad_to=rkimg.BOOT_PARTITION_SIZE))
+
+    def test_refuses_nonzero_unproven_fields(self):
+        img = bytearray(rkimg.build_android(b"K" * 100, b"R" * 50))
+        img[0x40:0x44] = b"abcd"   # cmdline
+        with self.assertRaisesRegex(rkimg.RkImgError, "not zero"):
+            rkimg.verify_android_bytes(bytes(img))
+
+
 class TestOutImages(unittest.TestCase):
     """Checks the built images in out/ (skipped before the build step)."""
 
@@ -167,6 +263,13 @@ class TestOutImages(unittest.TestCase):
                 self.assertEqual(struct.unpack_from("<I", p, 0x24)[0], 0x016F2818, "zImage magic")
                 ze = struct.unpack_from("<I", p, 0x2C)[0]
                 self.assertEqual(p[ze:ze + 4], b"\xd0\x0d\xfe\xed", "appended DTB missing")
+            if name.startswith("plan-b/") and name.endswith(".img"):
+                h, p = rkimg.verify_android_bytes(data)
+                self.assertEqual(len(data), rkimg.BOOT_PARTITION_SIZE)
+                if name == "plan-b/ORIGINAL-boot.img":
+                    self.assertEqual(digest, KNOWN["boot.img"])
+                else:
+                    self.assertEqual(struct.unpack_from("<I", p["kernel"], 0x24)[0], 0x016F2818)
             if name == "ORIGINAL-kernel.img":
                 self.assertEqual(digest, KNOWN["kernel.img"])
 
