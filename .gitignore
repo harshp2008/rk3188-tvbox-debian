@@ -1,0 +1,6 @@
+src/
+toolchain/
+build/
+__pycache__/
+*.pyc
+data/images/*.img
