@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive qemu-system-arm -M virt through the test-4 initramfs and report.
+"""Drive qemu-system-arm -M virt through the test-4/test-5 initramfs and report.
 
 Smoke test only (there is no RK3188 machine in QEMU): the kernel is the
 QEMU build of tools/qemu-smoke.sh (same source, patches, fragment and
@@ -18,6 +18,16 @@ Scenarios
           dpkg -i the nftables debs, nft -f the default-deny ruleset, poweroff
   nft     the same nftables checks from the initramfs shell in a chroot
           (ENTER at the switch window), for a disk whose systemd does not boot
+  (test 5) debian also checks: 32 KiB request cap on sda, e2fsck -p before
+          the mount, systemd-fsck-root skipped by the initramfs drop-in, no
+          "Device or resource busy" in its journal
+  fsckfix --disk = COPY of an installed disk with a wrong free-blocks count
+          (debugfs ssv): init's e2fsck -p must repair it (exit 1) and mount;
+          ENTER at the switch window, then e2fsck -n must find it clean
+  fsckstop --disk = small ext4 "rootfs" with the root inode cleared: e2fsck -p
+          must give up (exit 4) and init must NOT mount it; e2fsck in the
+          rescue shell must run without LD_LIBRARY_PATH
+--tag = the expected kernel release tag (default kiui-test5).
 Exit code 0 = every check passed. The whole console goes to --log.
 """
 import argparse
@@ -141,9 +151,12 @@ def shell_ready(c):
     c.expect(r"# $", 30)
 
 
+TAG = "kiui-test5"
+
+
 def kernel_checks(c, chk):
     out, _ = c.run("uname -r")
-    chk("kernel release", "kiui-test4" in out, out)
+    chk("kernel release", TAG in out, out)
     out, _ = c.run("cat /proc/sys/kernel/printk")
     chk("console loglevel 8 in the initramfs", out.split()[0] == "8", out)
     out, rc = c.run("mkdir -p /tmp/cg && mount -t cgroup2 none /tmp/cg && cat /tmp/cg/cgroup.controllers")
@@ -183,6 +196,12 @@ def scenario_stay(c, chk):
 def scenario_debian(c, chk):
     c.expect(r"\[init\] found rootfs on /dev/sda", 300)
     chk("LABEL=rootfs found on /dev/sda", True)
+    if TAG != "kiui-test4":
+        m = c.expect(r"\[init\] usb cap: sda max_sectors_kb (\d+) -> (\d+)", 60)
+        chk("32 KiB request cap on sda before any I/O", m.group(2) == "32", m.group(0))
+        m = c.expect(r"\[init\] fsck: exit (\d+)", 600)
+        chk("e2fsck -p ran before the mount (exit 0..3)", m.group(1) in "0123", m.group(0))
+        c.expect(r"\[init\] mounted /dev/sda read-only", 60)
     m = c.expect(r"\[init\] (FIRST BOOT: /sbin/init is missing|FIRST BOOT: running rk3188-firstboot|switching to)", 120)
     if "switching" in m.group(1):
         # a disk that was finished by an earlier run: the normal second boot
@@ -210,7 +229,7 @@ def scenario_debian(c, chk):
 def debian_checks(c, chk):
     c.run("export SYSTEMD_PAGER= SYSTEMD_COLORS=0 TERM=dumb")
     out, _ = c.run("uname -r; cat /etc/debian_version")
-    chk("Debian on the test-4 config", "kiui-test4" in out, out.replace("\n", " "))
+    chk("Debian on the %s config" % TAG, TAG in out, out.replace("\n", " "))
     out, _ = c.run("timeout 600 systemctl is-system-running --wait", 700)
     state = out.strip().splitlines()[-1] if out.strip() else ""
     chk("systemctl is-system-running", state == "running", state)
@@ -223,6 +242,16 @@ def debian_checks(c, chk):
           "\n".join("      " + l for l in out.splitlines()), flush=True)
     out, rc = c.run("findmnt -no OPTIONS /; systemd-analyze 2>/dev/null | head -n 1")
     chk("root remounted rw by systemd", out.startswith("rw"), out.replace("\n", " | "))
+    if TAG != "kiui-test4":
+        out, _ = c.run("systemctl show -p ConditionResult --value systemd-fsck-root.service; "
+                       "cat /run/systemd/system/systemd-fsck-root.service.d/10-rk3188-initramfs.conf | grep Condition")
+        chk("systemd-fsck-root skipped (initramfs checked root)",
+            out.splitlines()[0].strip() == "no" and "fsck-root-done" in out, out.replace("\n", " | "))
+        out, _ = c.run("journalctl -b --no-pager -q | grep -c -i 'resource busy'")
+        chk("no 'Device or resource busy' in this boot's journal", out.strip().splitlines()[-1] == "0", out)
+        out, _ = c.run("tail -n 2 /run/rk3188/fsck.log; cat /sys/block/sda/queue/max_sectors_kb")
+        chk("fsck log kept in /run; cap still 32 in Debian", out.strip().splitlines()[-1] == "32",
+            out.replace("\n", " | "))
     # dpkg-deb unpacks with a decompressor thread: the futex path that aborted
     out, rc = c.run("dpkg -i /root/nft/*.deb > /root/nft/dpkg.log 2>&1; echo dpkg=$?; grep -c '^Setting up' /root/nft/dpkg.log", 1800)
     chk("dpkg -i nftables + libs (Debian armhf dpkg-deb)", "dpkg=0" in out, out.replace("\n", " "))
@@ -262,15 +291,52 @@ def scenario_nft(c, chk):
     c.send("poweroff -f\n")
 
 
+def scenario_fsckfix(c, chk):
+    c.expect(r"\[init\] found rootfs on /dev/sda", 300)
+    m = c.expect(r"\[init\] fsck: exit (\d+) \(([^)]*)\)", 900)
+    chk("e2fsck -p repaired the damaged disk (exit 1)", m.group(1) == "1", m.group(0))
+    chk("repair printed by e2fsck", re.search(r"(?i)free blocks count wrong|FIXED", c.buf) is not None)
+    c.expect(r"\[init\] mounted /dev/sda read-only", 60)
+    c.expect(r"\[init\] press ENTER within 3 s to stay", 600)
+    c.send("\n")
+    c.expect(r"\[init\] stopped on request", 30)
+    shell_ready(c)
+    out, rc = c.run("cat /run/systemd/system/systemd-fsck-root.service.d/10-rk3188-initramfs.conf")
+    chk("drop-in for systemd written", "ConditionPathExists=!/run/rk3188/fsck-root-done" in out, out)
+    out, rc = c.run("umount /newroot && e2fsck -n /dev/sda > /tmp/n.log 2>&1; echo rc=$?; tail -n 1 /tmp/n.log")
+    chk("filesystem clean after the repair (e2fsck -n)", "rc=0" in out and "clean" in out, out.replace("\n", " | "))
+    c.send("poweroff -f\n")
+
+
+def scenario_fsckstop(c, chk):
+    c.expect(r"\[init\] found rootfs on /dev/sda", 300)
+    m = c.expect(r"\[init\] fsck: exit (\d+)", 300)
+    chk("e2fsck -p gives up on a cleared root inode (exit 4)", m.group(1) == "4", m.group(0))
+    c.expect(r"\[init\] NOT mounting /dev/sda", 30)
+    chk("init does not mount the damaged filesystem", True)
+    shell_ready(c)
+    out, rc = c.run("grep -c ' /newroot ' /proc/mounts; test -e /run/rk3188/fsck-root-done && echo marker")
+    chk("nothing mounted on /newroot, no 'checked' marker", out.strip() == "0", out.replace("\n", " | "))
+    out, rc = c.run("e2fsck -V 2>&1 | head -n 1; e2fsck -n /dev/sda >/dev/null 2>&1; echo rc=$?")
+    # 12 = 4 (errors left) + 8 (-n cannot proceed without a root inode), as on the host
+    m = re.search(r"rc=(\d+)", out)
+    chk("e2fsck runs from the rescue shell without LD_LIBRARY_PATH and sees the damage",
+        "e2fsck 1.47.2" in out and m is not None and int(m.group(1)) & 4, out.replace("\n", " | "))
+    c.send("poweroff -f\n")
+
+
 def main():
+    global TAG
     ap = argparse.ArgumentParser()
-    ap.add_argument("scenario", choices=["noroot", "stay", "debian", "nft"])
+    ap.add_argument("scenario", choices=["noroot", "stay", "debian", "nft", "fsckfix", "fsckstop"])
+    ap.add_argument("--tag", default=TAG)
     ap.add_argument("--qemu", required=True)
     ap.add_argument("--kernel", required=True)
     ap.add_argument("--disk")
     ap.add_argument("--log", required=True)
     a = ap.parse_args()
-    if a.scenario in ("debian", "nft") and not a.disk:
+    TAG = a.tag
+    if a.scenario in ("debian", "nft", "fsckfix", "fsckstop") and not a.disk:
         ap.error("this scenario needs --disk")
     chk = Checks()
     print("scenario %s: %s" % (a.scenario, " ".join(qemu_cmd(a))), flush=True)

@@ -136,24 +136,52 @@ class TestPatches(unittest.TestCase):
         self.assertIn("+\tarc_reg_set(priv, R_ENABLE, ERR_MASK);", p)
 
     def test_patches_applied_in_source(self):
+        # The patches form a stack (0006 edits lines next to 0003's), so
+        # reverse them newest first on a copy of the touched files, then
+        # apply them again in order: the result must equal the source tree.
         if not os.path.isdir(KSRC):
             self.skipTest("kernel source not unpacked")
-        for name in sorted(os.listdir(os.path.join(ROOT, "kernel", "patches"))):
-            with self.subTest(patch=name):
-                with open(os.path.join(ROOT, "kernel", "patches", name)) as f:
-                    r = subprocess.run(["patch", "-p1", "-R", "--dry-run", "-s", "-f"], stdin=f,
-                                       cwd=KSRC, capture_output=True, text=True)
-                self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        import shutil
+        import tempfile
+        pdir = os.path.join(ROOT, "kernel", "patches")
+        names = sorted(os.listdir(pdir))
+        files = set()
+        for name in names:
+            files |= set(re.findall(r"^\+\+\+ b/(\S+)", read("kernel", "patches", name), re.M))
+        with tempfile.TemporaryDirectory(dir=os.path.join(ROOT, "build")) as d:
+            for f in files:
+                os.makedirs(os.path.dirname(os.path.join(d, f)), exist_ok=True)
+                shutil.copy(os.path.join(KSRC, f), os.path.join(d, f))
+            for args, order in ((["-R"], reversed(names)), ([], names)):
+                for name in order:
+                    with self.subTest(patch=name, reverse=bool(args)):
+                        with open(os.path.join(pdir, name)) as fh:
+                            r = subprocess.run(["patch", "-p1", "-s", "-f", "--no-backup-if-mismatch"] + args,
+                                               stdin=fh, cwd=d, capture_output=True, text=True)
+                        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+            for f in files:
+                with open(os.path.join(d, f), "rb") as a, open(os.path.join(KSRC, f), "rb") as b:
+                    self.assertEqual(a.read(), b.read(), f)
+
+
+# The test-4 /init as built into out/test4 (initramfs/init has moved on to
+# test 5 since; tests/test_test5.py checks the current one).
+TEST4_COMMIT = "4a8627a"
+
+
+def git_show(path):
+    return subprocess.run(["git", "-C", ROOT, "show", "%s:%s" % (TEST4_COMMIT, path)],
+                          capture_output=True, text=True, check=True).stdout
 
 
 class TestInit(unittest.TestCase):
     def setUp(self):
-        self.init = read("initramfs", "init")
+        self.init = git_show("initramfs/init")
         self.code = "\n".join(l for l in self.init.splitlines() if not l.lstrip().startswith("#"))
 
     def test_syntax(self):
         for sh in ("sh", "bash", "dash"):
-            r = subprocess.run([sh, "-n", os.path.join(ROOT, "initramfs", "init")], capture_output=True)
+            r = subprocess.run([sh, "-n"], input=self.init, capture_output=True, text=True)
             self.assertEqual(r.returncode, 0, (sh, r.stderr))
 
     def test_only_pen_drive(self):
@@ -294,7 +322,7 @@ class TestTest4Images(unittest.TestCase):
 class TestQemuTools(unittest.TestCase):
     def test_overlay_is_qemu_only(self):
         o = read("kernel", "qemu-virt.config")
-        self.assertIn('CONFIG_LOCALVERSION="-kiui-test4-qemu"', o)
+        self.assertRegex(o, r'CONFIG_LOCALVERSION="-kiui-test\d+-qemu"')
         self.assertIn("CONFIG_ARCH_VIRT=y", o)
         # the box fragment never mentions the QEMU-only drivers
         frag = read("kernel", "rk3188-kiui.config")
