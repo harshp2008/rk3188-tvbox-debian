@@ -25,8 +25,10 @@ done
 cp "$BACKUP/kernel.img" "$OUT/ORIGINAL-kernel.img"
 echo "$ORIG_KERNEL_SHA  $OUT/ORIGINAL-kernel.img" | sha256sum -c -
 
-# --- plan B: Android boot image for the "boot" partition, likely UART only.
-# Only for the case where test A shows the loader ignores the kernel partition.
+# --- plan B: Android boot images for the "boot" partition, one per console UART.
+# Test 1 (2026-12-01) showed the loader ignores the kernel partition and boots
+# from "boot". The id field must be the Rockchip SHA1 (rkimg.py rk_id), or the
+# loader prints "SHA ERROR!" and restores "boot" from the "backup" partition.
 # Ramdisk = an empty gzip'd cpio (the kernel ignores the loader's initrd anyway).
 python3 -I - "$STAGE/empty-ramdisk.cpio.gz" <<'EOF'
 import gzip, io, sys
@@ -43,9 +45,12 @@ with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as g:
     g.write(raw)
 open(sys.argv[1], "wb").write(buf.getvalue())
 EOF
-$RK pack-android "$OUT/plan-b/boot-planB-uart$LIKELY_UART.img" \
-    --kernel "$STAGE/payload-uart$LIKELY_UART.bin" \
-    --ramdisk "$STAGE/empty-ramdisk.cpio.gz" --pad-to 0x1000000
+for n in $LIKELY_UART $(echo $UARTS | tr ' ' '\n' | grep -vx "$LIKELY_UART"); do
+  $RK pack-android "$OUT/plan-b/boot-planB-uart$n.img" \
+      --kernel "$STAGE/payload-uart$n.bin" \
+      --ramdisk "$STAGE/empty-ramdisk.cpio.gz" --pad-to 0x1000000
+  $RK verify-android "$OUT/plan-b/boot-planB-uart$n.img"
+done
 cp "$BACKUP/boot.img" "$OUT/plan-b/ORIGINAL-boot.img"
 echo "$ORIG_BOOT_SHA  $OUT/plan-b/ORIGINAL-boot.img" | sha256sum -c -
 
@@ -57,7 +62,8 @@ cd "$OUT"
   echo "zImage: $(stat -c %s "$ZIMAGE") bytes, sha256 $(sha256sum "$ZIMAGE" | cut -d' ' -f1)"
   echo "toolchain: $("${CROSS_COMPILE}gcc" --version | head -1)"
   echo "busybox: $BBVER (static, $(stat -c %s "$BBOBJ/busybox") bytes)"
-  echo "built: $(date -u +%Y-%m-%dT%H:%MZ) on the laptop. NOT tried on the box."
+  echo "built: $(date -u +%Y-%m-%dT%H:%MZ) on the laptop."
+  echo "plan-b boot images: Rockchip SHA1 id (fixed 2026-12-01 after 'SHA ERROR!'). NOT tried on the box."
 } > VERSION.txt
 {
   printf '%-40s %10s %10s\n' file file_bytes content_bytes
