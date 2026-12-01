@@ -1,0 +1,16 @@
+== /sys/class/gpio/gpiochip160
+160
+32
+gpio0
+== /sys/class/gpio/gpiochip192
+192
+32
+gpio1
+== /sys/class/gpio/gpiochip224
+224
+32
+gpio2
+== /sys/class/gpio/gpiochip256
+256
+32
+gpio3

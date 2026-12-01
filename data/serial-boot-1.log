@@ -1,0 +1,29 @@
+@^@ppp^Lðp^Lpüp@^@^@^@^@^@^@^@^@^@^@^@^@^@ppp^Lðp^Lpüp                                       <p|^L|ð|||^@ppŒð^Lp|ü|€ü^LpðŒ^LŒ^@^LðŒðŒp|^L|ð|||^@ppŒð^Lp|ü|€ü^LpðŒ^LŒ^@^LðŒðŒ                                       <|p^@|Œ^@ppp€pðp^Lü|^@p€p|Œ|^LpüŒ^@p^@^L|p^@|Œ^@ppp€pðp^Lü|^@p€p|Œ|^LpüŒ^@p^@^L                                       <€^L€^LpŒ^@Œpðpð€^L^LðpŒ€^LŒ^L€Œ^L^LŒŒŒŒ€^L€^LpŒ^@Œpðpð€^L^LðpŒ€^LŒ^L€Œ^L^LŒŒŒŒ                                       <Œ^LŒ^L^Lpppü^L|^L^L|^@püpp|^L|ð|||^@ppŒŒ^LŒ^L^Lpppü^L|^L^L|^@püpp|^L|ð|||^@ppŒ                                       <ð^Lp|ü|€ü^LpðŒ^LŒ^@^LðŒðŒ|p^@[   20.730688] PHY: 0:00 - Link is Down
+[   21.043647] init: sys_prop: permission denied uid:1001  name:media.cfg.audio.soundeffect
+[   21.151663] RTL871X: set ssid [example-ssid] fw_state=0x00000008
+[   21.265145] RTL871X: start auth
+[   21.274778] RTL871X: auth success, start assoc
+[   21.283991] RTL871X: assoc success
+[   21.284826] ADDRCONF(NETDEV_CHANGE): wlan0: link becomes ready
+[   21.288927] UpdateHalRAMask8188EUsb => mac_id:0, networkType:0x0b, mask:0x000fffff
+[   21.288952] 	 ==> rssi_level:0, rate_bitmap:0x000ff015
+[   21.300395] RTL871X: send eapol packet
+[   21.309465] RTL871X: send eapol packet
+[   21.309759] RTL871X: set pairwise key to hw: alg:4(WEP40-1 WEP104-5 TKIP-2 AES-4) camid:4
+[   21.311669] RTL871X: set group key to hw: alg:4(WEP40-1 WEP104-5 TKIP-2 AES-4) keyid:1
+[   21.383103] input: tdinput_n as /devices/virtual/input/input2
+[   21.383832] keychord: using input dev tdinput_n for fevent
+[   21.384527] input: tdinput_t as /devices/virtual/input/input3
+[   21.385659] input: tdinput_mt as /devices/virtual/input/input4
+[   21.696031] UpdateHalRAMask8188EUsb => mac_id:0, networkType:0x0b, mask:0x000fffff
+[   21.696051] 	 ==> rssi_level:1, rate_bitmap:0x000f0000
+[   23.445438] init: sys_prop: permission denied uid:1003  name:service.bootanim.exit
+[   25.535942] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+[   25.537403] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+[   25.538633] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+[   26.563651] rknand_buffer_thread write data begin 236e00 0
+[   36.235156] vpu: power on
+[   43.520578] binder: 375:437 transaction failed 29189, size 100-4
+[   50.010325] delayed vpu: power off...done
+[   51.512368] binder: release 1389:1422 transaction 16010 out, still active
+[   66.561907] binder: 375:437 transaction failed 29189, size 100-4

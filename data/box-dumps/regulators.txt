@@ -1,0 +1,70 @@
+== /sys/class/regulator/regulator.0
+dummy
+/system/bin/sh: cat: /sys/class/regulator/regulator.0/microvolts: No such file or directory
+/system/bin/sh: cat: /sys/class/regulator/regulator.0/state: No such file or directory
+0
+== /sys/class/regulator/regulator.1
+ACT_DCDC1
+1200000
+enabled
+1
+== /sys/class/regulator/regulator.10
+ACT_LDO6
+1800000
+enabled
+1
+== /sys/class/regulator/regulator.11
+ACT_LDO7
+1800000
+enabled
+1
+== /sys/class/regulator/regulator.12
+ACT_LDO8
+2800000
+enabled
+1
+== /sys/class/regulator/regulator.13
+ACT_LDO9
+1200000
+disabled
+0
+== /sys/class/regulator/regulator.2
+ACT_DCDC2
+1250000
+enabled
+1
+== /sys/class/regulator/regulator.3
+ACT_DCDC3
+900000
+enabled
+1
+== /sys/class/regulator/regulator.4
+ACT_DCDC4
+3300000
+enabled
+1
+== /sys/class/regulator/regulator.5
+ACT_LDO1
+1000000
+enabled
+1
+== /sys/class/regulator/regulator.6
+ACT_LDO2
+1200000
+enabled
+1
+== /sys/class/regulator/regulator.7
+ACT_LDO3
+1800000
+enabled
+1
+== /sys/class/regulator/regulator.8
+ACT_LDO4
+3300000
+enabled
+1
+== /sys/class/regulator/regulator.9
+ACT_LDO5
+3300000
+enabled
+1

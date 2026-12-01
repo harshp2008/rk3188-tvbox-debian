@@ -1,0 +1,64 @@
+00000000-00000000 : fb2 buf
+  00000000-00000000 : ipp buf
+10090000-10090100 : Mali_GP
+10091000-10091200 : Mali_L2
+10093000-10093100 : Mali_GP_MMU
+10094000-10094100 : Mali_PP0_MMU
+10095000-10095100 : Mali_PP1_MMU
+10096000-10096100 : Mali_PP2_MMU
+10097000-10097100 : Mali_PP3_MMU
+10098000-10099100 : Mali_PP0
+1009a000-1009b100 : Mali_PP1
+1009c000-1009d100 : Mali_PP2
+1009e000-1009f100 : Mali_PP3
+10104000-1010428f : vepu_io
+10104400-10104593 : vdpu_io
+10108000-10109fff : rk3066b-camera.33
+  10108000-10109fff : rk3066b-camera
+1010c000-1010dfff : lcdc0 reg
+  1010c000-1010dfff : rk30-lcdc
+1010e000-1010ffff : lcdc1 reg
+  1010e000-1010ffff : rk30-lcdc
+10110000-10113fff : rk29-ipp
+10114000-10115fff : rga
+  10114000-10115fff : rga_io
+1011a000-1011bfff : rk29_i2s.1
+  1011a000-1011bfff : rk29_i2s
+1011e000-1011ffff : spdif_base
+  1011e000-1011ffff : rockchip-spdif
+10124000-10125fff : rk_serial.0
+  10124000-10125fff : rk_serial
+10180000-101bffff : usb20_otg
+101c0000-101fffff : usb20_host
+10204000-10207fff : rk29 vmac.0
+  10204000-10207fff : rk29 vmac
+10214000-10217fff : rk29_sdmmc.0
+10218000-1021bfff : rk29_sdmmc.1
+10500000-10503fff : rk29xxnand
+20018000-2001bfff : rk29-pl330.1
+  20018000-2001bfff : rk29-pl330
+2002d000-2002dfff : rk30_i2c.0
+  2002d000-2002dfff : rk30_i2c
+2002f000-2002ffff : rk30_i2c.1
+  2002f000-2002ffff : rk30_i2c
+2004c000-2004ffff : rk29-wdt.0
+  2004c000-2004ffff : rk29-wdt
+20056000-20057fff : rk30_i2c.2
+  20056000-20057fff : rk30_i2c
+2005a000-2005bfff : rk30_i2c.3
+  2005a000-2005bfff : rk30_i2c
+2005e000-2005ffff : rk30_i2c.4
+  2005e000-2005ffff : rk30_i2c
+20068000-2006bfff : rk_serial.3
+  20068000-2006bfff : rk_serial
+2006c000-2006ffff : rk30-adc
+  2006c000-2006ffff : rk30-adc
+20078000-2007bfff : rk29-pl330.2
+  20078000-2007bfff : rk29-pl330
+60000000-8cffffff : System RAM
+  6047d000-60b2c8e3 : Kernel text
+  60b2e000-61649d97 : Kernel data
+8d000000-8d7fffff : rk29_vipmem
+8d800000-8effffff : fb0 buf
+  8d800000-8effffff : rk-fb
+96800000-dfffffff : System RAM

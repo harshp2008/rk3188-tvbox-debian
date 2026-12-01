@@ -1,0 +1,16 @@
+== /sys/kernel/debug/mmc0/ios
+clock:		0 Hz
+vdd:		0 (invalid)
+bus mode:	1 (open drain)
+chip select:	0 (don't care)
+power mode:	0 (off)
+bus width:	0 (1 bits)
+timing spec:	0 (legacy)
+== /sys/kernel/debug/mmc1/ios
+clock:		0 Hz
+vdd:		0 (invalid)
+bus mode:	1 (open drain)
+chip select:	0 (don't care)
+power mode:	0 (off)
+bus width:	0 (1 bits)
+timing spec:	0 (legacy)

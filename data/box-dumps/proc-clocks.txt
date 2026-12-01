@@ -1,0 +1,236 @@
+pd_gpu      off 0 Hz usecount = 0
+pd_vio      on  0 Hz usecount = 1
+    pd_ipp      0 Hz usecount = 0 parent = pd_vio
+    pd_rga      0 Hz usecount = 0 parent = pd_vio
+    pd_cif0     0 Hz usecount = 0 parent = pd_vio
+    pd_lcdc1    0 Hz usecount = 1 parent = pd_vio
+    pd_lcdc0    0 Hz usecount = 0 parent = pd_vio
+pd_peri     on  0 Hz usecount = 0
+hsadc_ext   0 Hz usecount = 0
+rmii_clkin  0 Hz usecount = 2
+    mac_ref     0 Hz usecount = 2 parent = rmii_clkin
+        mii_tx      on  0 Hz usecount = 1 parent = mac_ref
+pclkin_cif0 off 0 Hz usecount = 0
+    cif0_in     0 Hz usecount = 0 parent = pclkin_cif0
+    inv_cif0    0 Hz usecount = 0 parent = pclkin_cif0
+xin24m      24 MHz usecount = 11
+    timer6      on  24 MHz usecount = 1 parent = xin24m
+    timer5      on  24 MHz usecount = 1 parent = xin24m
+    timer4      on  24 MHz usecount = 1 parent = xin24m
+    timer3      off 24 MHz usecount = 0 parent = xin24m
+    timer2      off 24 MHz usecount = 0 parent = xin24m
+    timer1      on  24 MHz usecount = 1 parent = xin24m
+    timer0      on  24 MHz usecount = 1 parent = xin24m
+    uart3       24 MHz usecount = 0 parent = xin24m
+    uart2       24 MHz usecount = 1 parent = xin24m
+    uart1       24 MHz usecount = 0 parent = xin24m
+    uart0       24 MHz usecount = 0 parent = xin24m
+    saradc      on  1 MHz usecount = 1 parent = xin24m
+    otgphy1     on  24 MHz usecount = 1 parent = xin24m
+        otgphy1_480m 24 MHz usecount = 0 parent = otgphy1
+    otgphy0     on  24 MHz usecount = 1 parent = xin24m
+        otgphy0_480m 24 MHz usecount = 0 parent = otgphy0
+            hsicphy_480m 24 MHz usecount = 0 parent = otgphy0_480m
+                hsicphy_12m 24 MHz usecount = 0 parent = hsicphy_480m
+    general_pll normal 891 MHz usecount = 7 parent = xin24m
+        uart_pll    891 MHz usecount = 0 parent = general_pll
+            uart3_div   off 49.500000 MHz usecount = 0 parent = uart_pll
+                uart3_frac_div off 2.475000 MHz usecount = 0 parent = uart3_div
+            uart2_div   off 49.500000 MHz usecount = 0 parent = uart_pll
+                uart2_frac_div off 2.475000 MHz usecount = 0 parent = uart2_div
+            uart1_div   off 49.500000 MHz usecount = 0 parent = uart_pll
+                uart1_frac_div off 2.475000 MHz usecount = 0 parent = uart1_div
+            uart0_div   off 49.500000 MHz usecount = 0 parent = uart_pll
+                uart0_frac_div off 2.475000 MHz usecount = 0 parent = uart0_div
+        hsadc_pll_div off 3.480468 MHz usecount = 0 parent = general_pll
+            hsadc_out   3.480468 MHz usecount = 0 parent = hsadc_pll_div
+                hsadc       3.480468 MHz usecount = 0 parent = hsadc_out
+                hsadc_out_inv 3.480468 MHz usecount = 0 parent = hsadc_out
+            hsadc_frac_div off 174.023 KHz usecount = 0 parent = hsadc_pll_div
+        mac_pll_div off 49.500000 MHz usecount = 0 parent = general_pll
+        i2s_pll     891 MHz usecount = 2 parent = general_pll
+            spdif_div   on  891 MHz usecount = 1 parent = i2s_pll
+                spdif_frac_div on  11.289600 MHz usecount = 1 parent = spdif_div
+                    spdif       11.289600 MHz usecount = 1 parent = spdif_frac_div
+            i2s0_div    on  891 MHz usecount = 1 parent = i2s_pll
+                i2s0_frac_div on  11.289600 MHz usecount = 1 parent = i2s0_div
+                    i2s0        11.289600 MHz usecount = 2 parent = i2s0_frac_div
+        cif_out_pll 891 MHz usecount = 0 parent = general_pll
+            cif0_out_div off 46.894736 MHz usecount = 0 parent = cif_out_pll
+                cif0_out    46.894736 MHz usecount = 0 parent = cif0_out_div
+        dclk_lcdc1  on  148.500000 MHz usecount = 1 parent = general_pll
+        dclk_lcdc0  off 148.500000 MHz usecount = 0 parent = general_pll
+        aclk_periph on  148.500000 MHz usecount = 7 parent = general_pll
+            aclk_peri_axi_matrix on  148.500000 MHz usecount = 1 parent = aclk_periph
+            aclk_cpu_peri on  148.500000 MHz usecount = 1 parent = aclk_periph
+            aclk_peri_niu on  148.500000 MHz usecount = 1 parent = aclk_periph
+            aclk_gps    off 148.500000 MHz usecount = 0 parent = aclk_periph
+            aclk_smc    on  148.500000 MHz usecount = 1 parent = aclk_periph
+            dma2        on  148.500000 MHz usecount = 1 parent = aclk_periph
+            hclk_periph on  148.500000 MHz usecount = 12 parent = aclk_periph
+                hclk_emmc   on  148.500000 MHz usecount = 1 parent = hclk_periph
+                hclk_sdio   on  148.500000 MHz usecount = 1 parent = hclk_periph
+                hclk_sdmmc  on  148.500000 MHz usecount = 1 parent = hclk_periph
+                hclk_pidfilter off 148.500000 MHz usecount = 0 parent = hclk_periph
+                hclk_hsadc  off 148.500000 MHz usecount = 0 parent = hclk_periph
+                hclk_hsic   off 148.500000 MHz usecount = 0 parent = hclk_periph
+                hclk_usb_peri on  148.500000 MHz usecount = 3 parent = hclk_periph
+                    hclk_otg1   on  148.500000 MHz usecount = 1 parent = hclk_usb_peri
+                    hclk_otg0   on  148.500000 MHz usecount = 1 parent = hclk_usb_peri
+                nandc       on  148.500000 MHz usecount = 2 parent = hclk_periph
+                hclk_mac    on  148.500000 MHz usecount = 1 parent = hclk_periph
+                hclk_emem_peri on  148.500000 MHz usecount = 1 parent = hclk_periph
+                hclk_peri_ahb_arbi on  148.500000 MHz usecount = 1 parent = hclk_periph
+                hclk_peri_axi_matrix on  148.500000 MHz usecount = 1 parent = hclk_periph
+                emmc        on  37.125000 MHz usecount = 1 parent = hclk_periph
+                sdio        on  24.750000 MHz usecount = 1 parent = hclk_periph
+                sdmmc       on  37.125000 MHz usecount = 1 parent = hclk_periph
+                smc         off 148.500000 MHz usecount = 0 parent = hclk_periph
+                    smc_inv     148.500000 MHz usecount = 0 parent = smc
+            pclk_periph on  74.250000 MHz usecount = 9 parent = aclk_periph
+                pclk_saradc on  74.250000 MHz usecount = 1 parent = pclk_periph
+                gpio3       on  74.250000 MHz usecount = 1 parent = pclk_periph
+                i2c4        on  74.250000 MHz usecount = 1 parent = pclk_periph
+                i2c3        on  74.250000 MHz usecount = 1 parent = pclk_periph
+                i2c2        on  74.250000 MHz usecount = 1 parent = pclk_periph
+                pclk_uart3  off 74.250000 MHz usecount = 0 parent = pclk_periph
+                pclk_uart2  on  74.250000 MHz usecount = 1 parent = pclk_periph
+                pclk_spi1   off 74.250000 MHz usecount = 0 parent = pclk_periph
+                pclk_spi0   off 74.250000 MHz usecount = 0 parent = pclk_periph
+                wdt         on  74.250000 MHz usecount = 1 parent = pclk_periph
+                pwm23       on  74.250000 MHz usecount = 1 parent = pclk_periph
+                pclk_peri_axi_matrix on  74.250000 MHz usecount = 1 parent = pclk_periph
+                spi1        off 74.250000 MHz usecount = 0 parent = pclk_periph
+                spi0        off 74.250000 MHz usecount = 0 parent = pclk_periph
+        aclk_lcdc1_pre on  297 MHz usecount = 1 parent = general_pll
+            aclk_vio1   on  297 MHz usecount = 1 parent = aclk_lcdc1_pre
+                aclk_rga    off 297 MHz usecount = 0 parent = aclk_vio1
+                aclk_lcdc1  on  297 MHz usecount = 1 parent = aclk_vio1
+        aclk_lcdc0_pre off 297 MHz usecount = 0 parent = general_pll
+            aclk_vio0   off 297 MHz usecount = 0 parent = aclk_lcdc0_pre
+                aclk_ipp    off 297 MHz usecount = 0 parent = aclk_vio0
+                aclk_cif0   off 297 MHz usecount = 0 parent = aclk_vio0
+                aclk_lcdc0  off 297 MHz usecount = 0 parent = aclk_vio0
+        aclk_vdpu   off 297 MHz usecount = 0 parent = general_pll
+            hclk_vdpu   off 74.250000 MHz usecount = 0 parent = aclk_vdpu
+        aclk_vepu   off 297 MHz usecount = 0 parent = general_pll
+            hclk_vepu   off 74.250000 MHz usecount = 0 parent = aclk_vepu
+        aclk_gpu    off 127.285714 MHz usecount = 0 parent = general_pll
+        cpu_div     297 MHz usecount = 2 parent = general_pll
+            aclk_cpu    297 MHz usecount = 5 parent = cpu_div
+                aclk_strc_sys on  297 MHz usecount = 1 parent = aclk_cpu
+                intmem      on  297 MHz usecount = 1 parent = aclk_cpu
+                dma1        on  297 MHz usecount = 1 parent = aclk_cpu
+                hclk_cpu    148.500000 MHz usecount = 10 parent = aclk_cpu
+                    hclk_imem1  on  148.500000 MHz usecount = 1 parent = hclk_cpu
+                    hclk_imem0  on  148.500000 MHz usecount = 1 parent = hclk_cpu
+                    hclk_rga    off 148.500000 MHz usecount = 0 parent = hclk_cpu
+                    hclk_ipp    off 148.500000 MHz usecount = 0 parent = hclk_cpu
+                    hclk_cif0   off 148.500000 MHz usecount = 0 parent = hclk_cpu
+                    hclk_lcdc1  on  148.500000 MHz usecount = 1 parent = hclk_cpu
+                    hclk_lcdc0  off 148.500000 MHz usecount = 0 parent = hclk_cpu
+                    hclk_vio_bus on  148.500000 MHz usecount = 1 parent = hclk_cpu
+                    hclk_ahb2apb on  148.500000 MHz usecount = 1 parent = hclk_cpu
+                    hclk_cpubus on  148.500000 MHz usecount = 1 parent = hclk_cpu
+                    hclk_spdif  on  148.500000 MHz usecount = 1 parent = hclk_cpu
+                    hclk_i2s0_2ch on  148.500000 MHz usecount = 1 parent = hclk_cpu
+                    rom         on  148.500000 MHz usecount = 1 parent = hclk_cpu
+                    ahb2apb     74.250000 MHz usecount = 1 parent = hclk_cpu
+                        pclk_uart1  off 74.250000 MHz usecount = 0 parent = ahb2apb
+                        pclk_uart0  off 74.250000 MHz usecount = 0 parent = ahb2apb
+                pclk_cpu    74.250000 MHz usecount = 13 parent = aclk_cpu
+                    pmu         on  74.250000 MHz usecount = 1 parent = pclk_cpu
+                    grf         on  74.250000 MHz usecount = 1 parent = pclk_cpu
+                    dbg         on  74.250000 MHz usecount = 1 parent = pclk_cpu
+                    pclk_ddrpubl on  74.250000 MHz usecount = 1 parent = pclk_cpu
+                    pclk_ddrupctl on  74.250000 MHz usecount = 1 parent = pclk_cpu
+                    tzpc        on  74.250000 MHz usecount = 1 parent = pclk_cpu
+                    efuse       off 74.250000 MHz usecount = 0 parent = pclk_cpu
+                    gpio2       on  74.250000 MHz usecount = 1 parent = pclk_cpu
+                    gpio1       on  74.250000 MHz usecount = 1 parent = pclk_cpu
+                    gpio0       on  74.250000 MHz usecount = 1 parent = pclk_cpu
+                    i2c1        on  74.250000 MHz usecount = 1 parent = pclk_cpu
+                    i2c0        on  74.250000 MHz usecount = 1 parent = pclk_cpu
+                    pclk_timer2 off 74.250000 MHz usecount = 0 parent = pclk_cpu
+                    pclk_timer0 on  74.250000 MHz usecount = 5 parent = pclk_cpu
+                    pwm01       off 74.250000 MHz usecount = 0 parent = pclk_cpu
+                    atclk_cpu   74.250000 MHz usecount = 1 parent = pclk_cpu
+        ddr_gpll_path on  891 MHz usecount = 2 parent = general_pll
+            ddr         445.500000 MHz usecount = 1 parent = ddr_gpll_path
+        cpu_gpll_path on  891 MHz usecount = 1 parent = general_pll
+    codec_pll   slow   24 MHz usecount = 0 parent = xin24m
+    ddr_pll     slow   24 MHz usecount = 0 parent = xin24m
+    arm_pll     normal 312 MHz usecount = 1 parent = xin24m
+        core        312 MHz usecount = 4 parent = arm_pll
+            aclk_core   156 MHz usecount = 1 parent = core
+            core_periph 156 MHz usecount = 1 parent = core
+            core_dbg    on  312 MHz usecount = 1 parent = core
+            l2c         on  312 MHz usecount = 1 parent = core
+    clk_12m     12 MHz usecount = 0 parent = xin24m
+
+PLL(id=0 apll,id=1,dpll,id=2,cpll,id=3 cpll)
+
+PLLRegisters:
+pll0        :cons:3,33,0,1000
+pll1        :cons:503,214,0,1002
+pll2        :cons:d,4c,0,1002
+pll3        :cons:701,251,0,1000
+MODE        :1001
+CLKSEL0 	   :22
+CLKSEL1 	   :6109
+CLKSEL2 	   :0
+CLKSEL3 	   :100
+CLKSEL4 	   :200
+CLKSEL5 	   :100
+CLKSEL6 	   :bb8ea60
+CLKSEL7 	   :310f1b3
+CLKSEL8 	   :bb8ea60
+CLKSEL9 	   :310f1b3
+CLKSEL10 	   :9005
+CLKSEL11 	   :3f03
+CLKSEL12 	   :305
+CLKSEL13 	   :211
+CLKSEL14 	   :211
+CLKSEL15 	   :211
+CLKSEL16 	   :211
+CLKSEL17 	   :bb8ea60
+CLKSEL18 	   :bb8ea60
+CLKSEL19 	   :bb8ea60
+CLKSEL20 	   :bb8ea60
+CLKSEL21 	   :1110
+CLKSEL22 	   :ff00
+CLKSEL23 	   :bb8ea60
+CLKSEL24 	   :1700
+CLKSEL25 	   :0
+CLKSEL26 	   :101
+CLKSEL27 	   :501
+CLKSEL28 	   :501
+CLKSEL29 	   :25
+CLKSEL30 	   :0
+CLKSEL31 	   :8282
+CLKSEL32 	   :8282
+CLKSEL33 	   :0
+CLKSEL34 	   :86
+CLKGATE0 	  :0
+CLKGATE1 	  :ff04
+CLKGATE2 	  :6f0
+CLKGATE3 	  :1e9b
+CLKGATE4 	  :0
+CLKGATE5 	  :4
+CLKGATE6 	  :2f33
+CLKGATE7 	  :3670
+CLKGATE8 	  :200b
+CLKGATE9 	  :80
+GLB_SRST_FST:0
+GLB_SRST_SND:0
+CLKGATE0 	  :0
+CLKGATE1 	  :0
+CLKGATE2 	  :0
+CLKGATE3 	  :0
+CLKGATE4 	  :0
+CLKGATE5 	  :0
+CLKGATE6 	  :0
+CLKGATE7 	  :0
+CLKGATE8 	  :0
+CRU MISC    :0
+GLB_CNT_TH  :64

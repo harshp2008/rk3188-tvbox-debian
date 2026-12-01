@@ -1,0 +1,635 @@
+<6>[    0.000000] Initializing cgroup subsys cpu
+<5>[    0.000000] Linux version 3.0.36+ (steven@ubuntu) (gcc version 4.6.x-google 20120106 (prerelease) (GCC) ) #159 SMP PREEMPT Wed Feb 26 13:44:29 CST 2014
+<4>[    0.000000] CPU: ARMv7 Processor [413fc090] revision 0 (ARMv7), cr=10c5387d
+<4>[    0.000000] CPU: VIPT nonaliasing data cache, VIPT aliasing instruction cache
+<4>[    0.000000] Machine: RK30board
+<6>[    0.000000] memory reserve: Memory(base:0x8f000000 size:120M) reserved for <ion>
+<6>[    0.000000] memory reserve: Memory(base:0x8d800000 size:24M) reserved for <fb0 buf>
+<6>[    0.000000] memory reserve: Memory(base:0x8d000000 size:8M) reserved for <camera_ipp_mem>
+<6>[    0.000000] memory reserve: Total reserved 152M
+<4>[    0.000000] Memory policy: ECC disabled, Data cache writeback
+<6>[    0.000000] bootconsole [earlycon0] enabled
+<4>[    0.000000] CPU SRAM: copied sram code from c0ba1000 to fef00100 - fef021c8
+<4>[    0.000000] CPU SRAM: copied sram data from c0ba30c8 to fef021c8 - fef02948
+<4>[    0.000000] sram_log:      4q ?&     :     4q ?)     !?, # 0q    *!  ! 3q   @      3q 
+<4>[    0.000000] CLKDATA_MSG: pll_flag = 0x0b
+<4>[    0.000000] hzb test rmii clk get form clkin
+<3>[    0.000000] CLKDATA_ERR:	can't get a available nume and deno
+<3>[    0.000000] CLKDATA_ERR:	clk_frac_div can't get rate=48000000,uart0_frac_div
+<6>[    0.000000] L310 cache controller enabled
+<6>[    0.000000] l2x0: 16 ways, CACHE_ID 0x4100c0c8, AUX_CTRL 0x76050001, Cache size: 524288 B
+<4>[    0.000000] DDR DEBUG: version 1.00 20130712 
+<4>[    0.000000] DDR DEBUG: DDR3 Device
+<4>[    0.000000] DDR DEBUG: Bus Width=32 Col=10 Bank=8 Row=15 CS=2 Total Capability=2048MB
+<4>[    0.000000] DDR DEBUG: init success!!! freq=222MHz
+<4>[    0.000000] DDR DEBUG: DTONE=0x3, DTERR=0x0, DTIERR=0x0, DTPASS=0x24, DGSL=0 extra clock, DGPS=180
+<4>[    0.000000] DDR DEBUG: DTONE=0x3, DTERR=0x0, DTIERR=0x0, DTPASS=0x24, DGSL=0 extra clock, DGPS=180
+<4>[    0.000000] DDR DEBUG: DTONE=0x3, DTERR=0x0, DTIERR=0x0, DTPASS=0x24, DGSL=0 extra clock, DGPS=180
+<4>[    0.000000] DDR DEBUG: DTONE=0x3, DTERR=0x0, DTIERR=0x0, DTPASS=0x24, DGSL=0 extra clock, DGPS=180
+<4>[    0.000000] DDR DEBUG: ZERR=0, ZDONE=0, ZPD=0x0, ZPU=0x0, OPD=0x0, OPU=0x0
+<4>[    0.000000] DDR DEBUG: DRV Pull-Up=0xb, DRV Pull-Dwn=0xb
+<4>[    0.000000] DDR DEBUG: ODT Pull-Up=0x2, ODT Pull-Dwn=0x2
+<7>[    0.000000] On node 0 totalpages: 485376
+<7>[    0.000000] free_area_init_node: node 0, pgdat c0b9ec60, node_mem_map c2130000
+<7>[    0.000000]   Normal zone: 1744 pages used for memmap
+<7>[    0.000000]   Normal zone: 0 pages reserved
+<7>[    0.000000]   Normal zone: 182576 pages, LIFO batch:31
+<7>[    0.000000]   HighMem zone: 2352 pages used for memmap
+<7>[    0.000000]   HighMem zone: 298704 pages, LIFO batch:31
+<6>[    0.000000] PERCPU: Embedded 7 pages/cpu @c313f000 s6976 r8192 d13504 u32768
+<7>[    0.000000] pcpu-alloc: s6976 r8192 d13504 u32768 alloc=8*4096
+<7>[    0.000000] pcpu-alloc: [0] 0 [0] 1 [0] 2 [0] 3 
+<4>[    0.000000] Built 1 zonelists in Zone order, mobility grouping on.  Total pages: 481280
+<5>[    0.000000] Kernel command line: console=ttyFIQ0 androidboot.console=ttyFIQ0 init=/init initrd=0x62000000,0x00130000 mtdparts=rk29xxnand:0x00002000@0x00002000(misc),0x00004000@0x00004000(kernel),0x00008000@0x00008000(boot),0x00010000@0x00010000(recovery),0x00020000@0x00020000(backup),0x00040000@0x00040000(cache),0x00400000@0x00080000(userdata),0x00002000@0x00480000(kpanic),0x00100000@0x00482000(system),-@0x00582000(user) bootver=2013-11-21#1.28 firmware_ver=4.1.1
+<6>[    0.000000] PID hash table entries: 4096 (order: 2, 16384 bytes)
+<6>[    0.000000] Dentry cache hash table entries: 131072 (order: 7, 524288 bytes)
+<6>[    0.000000] Inode-cache hash table entries: 65536 (order: 6, 262144 bytes)
+<6>[    0.000000] Memory: 720MB 1176MB = 1896MB total
+<5>[    0.000000] Memory: 1904196k/1904196k available, 192956k reserved, 1204224K highmem
+<5>[    0.000000] Virtual kernel memory layout:
+<5>[    0.000000]     vector  : 0xffff0000 - 0xffff1000   (   4 kB)
+<5>[    0.000000]     fixmap  : 0xfff00000 - 0xfffe0000   ( 896 kB)
+<5>[    0.000000]     DMA     : 0xff600000 - 0xffe00000   (   8 MB)
+<5>[    0.000000]     vmalloc : 0xf7000000 - 0xfe800000   ( 120 MB)
+<5>[    0.000000]     lowmem  : 0xc0000000 - 0xf6800000   ( 872 MB)
+<5>[    0.000000]     pkmap   : 0xbfe00000 - 0xc0000000   (   2 MB)
+<5>[    0.000000]     modules : 0xbf000000 - 0xbfe00000   (  14 MB)
+<5>[    0.000000]       .init : 0xc0408000 - 0xc047d000   ( 468 kB)
+<5>[    0.000000]       .text : 0xc047d000 - 0xc0b2c8e4   (6847 kB)
+<5>[    0.000000]       .data : 0xc0b2e000 - 0xc0ba0ac8   ( 459 kB)
+<5>[    0.000000]        .bss : 0xc0ba4024 - 0xc1649d98   (10904 kB)
+<6>[    0.000000] SLUB: Genslabs=13, HWalign=32, Order=0-3, MinObjects=0, CPUs=4, Nodes=1
+<6>[    0.000000] Preemptible hierarchical RCU implementation.
+<6>[    0.000000] NR_IRQS:352
+<4>[    0.000000] rk30_gpio_init: 128 gpio irqs in 4 banks
+<6>[    0.000000] sched_clock: 32 bits at 24MHz, resolution 41ns, wraps every 178956ms
+<4>[    0.000000] rk_timer: version 1.2
+<6>[    0.000000] Console: colour dummy device 80x30
+<6>[    0.008740] Calibrating delay loop (skipped) preset value.. 1631.46 BogoMIPS (lpj=8157341)
+<6>[    0.017882] pid_max: default: 32768 minimum: 301
+<6>[    0.023201] Mount-cache hash table entries: 512
+<6>[    0.028765] Initializing cgroup subsys debug
+<6>[    0.033527] Initializing cgroup subsys cpuacct
+<6>[    0.038500] Initializing cgroup subsys freezer
+<6>[    0.043469] CPU: Testing write buffer coherency: ok
+<4>[    0.129840] CPU1: Booted secondary processor
+<4>[    0.169828] CPU2: Booted secondary processor
+<4>[    0.209825] CPU3: Booted secondary processor
+<6>[    0.209860] Brought up 4 CPUs
+<6>[    0.227454] SMP: Total of 4 processors activated (6525.87 BogoMIPS).
+<6>[    0.234828] devtmpfs: initialized
+<6>[    0.244575] NET: Registered protocol family 16
+<6>[    0.249647] last_log: 0xec900000 map to 0xf7004000 and copy to 0xc0ba81a0 (version 2.1)
+<4>[    0.275685] DVFS MSG:	AVS Value(index=0): 119 118 120 120 118 118 118 118 117 117 
+<6>[    0.294678] lcdc0 is used as external display device contoller!
+<6>[    0.301317] lcdc1 is used as primary display device controller!
+<6>[    0.408176] rk29sdk_wifi_bt_gpio_control_init: init finished
+<6>[    0.415788] console [ttyFIQ0] enabled, bootconsole disabled
+<6>[    0.424929] Registered FIQ tty driver ec83dcc0
+<6>[    0.436731] bio: create slab <bio-0> at 0
+<5>[    0.441153] SCSI subsystem initialized
+<6>[    0.441357] usbcore: registered new interface driver usbfs
+<6>[    0.441475] usbcore: registered new interface driver hub
+<6>[    0.455734] usbcore: registered new device driver usb
+<6>[    0.455985] rk30_i2c rk30_i2c.0: i2c-0: RK30 I2C adapter
+<6>[    0.456242] rk30_i2c rk30_i2c.1: i2c-1: RK30 I2C adapter
+<6>[    0.456427] rk30_i2c rk30_i2c.2: i2c-2: RK30 I2C adapter
+<6>[    0.456570] rk30_i2c rk30_i2c.3: i2c-3: RK30 I2C adapter
+<6>[    0.456858] rk30_i2c rk30_i2c.4: i2c-4: RK30 I2C adapter
+<6>[    0.487327] rk30-adc rk30-adc: rk30 adc: driver initialized
+<6>[    0.487617] Advanced Linux Sound Architecture Driver Version 1.0.24.
+<6>[    0.488076] Bluetooth: Core ver 2.16
+<6>[    0.488150] NET: Registered protocol family 31
+<6>[    0.488190] Bluetooth: HCI device and connection manager initialized
+<6>[    0.488244] Bluetooth: HCI socket layer initialized
+<6>[    0.488287] Bluetooth: L2CAP socket layer initialized
+<6>[    0.488342] Bluetooth: SCO socket layer initialized
+<4>[    0.489460] rk fb probe ok!
+<4>[    0.494346] act8846_set_init,line=17
+<4>[    0.494380] act8846_set_init:g_pmic_type=3
+<4>[    0.496177] act8846_set_init  act_dcdc1 =1200000mV end
+<4>[    0.498064] act8846_set_init  vdd_core =1000000mV end
+<4>[    0.499961] act8846_set_init  vdd_cpu =1000000mV end
+<4>[    0.501845] act8846_set_init  act_dcdc4 =3300000mV end
+<4>[    0.503094] act8846_set_init  act_ldo1 =1000000mV end
+<4>[    0.504875] act8846_set_init  act_ldo2 =1200000mV end
+<4>[    0.506655] act8846_set_init  act_ldo3 =1800000mV end
+<4>[    0.508436] act8846_set_init  act_ldo4 =3300000mV end
+<4>[    0.510218] act8846_set_init  act_ldo5 =3300000mV end
+<4>[    0.512000] act8846_set_init  act_ldo6 =1800000mV end
+<4>[    0.513145] act8846_set_init  act_ldo7 =1800000mV end
+<4>[    0.514925] act8846_set_init  act_ldo8 =2800000mV end
+<4>[    0.514976] act8846_set_init,line=78 END
+<4>[    0.515049] i2c-core: driver [act8846] using legacy suspend method
+<4>[    0.515099] i2c-core: driver [act8846] using legacy resume method
+<4>[    0.515189] rk1000_control_probe
+<4>[    0.540116] rk1000_control_probe ok
+<6>[    0.540200] Switching to clocksource rk_timer
+<4>[    0.547438] lcdc1:reg_phy_base = 0x1010e000,reg_vir_base:0xf709c000
+<4>[    0.547542] fb0:win0
+<4>[    0.547547] fb1:win1
+<4>[    0.547552] fb2:win2
+<4>[    0.547649] rk3188 lcdc1 clk enable...
+<4>[    0.547698] rk3188 lcdc1 clk disable...
+<6>[    0.549118] Switched to NOHz mode on CPU #0
+<6>[    0.549861] Switched to NOHz mode on CPU #3
+<6>[    0.549877] Switched to NOHz mode on CPU #2
+<6>[    0.549894] Switched to NOHz mode on CPU #1
+<4>[    0.625416] fb0:phy:8d800000>>vir:f8000000>>len:0x1800000
+<4>[    0.625703] rk_fb_register>>>>>fb0
+<4>[    0.626042] rk_fb_register>>>>>fb1
+<4>[    0.630901] rk3188 lcdc1 probe ok!
+<4>[    0.630993] lcdc0:reg_phy_base = 0x1010c000,reg_vir_base:0xf70a8000
+<4>[    0.631071] fb0:win0
+<4>[    0.631076] fb1:win1
+<4>[    0.631080] fb2:win2
+<4>[    0.631180] rk3188 lcdc0 clk enable...
+<4>[    0.631224] rk3188 lcdc0 clk disable...
+<4>[    0.631263] fb2:phy:8d800000>>vir:f8000000>>len:0x1800000
+<4>[    0.631522] rk_fb_register>>>>>fb2
+<4>[    0.631839] rk_fb_register>>>>>fb3
+<4>[    0.631871] rk3188 lcdc0 probe ok!
+<6>[    0.694545] IT66121 probe success.
+<6>[    0.700732] NET: Registered protocol family 2
+<6>[    0.700893] IP route cache hash table entries: 32768 (order: 5, 131072 bytes)
+<6>[    0.701297] TCP established hash table entries: 131072 (order: 8, 1048576 bytes)
+<6>[    0.703181] TCP bind hash table entries: 65536 (order: 7, 786432 bytes)
+<6>[    0.704282] TCP: Hash tables configured (established 131072 bind 65536)
+<6>[    0.704336] TCP reno registered
+<6>[    0.704369] UDP hash table entries: 512 (order: 2, 16384 bytes)
+<6>[    0.704442] UDP-Lite hash table entries: 512 (order: 2, 16384 bytes)
+<6>[    0.704775] NET: Registered protocol family 1
+<4>[    0.705004] RK29 Backlight Driver Initialized.
+<6>[    0.705230] Unpacking initramfs...
+<6>[    0.763760] Freeing initrd memory: 1216K
+<6>[    0.763873] PMU: registered new PMU device of type 0
+<4>[    0.763997] DVFS MSG: core: dvfs_adjust_table_lmtvolt get leakage_level = 2
+<4>[    0.764057] DVFS MSG: aclk_gpu: dvfs_adjust_table_lmtvolt get leakage_level = 2
+<4>[    0.765249] rk3188 cpufreq version 2.1, suspend freq 816 MHz
+<6>[    0.765862] Loaded driver for PL330 DMAC-1 rk29-pl330
+<6>[    0.765909] 	DBUFF-32x8bytes Num_Chans-6 Num_Peri-12 Num_Events-12
+<6>[    0.766120] Loaded driver for PL330 DMAC-2 rk29-pl330
+<6>[    0.766175] 	DBUFF-64x8bytes Num_Chans-7 Num_Peri-20 Num_Events-14
+<4>[    0.766978] highmem bounce pool size: 64 pages
+<6>[    0.767206] ashmem: initialized
+<6>[    0.772472] fuse init (API version 7.16)
+<6>[    0.773796] Block layer SCSI generic (bsg) driver version 0.4 loaded (major 252)
+<6>[    0.773862] io scheduler noop registered
+<6>[    0.773896] io scheduler deadline registered
+<6>[    0.773979] io scheduler cfq registered (default)
+<6>[    0.781426] rga: Driver loaded succesfully
+<4>[    0.781568] rk3188 lcdc0 clk enable...
+<4>[    0.781612] lcdc0: dclk:148500000>>fps:60 
+<6>[    0.781653] rk30-lcdc rk30-lcdc.0: rk3188_load_screen for lcdc0 ok!
+<6>[    0.782175] rk1000_tv ver 2.0 probe ok
+<4>[    0.782461] rk_serial.c v1.3 2012-12-14
+<6>[    0.782795] rk_serial rk_serial.0: dma_rx_buffer 0xffdfc000
+<6>[    0.782849] rk_serial rk_serial.0: dma_rx_phy 0x8b95e000
+<6>[    0.782936] rk_serial rk_serial.0: serial_rk_init_dma_rx sucess
+<6>[    0.782993] rk_serial.0: ttyS0 at MMIO 0x10124000 (irq = 66) is a rk29_serial.0
+<6>[    0.850315] rk_serial rk_serial.0: membase 0xf70c0000
+<6>[    0.850414] rk_serial.3: ttyS3 at MMIO 0x20068000 (irq = 69) is a rk29_serial.3
+<6>[    0.921968] cfg80211: Calling CRDA to update world regulatory domain
+<4>[    0.933533] ******** Show Sink Info ********
+<4>[    0.933563] Support video mode: 
+<4>[    0.933594] 	1920x1080p@60Hz.
+<4>[    0.933615] 	1920x1080p@50Hz.
+<4>[    0.933634] 	1280x720p@60Hz.
+<4>[    0.933654] 	1280x720p@50Hz.
+<4>[    0.933673] 	720x576p@50Hz.
+<4>[    0.933692] 	720x480p@60Hz.
+<4>[    0.933711] Support audio type: LPCM
+<4>[    0.933734] Support audio sample rate: 
+<4>[    0.933759] 	32000
+<4>[    0.933773] 	44100
+<4>[    0.933786] 	48000
+<4>[    0.933800] 	96000
+<4>[    0.933814] 	192000
+<4>[    0.933828] Support audio word lenght: 
+<4>[    0.933853] 	16bit
+<4>[    0.933867] 	20bit
+<4>[    0.933880] 	24bit
+<4>[    0.933894] Support audio type: AC3
+<4>[    0.933916] Support audio sample rate: 
+<4>[    0.933941] 	32000
+<4>[    0.933955] 	44100
+<4>[    0.933969] 	48000
+<4>[    0.933982] Support audio word lenght: 
+<4>[    0.934007] 	16bit
+<4>[    0.934021] 	20bit
+<4>[    0.934034] 	24bit
+<4>[    0.934048] Support audio type: E-AC3
+<4>[    0.934072] Support audio sample rate: 
+<4>[    0.934096] 	32000
+<4>[    0.934110] 	44100
+<4>[    0.934124] 	48000
+<4>[    0.934138] Support audio word lenght: 
+<4>[    0.934163] 	16bit
+<4>[    0.934176] 	20bit
+<4>[    0.934190] 	24bit
+<4>[    0.934204] Support audio type: MLP
+<4>[    0.934226] Support audio sample rate: 
+<4>[    0.934251] 	48000
+<4>[    0.934265] Support audio word lenght: 
+<4>[    0.934289] 	24bit
+<4>[    0.934303] ******** Show Sink Info ********
+<4>[    0.934338] rk3188 lcdc1 clk enable...
+<4>[    0.934370] lcdc1: dclk:148500000>>fps:60 
+<6>[    0.934401] rk30-lcdc rk30-lcdc.1: rk3188_load_screen for lcdc1 ok!
+<4>[    0.934445] lcdc1: dclk:148500000>>fps:60 
+<6>[    0.934473] rk30-lcdc rk30-lcdc.1: rk3188_load_screen for lcdc1 ok!
+<6>[    0.934515] lcdc1 wakeup from standby!
+<6>[    0.934541] lcdc1 win0 open,atv layer:1
+<6>[    0.960286] rk_serial rk_serial.3: membase 0xf70c8000
+<6>[    0.960561] Rockchip ion module(version: 1.0) is successfully loaded
+<6>[    0.962408] loop: module loaded
+<6>[    0.962475] Android kernel panic handler initialized (bind=kpanic)
+<6>[    1.973286] rk29 vmac rk29 vmac.0: ARC VMAC at 0x10204000 irq 51 22:9c:00:9b:08:9f
+<6>[    1.973477] PPP generic driver version 2.4.2
+<6>[    1.973876] PPP Deflate Compression module registered
+<6>[    1.973949] PPP BSD Compression module registered
+<6>[    1.995560] PPP MPPE Compression module registered
+<6>[    1.995617] NET: Registered protocol family 24
+<6>[    1.995748] usbcore: registered new interface driver asix
+<6>[    1.995844] usbcore: registered new interface driver cdc_ether
+<6>[    1.995934] usbcore: registered new interface driver dm9620
+<6>[    1.996018] usbcore: registered new interface driver SR9700_android
+<6>[    1.996108] usbcore: registered new interface driver net1080
+<6>[    1.996189] usbcore: registered new interface driver cdc_subset
+<6>[    1.996273] usbcore: registered new interface driver zaurus
+<6>[    1.996337] cdc_ncm: 04-Aug-2011
+<6>[    1.996402] usbcore: registered new interface driver cdc_ncm
+<4>[    1.996453] Rockchip WiFi SYS interface (V1.00) ... 
+<6>[    1.996536] Initializing USB Mass Storage driver...
+<6>[    1.996626] usbcore: registered new interface driver usb-storage
+<6>[    1.996679] USB Mass Storage support registered.
+<6>[    1.996834] usbcore: registered new interface driver usbserial
+<6>[    1.996919] USB Serial support registered for generic
+<6>[    1.997005] usbcore: registered new interface driver usbserial_generic
+<6>[    1.997062] usbserial: USB Serial Driver core
+<6>[    1.997130] USB Serial support registered for GSM modem (1-port)
+<6>[    1.997233] usbcore: registered new interface driver option
+<6>[    1.997284] option: v0.7.2:USB Driver for GSM modems
+<6>[    1.997358] USB Serial support registered for usi-modem
+<6>[    1.997441] usbcore: registered new interface driver usi-modem
+<6>[    2.219457] DWC_OTG: ^^^^^^^^^^^^^^^^^^Host Mode
+<6>[    2.219506] usb20_otg usb20_otg: DWC OTG Controller
+<6>[    2.219612] usb20_otg usb20_otg: new USB bus registered, assigned bus number 1
+<6>[    2.219688] usb20_otg usb20_otg: irq 48, io mem 0x00000000
+<6>[    2.219751] DWC_OTG: Init: Port Power? op_state=1
+<6>[    2.219784] DWC_OTG: Init: Power Port (0)
+<6>[    2.219857] usb usb1: New USB device found, idVendor=1d6b, idProduct=0002
+<6>[    2.219905] usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+<6>[    2.219957] usb usb1: Product: DWC OTG Controller
+<6>[    2.219992] usb usb1: Manufacturer: Linux 3.0.36+ dwc_otg_hcd
+<6>[    2.220032] usb usb1: SerialNumber: usb20_otg
+<6>[    2.220434] hub 1-0:1.0: USB hub found
+<6>[    2.220471] hub 1-0:1.0: 1 port detected
+<6>[    2.223069] DWC_OTG: host20_driver_probe host2.0 reg addr: 0x101c0000 remap:0xf7180000
+<6>[    2.433669] DWC_OTG: ^^^^^^^^^^^^^^^^^^Host Mode
+<6>[    2.433716] usb20_host usb20_host: DWC OTG Controller
+<6>[    2.433784] usb20_host usb20_host: new USB bus registered, assigned bus number 2
+<6>[    2.433857] usb20_host usb20_host: irq 49, io mem 0x00000000
+<6>[    2.433932] DWC_OTG: Init: Port Power? op_state=1
+<6>[    2.433966] DWC_OTG: Init: Power Port (0)
+<6>[    2.434027] usb usb2: New USB device found, idVendor=1d6b, idProduct=0002
+<6>[    2.434076] usb usb2: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+<6>[    2.434126] usb usb2: Product: DWC OTG Controller
+<6>[    2.434162] usb usb2: Manufacturer: Linux 3.0.36+ host20_hcd
+<6>[    2.434201] usb usb2: SerialNumber: usb20_host
+<6>[    2.434550] hub 2-0:1.0: USB hub found
+<6>[    2.434582] hub 2-0:1.0: 1 port detected
+<4>[    2.434943] DWC_OTG: Mode Mismatch Interrupt: currently in Host mode
+<6>[    2.507969] android_usb gadget: Mass Storage Function, version: 2009/09/11
+<6>[    2.508024] android_usb gadget: Number of LUNs=2
+<6>[    2.508067]  lun0: LUN: removable file: (no medium)
+<6>[    2.508103]  lun1: LUN: removable file: (no medium)
+<6>[    2.508309] android_usb gadget: android_usb ready
+<6>[    2.508511] input: rk29-keypad as /devices/platform/rk29-keypad/input/input0
+<6>[    2.508769] usbcore: registered new interface driver xpad
+<6>[    2.508918] ++++++++remotectl_init
+<4>[    2.508962] ++++++++remotectl_probe
+<4>[    2.509015] remotectl probe j=0x0
+<4>[    2.509041] remotectl probe j=0x1
+<4>[    2.509065] remotectl probe j=0x2
+<4>[    2.509089] remotectl probe j=0x3
+<4>[    2.509114] remotectl probe j=0x4
+<6>[    2.509243] input: rkxx-remotectl as /devices/platform/rkxx-remotectl/input/input1
+<3>[    2.509872] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[    2.510243] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[    2.510647] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<3>[    2.511017] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[    2.511384] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[    2.511752] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<3>[    2.512228] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[    2.512705] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[    2.513179] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<3>[    2.513545] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[    2.513910] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[    2.514277] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<3>[    2.514753] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[    2.515229] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[    2.515702] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<3>[    2.516177] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[    2.516652] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[    2.517126] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<3>[    2.517186] rtc: hym8563_init_device: read CTL2 err
+<3>[    2.517525] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[    2.517889] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[    2.518250] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<3>[    2.518721] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[    2.519198] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[    2.519673] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<6>[    2.519735] rtc_hym8563 1-0051: clock/calendar information is no longer guaranteed
+<3>[    2.520653] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[    2.521577] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[    2.522502] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<3>[    2.523539] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[    2.524573] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[    2.525606] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<3>[    2.526534] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[    2.527460] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[    2.528384] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<3>[    2.529448] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[    2.530488] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[    2.531523] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<3>[    2.532279] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[    2.533033] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[    2.533786] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<3>[    2.534152] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[    2.534517] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[    2.534878] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<3>[    2.535908] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[    2.536941] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[    2.537974] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<6>[    2.538237] using rtc device, rtc_hym8563, for alarms
+<6>[    2.538296] rtc_hym8563 1-0051: rtc core: registered rtc_hym8563 as rtc0
+<6>[    2.538389] i2c /dev entries driver
+<6>[    2.538915] lirc_dev: IR Remote Control driver registered, major 250 
+<6>[    2.538964] IR NEC protocol handler initialized
+<6>[    2.538997] IR RC5(x) protocol handler initialized
+<6>[    2.539030] IR RC6 protocol handler initialized
+<6>[    2.539063] IR JVC protocol handler initialized
+<6>[    2.539096] IR Sony protocol handler initialized
+<6>[    2.539128] IR RC5 (streamzap) protocol handler initialized
+<6>[    2.539166] IR LIRC bridge handler initialized
+<6>[    2.539200] Linux video capture interface: v2.00
+<6>[    2.539395] usbcore: registered new interface driver uvcvideo
+<6>[    2.539436] USB Video Class driver (v1.1.0)
+<4>[    2.539497] def_ref_volt: 1800mV, curr_ref_volt: 1800mV
+<6>[    2.539533] RK29 Watchdog Timer, (c) 2011 Rockchip Electronics
+<6>[    2.539722] rk29-wdt rk29-wdt.0: starting watchdog timer
+<6>[    2.540063] device-mapper: uevent: version 1.0.3
+<6>[    2.540359] device-mapper: ioctl: 4.20.0-ioctl (2011-02-02) initialised: dm-devel@redhat.com
+<6>[    2.540543] Bluetooth: HCI UART driver ver 2.2
+<6>[    2.540578] Bluetooth: HCI H4 protocol initialized
+<6>[    2.540614] Bluetooth: HCILL protocol initialized
+<6>[    2.540689] cpuidle: using governor ladder
+<6>[    2.540721] cpuidle: using governor menu
+<6>[    2.586151] 
+<6>[    2.586154] drivers/mmc/core/core.c...1824..  ===== mmc_rescan Begin....[mmc0]
+<4>[    2.586218] 
+<4>[    2.586221] =================
+<4>[    2.586226] mmc_rescan..1831..  ====find no SDMMC host. [mmc0]
+<6>[    2.586330] .Line3965..The End of SDMMC-probe Ver.5.05 The last modify date is 2013-05-08.  [sd_mmc]
+<6>[    2.586510] 
+<6>[    2.586513] drivers/mmc/core/core.c...1824..  ===== mmc_rescan Begin....[mmc1]
+<6>[    2.586595] .Line3965..The End of SDMMC-probe Ver.5.05 The last modify date is 2013-05-08.  [sdio]
+<6>[    2.587833] usbcore: registered new interface driver usbhid
+<6>[    2.587874] usbhid: USB HID core driver
+<6>[    2.600350] rk29_sdmmc_change_clk_div..1961..  newDiv=42, newCLK=294Khz [sdio]
+<6>[    2.700618] logger: created 256K log 'log_main'
+<6>[    2.700711] logger: created 256K log 'log_events'
+<6>[    2.700795] logger: created 256K log 'log_radio'
+<6>[    2.700877] logger: created 256K log 'log_system'
+<4>[    2.701348] i2c-core: driver [RK1000_CODEC] using legacy suspend method
+<4>[    2.701392] i2c-core: driver [RK1000_CODEC] using legacy resume method
+<6>[    2.820301] usb 2-1: new high speed USB device number 2 using usb20_host
+<3>[    2.853181] RK1000_CODEC 4-0060: Failed to add route Left DAC->Left Mixer
+<6>[    2.965932] asoc: rk1000_codec <-> rk29_i2s.1 mapping ok
+<6>[    2.966316] ALSA device list:
+<6>[    2.966340]   #0: RK29_RK1000
+<6>[    2.966472] GACT probability NOT on
+<6>[    2.966508] Mirror/redirect action on
+<6>[    2.966534] u32 classifier
+<6>[    2.966554]     Actions configured
+<6>[    2.966580] Netfilter messages via NETLINK v0.30.
+<6>[    2.966656] nf_conntrack version 0.5.0 (16384 buckets, 65536 max)
+<6>[    2.967027] ctnetlink v0.93: registering with nfnetlink.
+<6>[    2.967096] NF_TPROXY: Transparent proxy support initialized, version 4.1.0
+<6>[    2.967146] NF_TPROXY: Copyright (c) 2006-2007 BalaBit IT Ltd.
+<6>[    2.967461] xt_time: kernel timezone is -0000
+<6>[    2.967636] ip_tables: (C) 2000-2006 Netfilter Core Team
+<6>[    2.967848] arp_tables: (C) 2002 David S. Miller
+<6>[    2.967914] TCP cubic registered
+<6>[    2.967938] Initializing XFRM netlink socket
+<6>[    2.968311] NET: Registered protocol family 10
+<6>[    2.968992] Mobile IPv6
+<6>[    2.969036] ip6_tables: (C) 2000-2006 Netfilter Core Team
+<6>[    2.969166] IPv6 over IPv4 tunneling driver
+<6>[    2.969815] NET: Registered protocol family 17
+<6>[    2.969871] NET: Registered protocol family 15
+<6>[    2.984490] Bluetooth: RFCOMM TTY layer initialized
+<6>[    2.984554] Bluetooth: RFCOMM socket layer initialized
+<6>[    2.984590] Bluetooth: RFCOMM ver 1.11
+<6>[    2.984615] Bluetooth: BNEP (Ethernet Emulation) ver 1.3
+<6>[    2.984651] Bluetooth: HIDP (Human Interface Emulation) ver 1.2
+<6>[    2.984798] NET: Registered protocol family 35
+<6>[    2.984893] [BT_RFKILL]: Enter rfkill_rk_init
+<6>[    2.985004] [BT_RFKILL]: Request irq for bt wakeup host
+<6>[    2.985058] [BT_RFKILL]: ** disable irq
+<6>[    3.010325] [BT_RFKILL]: bt shut off power
+<6>[    3.030880] usb 2-1: New USB device found, idVendor=1a40, idProduct=0101
+<6>[    3.030932] usb 2-1: New USB device strings: Mfr=0, Product=1, SerialNumber=0
+<6>[    3.030982] usb 2-1: Product: USB 2.0 Hub
+<6>[    3.031441] hub 2-1:1.0: USB hub found
+<6>[    3.031533] hub 2-1:1.0: 4 ports detected
+<6>[    3.040318] [BT_RFKILL]: bt_default device registered.
+<6>[    3.067745] VFP support v0.3: implementor 41 architecture 3 part 30 variant 9 rev 4
+<5>[    3.067824] Registering SWP/SWPB emulation handler
+<6>[    3.068310] ddrfreq: verion 2.4 20130427
+<6>[    3.068344] ddrfreq: normal 456MHz video 0MHz dualview 0MHz idle 0MHz suspend 0MHz reboot 222MHz
+<4>[    3.068811] rk3066b-camera version: v0.2.31  Zoom by ipp
+<6>[    3.069265] ddrfreq: change freq to 445 MHz when normal
+<3>[    3.070590] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[    3.071612] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[    3.071794] camera 33-0-ov5640_back: Probe ov5640_back failed
+<3>[    3.072666] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<3>[    3.072712] rtc_hym8563 1-0051: hctosys: invalid date/time
+<6>[    3.075302] asoc: dit-hifi <-> rk-spdif.0 mapping ok
+<6>[    3.075749] usbcore: registered new interface driver snd-usb-audio
+<6>[    3.075896] Freeing init memory: 468K
+<3>[    3.077457] i2c i2c-3: No ack, Maybe slave(addr: 0x30) not exist or abnormal power-on, retry 2...
+<3>[    3.077649] i2c i2c-3: No ack, Maybe slave(addr: 0x30) not exist or abnormal power-on, retry 1...
+<3>[    3.077837] i2c i2c-3: No ack, Maybe slave(addr: 0x30) not exist or abnormal power-on, retry 0...
+<3>[    3.077898] 
+<3>[    3.077901]  ov2659 write reg(0x103, val:0x1) failed, try to write again!
+<3>[    3.078102] i2c i2c-3: No ack, Maybe slave(addr: 0x30) not exist or abnormal power-on, retry 2...
+<3>[    3.078297] i2c i2c-3: No ack, Maybe slave(addr: 0x30) not exist or abnormal power-on, retry 1...
+<3>[    3.078482] i2c i2c-3: No ack, Maybe slave(addr: 0x30) not exist or abnormal power-on, retry 0...
+<3>[    3.078528] 
+<3>[    3.078530]  ov2659 write reg(0x103, val:0x1) failed, try to write again!
+<3>[    3.078720] i2c i2c-3: No ack, Maybe slave(addr: 0x30) not exist or abnormal power-on, retry 2...
+<3>[    3.078908] i2c i2c-3: No ack, Maybe slave(addr: 0x30) not exist or abnormal power-on, retry 1...
+<3>[    3.079092] i2c i2c-3: No ack, Maybe slave(addr: 0x30) not exist or abnormal power-on, retry 0...
+<3>[    3.079139] 
+<3>[    3.079142]  ov2659 write reg(0x103, val:0x1) failed, try to write again!
+<3>[    3.079191] soft reset ov2659 failed
+<3>[    3.079290] camera 33-1-ov2659_front: Probe ov2659_front failed
+<3>[    3.081355] init: /init.rc: 582: invalid option 'enable'
+<4>[    3.082261] init (1): /proc/1/oom_adj is deprecated, please use /proc/1/oom_score_adj instead.
+<6>[    3.113599] keychord: using input dev rk29-keypad for fevent
+<6>[    3.113634] keychord: using input dev rkxx-remotectl for fevent
+<3>[    3.113851] init: cannot open '/initlogo.rle'
+<4>[    3.253862] gp_rknand_info = : 0xec0d4400
+<4>[    3.254014] request IRQ_NANDC irq , ret=0.........
+<4>[    3.254049] FTL INFO:Version = 438,Date = 20130516
+<4>[    3.254127] FlashCopyProgBuf1=0xc14ee000
+<4>[    3.254166] ATime: 40 ns AHB: 148 timming: 1081
+<4>[    3.254192] No.1 FLASH INFO:ff ff ff ff ff
+<4>[    3.254213] gBootMedia = 2 gSdmmcFwPartOffset =2000!
+<4>[    3.254242] CardId = 2
+<6>[    3.310368] usb 2-1.1: new high speed USB device number 3 using usb20_host
+<4>[    3.391787] rk29_dma_set_buffdone_fn
+<4>[    3.391809] EmmcBus_khz = 37125
+<4>[    3.391825] SDM_Init OK
+<4>[    3.405475] SdmmcInit BootCapSize: 0x400
+<4>[    3.406595] SdmmcInit UserCapSize: 0xe70800
+<4>[    3.406617] SdmmcInit ret = 0!
+<4>[    3.406633] rknand_buffer.c version: 4.38 20121130!
+<5>[    3.406782] 10 cmdlinepart partitions found on MTD device rk29xxnand
+<5>[    3.406814] Creating 10 MTD partitions on "rk29xxnand":
+<5>[    3.406843] 0x000000400000-0x000000800000 : "misc"
+<5>[    3.407779] 0x000000800000-0x000001000000 : "kernel"
+<5>[    3.408501] 0x000001000000-0x000002000000 : "boot"
+<5>[    3.409226] 0x000002000000-0x000004000000 : "recovery"
+<5>[    3.409943] 0x000004000000-0x000008000000 : "backup"
+<5>[    3.411071] 0x000008000000-0x000010000000 : "cache"
+<6>[    3.411135] usb 2-1.1: New USB device found, idVendor=0bda, idProduct=0179
+<6>[    3.411170] usb 2-1.1: New USB device strings: Mfr=1, Product=2, SerialNumber=3
+<6>[    3.411215] usb 2-1.1: Product: 802.11n NIC
+<6>[    3.411242] usb 2-1.1: Manufacturer: Realtek
+<6>[    3.411264] usb 2-1.1: SerialNumber: CCD29B38C286
+<5>[    3.411864] 0x000010000000-0x000090000000 : "userdata"
+<5>[    3.413868] 0x000090000000-0x000090400000 : "kpanic"
+<6>[    3.415830] apanic: Bound to mtd partition 'kpanic'
+<6>[    3.415857] apanic: No panic data available
+<5>[    3.415999] 0x000090400000-0x0000b0400000 : "system"
+<5>[    3.417070] 0x0000b0400000-0x0001cdd00000 : "user"
+<6>[    3.477161] EXT4-fs (mtdblock8): mounted filesystem with ordered data mode. Opts: noauto_da_alloc
+<6>[    4.008531] EXT4-fs (mtdblock6): mounted filesystem with ordered data mode. Opts: noauto_da_alloc
+<6>[    4.035897] EXT4-fs (mtdblock5): mounted filesystem with ordered data mode. Opts: noauto_da_alloc
+<4>[    4.048747] UMP: Using OS memory backend, allocation limit: 1073741824
+<4>[    4.048795] UMP: UMP device driver  loaded
+<4>[    4.069450] Mali: Mali400 inside of rk3188!
+<4>[    4.069490] Mali: mali freq table num : 5 
+<4>[    4.069514] Mali: mali freq table :Mali: 128,Mali: 179,Mali: 223,Mali: 297,Mali: 297,Mali: 
+<4>[    4.069575] Mali: init mali clock success 
+<4>[    4.091629] Mali: @@@@@@@Mali device driver loaded success@@@@@@@@
+<4>[    4.097695] mirroring: Unknown symbol video_data_to_mirroring (err 0)
+<4>[    4.097759] mirroring: Unknown symbol audio_data_to_mirroring (err 0)
+<4>[    4.102642] rk29_ipp: module is from the staging directory, the quality is unknown, you have been warned.
+<4>[    4.103477] ipp irq 47
+<4>[    4.103776] IPP init, version rk30-ipp 1.003
+<3>[    4.139018] init: cannot find '/system/vendor/bin/pvrsrvctl', disabling 'pvrsrvctl'
+<3>[    4.430174] init: cannot find '/system/etc/install-recovery.sh', disabling 'flash_recovery'
+<3>[    4.454221] init: cannot find '/system/bin/akmd', disabling 'akmd'
+<3>[    4.454329] init: cannot find '/system/bin/wlan_mac', disabling 'wlan_mac'
+<3>[    4.455988] init: cannot find '/system/bin/bplus_helper', disabling 'bplus_helper'
+<4>[    4.462151] vpu: power on
+<6>[    4.462220] VPU_SERVICE: checking hw id 4831
+<4>[    4.462936] vpu: power off...done
+<6>[    4.462978] VPU_SERVICE: init success
+<6>[    4.464415] lcdc1 win1 open,atv layer:3
+<6>[    4.464455] lcdc1 win1 closed,atv layer:1
+<4>[    4.464506] lcdc0: dclk:148500000>>fps:60 
+<6>[    4.464538] rk30-lcdc rk30-lcdc.0: rk3188_load_screen for lcdc0 ok!
+<6>[    4.464578] lcdc0 wakeup from standby!
+<6>[    4.464605] lcdc0 win1 open,atv layer:2
+<6>[    4.464639] no layer of lcdc0 is used,go to standby!
+<4>[    4.464677] rk3188 lcdc0 clk disable...
+<6>[    4.464704] lcdc0 win1 closed,atv layer:0
+<6>[    4.465286] rk_serial rk_serial.0: serial_rk_init_dma_rx sucess
+<6>[    4.465865] rk_serial rk_serial.0: serial_rk_init_dma_rx sucess
+<6>[    4.466072] rk_serial rk_serial.0: serial_rk_init_dma_rx sucess
+<3>[    4.466761] init: property 'ro.serialno' doesn't exist while expanding '${ro.serialno}'
+<3>[    4.466822] init: cannot expand '${ro.serialno}' while writing to '/sys/class/android_usb/android0/iSerial'
+<3>[    4.467230] init: using deprecated syntax for specifying property 'ro.product.usbfactory', use ${name} instead
+<3>[    4.562628] android_usb: already disabled
+<3>[    4.562826] android_usb: already disabled
+<6>[    4.580653] adb_open
+<4>[    4.584315] [rknand_sys_storage_ioctl:89] rknand_sys_storage_ioctl in
+<4>[    4.584352] [rknand_sys_storage_ioctl:102] RKNAND_GET_DRM_KEY
+<4>[    4.584401] [rknand_sys_storage_ioctl:349] return ret = 0
+<6>[    4.741071] .428.. MMC0 receive the message sd-No-Media from VOLD.[sd_mmc]
+<6>[    4.741135] .459.. MMC0 receive the message No-Media from VOLD. waitTimes=0 [sd_mmc]
+<3>[    4.757037] init: no such service 'ril-daemon3'
+<4>[    5.303539] rk fb use 3 buffers
+<6>[    5.338084] lcdc1 win1 open,atv layer:3
+<6>[    5.338130] lcdc1 win1 closed,atv layer:1
+<6>[    5.612295] rk30-lcdc rk30-lcdc.1: blank mode:0
+<6>[    6.237634] lcdc1 win1 open,atv layer:3
+<6>[    6.237750] lcdc1 win0 closed,atv layer:2
+<6>[   11.131392] warning: `zygote' uses 32-bit capabilities (legacy support in use)
+<3>[   11.143623] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[   11.144587] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[   11.145500] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<6>[   15.302808] request_suspend_state: wakeup (3->0) at 15252534005 (1970-01-02 00:00:04.160083084 UTC)
+<4>[   15.852036] enter func vmac_open...
+<4>[   15.852136] power on phy
+<4>[   16.890435] Read the Ethernet MAC address from IDB:02:00:00:00:00:de
+<4>[   16.890573] eth_mac_from_idb***********:02:00:00:00:00:de
+<6>[   16.910936] vmac_mii_bus: probed
+<6>[   16.911240] rk29 vmac rk29 vmac.0: PHY driver [Generic PHY] (mii_bus:phy_addr=0:00, irq=-1)
+<6>[   16.914005] ADDRCONF(NETDEV_UP): eth0: link is not ready
+<4>[   17.305101] =======================================================
+<4>[   17.305214] ==== Launching Wi-Fi driver! (Powered by Rockchip) ====
+<4>[   17.305358] =======================================================
+<4>[   17.305469] Realtek 8188EU USB WiFi driver (Powered by Rockchip,Ver 3.31.WFD) init.
+<4>[   17.305604] wifi_activate_usb
+<6>[   17.305662] rk29sdk_wifi_power: 1
+<4>[   17.384201] enter func vmac_close...
+<6>[   17.504796] acc_open
+<6>[   17.507069] acc_release
+<4>[   17.556390] enter func vmac_open...
+<4>[   17.559977] power on phy
+<6>[   17.580847] wifi turn on power
+<4>[   17.696015] bFWReady == _FALSE call reset 8051...
+<4>[   18.600469] Read the Ethernet MAC address from IDB:02:00:00:00:00:de
+<4>[   18.607149] eth_mac_from_idb***********:02:00:00:00:00:de
+<6>[   18.624528] vmac_mii_bus: probed
+<6>[   18.624744] rk29 vmac rk29 vmac.0: PHY driver [Generic PHY] (mii_bus:phy_addr=0:00, irq=-1)
+<6>[   18.628107] ADDRCONF(NETDEV_UP): eth0: link is not ready
+<6>[   18.646874] usbcore: registered new interface driver rtl8188eu
+<4>[   19.071032] ==> rtl8188e_iol_efuse_patch 
+<6>[   19.379589] ADDRCONF(NETDEV_UP): p2p0: link is not ready
+<6>[   19.603339] ADDRCONF(NETDEV_UP): wlan0: link is not ready
+<6>[   20.620761] PHY: 0:00 - Link is Down
+<4>[   21.062430] RTL871X: set ssid [example-ssid] fw_state=0x00000008
+<4>[   21.158150] RTL871X: start auth
+<4>[   21.165234] RTL871X: auth success, start assoc
+<4>[   21.174229] RTL871X: assoc success
+<6>[   21.176166] ADDRCONF(NETDEV_CHANGE): wlan0: link becomes ready
+<4>[   21.181329] UpdateHalRAMask8188EUsb => mac_id:0, networkType:0x0b, mask:0x000fffff
+<4>[   21.181505] 	 ==> rssi_level:0, rate_bitmap:0x000ff015
+<4>[   21.188921] RTL871X: send eapol packet
+<4>[   21.195925] RTL871X: send eapol packet
+<4>[   21.197385] RTL871X: set pairwise key to hw: alg:4(WEP40-1 WEP104-5 TKIP-2 AES-4) camid:4
+<4>[   21.199055] RTL871X: set group key to hw: alg:4(WEP40-1 WEP104-5 TKIP-2 AES-4) keyid:1
+<6>[   21.352814] input: tdinput_n as /devices/virtual/input/input2
+<6>[   21.353450] keychord: using input dev tdinput_n for fevent
+<6>[   21.354018] input: tdinput_t as /devices/virtual/input/input3
+<6>[   21.355847] input: tdinput_mt as /devices/virtual/input/input4
+<3>[   21.443501] init: sys_prop: permission denied uid:1001  name:media.cfg.audio.soundeffect
+<4>[   21.606457] UpdateHalRAMask8188EUsb => mac_id:0, networkType:0x0b, mask:0x000fffff
+<4>[   21.606479] 	 ==> rssi_level:1, rate_bitmap:0x000f0000
+<3>[   23.172249] init: sys_prop: permission denied uid:1003  name:service.bootanim.exit
+<3>[   25.629769] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 2...
+<3>[   25.630849] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 1...
+<3>[   25.631880] i2c i2c-1: No ack, Maybe slave(addr: 0x51) not exist or abnormal power-on, retry 0...
+<4>[   26.318749] rknand_buffer_thread write data begin 259e00 0
+<4>[   34.920206] vpu: power on
+<6>[   45.501835] binder: 375:437 transaction failed 29189, size 100-4
+<4>[   48.700296] delayed vpu: power off...done
+<6>[   50.237636] binder: release 1405:1435 transaction 14597 out, still active
+<6>[   51.513754] binder: 375:437 transaction failed 29189, size 100-4

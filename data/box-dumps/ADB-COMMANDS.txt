@@ -1,0 +1,25 @@
+adb -s 192.168.1.10:5555 shell id   -> data/box-dumps/id.txt
+adb -s 192.168.1.10:5555 shell dmesg   -> data/box-dumps/dmesg.txt
+adb -s 192.168.1.10:5555 shell cat /proc/iomem   -> data/box-dumps/iomem.txt
+adb -s 192.168.1.10:5555 shell cat /proc/interrupts   -> data/box-dumps/interrupts.txt
+adb -s 192.168.1.10:5555 shell cat /proc/cpuinfo   -> data/box-dumps/cpuinfo.txt
+adb -s 192.168.1.10:5555 shell cat /proc/meminfo   -> data/box-dumps/meminfo.txt
+adb -s 192.168.1.10:5555 shell cat /proc/cmdline   -> data/box-dumps/cmdline.txt
+adb -s 192.168.1.10:5555 shell cat /proc/mounts   -> data/box-dumps/mounts.txt
+adb -s 192.168.1.10:5555 shell cat /proc/partitions   -> data/box-dumps/partitions.txt
+adb -s 192.168.1.10:5555 shell cat /sys/kernel/debug/gpio   -> data/box-dumps/gpio.txt
+adb -s 192.168.1.10:5555 shell cat /sys/kernel/debug/clk/clk_summary   -> data/box-dumps/clk_summary.txt
+adb -s 192.168.1.10:5555 shell cat /sys/kernel/debug/regulator/regulator_summary   -> data/box-dumps/regulator_summary.txt
+adb -s 192.168.1.10:5555 shell ls /sys/class/net/eth0   -> data/box-dumps/eth0-ls.txt
+adb -s 192.168.1.10:5555 shell cat /sys/class/net/eth0/address   -> data/box-dumps/eth0-address.txt
+adb -s 192.168.1.10:5555 shell ls /sys/kernel/debug   (stdout only)
+adb -s 192.168.1.10:5555 shell ls /sys/class/gpio /sys/class/regulator   (stdout only)
+adb -s 192.168.1.10:5555 shell for r in /sys/class/regulator/regulator.*; do echo == $r; cat $r/name $r/microvolts $r/state $r/num_users 2>&1; done   -> data/box-dumps/regulators.txt
+adb -s 192.168.1.10:5555 shell ls -R /sys/kernel/debug/regulator   -> data/box-dumps/debugfs-regulator.txt
+adb -s 192.168.1.10:5555 shell for g in /sys/class/gpio/gpiochip*; do echo == $g; cat $g/base $g/ngpio $g/label; done   -> data/box-dumps/gpiochips.txt
+adb -s 192.168.1.10:5555 shell for f in /sys/kernel/debug/mmc0/ios /sys/kernel/debug/mmc1/ios; do echo == $f; cat $f; done   -> data/box-dumps/debugfs-mmc.txt
+adb -s 192.168.1.10:5555 shell cat /sys/kernel/debug/usb/devices   -> data/box-dumps/debugfs-usb.txt
+adb -s 192.168.1.10:5555 shell cd /sys/devices/system/cpu/cpu0/cpufreq && for f in *; do echo == $f; cat $f; done   -> data/box-dumps/cpufreq.txt
+adb -s 192.168.1.10:5555 shell cat /sys/devices/system/cpu/cpu0/cpufreq/stats/time_in_state   -> data/box-dumps/cpufreq-stats.txt
+adb -s 192.168.1.10:5555 shell cat /proc/clocks   -> data/box-dumps/proc-clocks.txt
+adb disconnect 192.168.1.10:5555
