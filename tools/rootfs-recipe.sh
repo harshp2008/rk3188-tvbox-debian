@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# SUPERSEDED 2026-12-01 by tools/build-rootfs.sh (rootless, systemd, test-2 kernel); kept for the record.
 # Second-stage root filesystem recipe (OPTIONAL, section 3.8). NOT RUN by the
 # experiment: debootstrap and qemu-user-static are not installed on the laptop,
 # and installing them needs sudo. This script never uses sudo and never runs as

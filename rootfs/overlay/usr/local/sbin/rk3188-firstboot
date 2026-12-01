@@ -1,0 +1,102 @@
+#!/bin/sh
+# rk3188-firstboot - run ONCE, natively on the RK3188 box, by the initramfs
+# (chroot into the USB stick) right after "debootstrap --second-stage".
+# Safe to re-run: every step is idempotent. Leaves /var/lib/rk3188/firstboot-done.
+# Source: rootfs/overlay/usr/local/sbin/rk3188-firstboot in the rk3188-box repo.
+set -u
+export PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
+export DEBIAN_FRONTEND=noninteractive LC_ALL=C
+say() { echo "[firstboot] $*"; }
+warn() { echo "[firstboot] WARNING: $*"; }
+
+say "start: $(date)"
+
+# 1. APT sources: debootstrap only wrote the main mirror
+cat > /etc/apt/sources.list.d/debian.sources <<'EOF'
+Types: deb
+URIs: http://deb.debian.org/debian
+Suites: trixie trixie-updates
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: http://security.debian.org/debian-security
+Suites: trixie-security
+Components: main
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+rm -f /etc/apt/sources.list
+say "apt sources: /etc/apt/sources.list.d/debian.sources (trixie, -updates, -security)"
+
+# 2. no passwords anywhere: root stays locked; login = ssh key or serial autologin
+passwd -l root >/dev/null 2>&1 || usermod -L root || warn "could not lock root"
+say "root password: locked ($(passwd -S root 2>/dev/null | cut -d' ' -f2))"
+
+# 3. identity
+echo rk3188-box > /etc/hostname
+if [ -e /usr/lib/systemd/systemd-resolved ]; then
+	ln -sfn ../run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
+	say "resolv.conf -> systemd-resolved stub"
+fi
+
+# 4. services
+for u in systemd-networkd.service systemd-resolved.service systemd-timesyncd.service \
+         ssh.service serial-getty@ttyS2.service serial-getty@ttyGS0.service; do
+	if systemctl enable "$u" >/dev/null 2>&1; then
+		say "enabled $u"
+	else
+		warn "could not enable $u"
+	fi
+done
+systemctl set-default multi-user.target >/dev/null 2>&1 || warn "set-default failed"
+
+# 5. samba: installed, but NO share yet (Debian's default smb.conf shares
+#    [homes] and printers). Services stay disabled until a share is added.
+if [ -f /etc/samba/smb.conf ] && [ ! -f /etc/samba/smb.conf.debian-default ]; then
+	cp -p /etc/samba/smb.conf /etc/samba/smb.conf.debian-default
+fi
+if [ -d /etc/samba ]; then
+	cat > /etc/samba/smb.conf <<'EOF'
+# RK3188 box: samba is installed but deliberately has NO share yet.
+# Debian's original file: /etc/samba/smb.conf.debian-default
+# Add a [share] section, check with "testparm", then: systemctl enable --now smbd
+[global]
+   workgroup = WORKGROUP
+   server string = rk3188-box
+   server role = standalone server
+   map to guest = never
+   log file = /var/log/samba/log.%m
+   max log size = 1000
+   logging = file
+EOF
+	for u in smbd.service nmbd.service samba-ad-dc.service; do
+		systemctl disable "$u" >/dev/null 2>&1 || true
+	done
+	say "samba: smb.conf without shares; smbd/nmbd disabled"
+fi
+
+# 6. ssh: key-only (sshd_config.d/10-rk3188.conf). Fix key file modes.
+if [ -f /root/.ssh/authorized_keys ]; then
+	chown -R root:root /root/.ssh
+	chmod 700 /root/.ssh
+	chmod 600 /root/.ssh/authorized_keys
+	say "root authorized_keys: $(grep -c . /root/.ssh/authorized_keys) key(s)"
+else
+	warn "no /root/.ssh/authorized_keys: ssh login is impossible until a public key is added"
+	warn "(serial console / USB ACM console log in as root automatically)"
+fi
+if ! ls /etc/ssh/ssh_host_*_key >/dev/null 2>&1; then
+	ssh-keygen -A || warn "ssh-keygen -A failed"
+fi
+say "ssh host key fingerprints (compare on first connect):"
+for k in /etc/ssh/ssh_host_*_key.pub; do
+	[ -f "$k" ] && ssh-keygen -lf "$k"
+done
+
+# 7. free the space taken by the downloaded .deb files
+apt-get clean || true
+
+mkdir -p /var/lib/rk3188
+date > /var/lib/rk3188/firstboot-done
+say "done: $(date)"
+exit 0

@@ -1,0 +1,6 @@
+# On-board Ethernet (ARC EMAC + RMII PHY): DHCP (IPv4 and IPv6 RA).
+[Match]
+Name=eth0
+
+[Network]
+DHCP=yes

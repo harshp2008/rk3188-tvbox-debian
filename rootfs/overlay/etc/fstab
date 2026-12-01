@@ -1,0 +1,5 @@
+# /etc/fstab of the RK3188 box Debian image (rootfs/overlay/etc/fstab in the repo)
+# The initramfs mounts LABEL=rootfs read-only; systemd fscks it and remounts it
+# read-write from this line.
+LABEL=rootfs  /     ext4   defaults,noatime,errors=remount-ro  0  1
+tmpfs         /tmp  tmpfs  defaults,nosuid,nodev,size=256M     0  0
