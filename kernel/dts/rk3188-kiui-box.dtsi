@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * KIUI-3188 Android TV box (board "RK3188_BOX V1.0", 2013) - TEST 2.
+ * KIUI-3188 Android TV box (board "RK3188_BOX V1.0", 2013) - TEST 3.
+ *
+ * Test 3 = test 2 + one change: the USB host controller gets the Rockchip
+ * dwc2 compatible (see &usb_host). Test 2 on the box (data/serial-test4-*):
+ * EMAC + RTL8201F PHY probe, no link; host port: connect-debounce failed;
+ * OTG gadget works. The live debug kit in the initramfs (diag, mii, devmem)
+ * is for finding the remaining Ethernet/USB values without reflashing.
  *
  * Test 1 (2026-12-01, data/serial-test3b-planB-fixed-uart2.log) booted this
  * tree to a busybox shell on uart2: console, RAM, ACT8846 on i2c1@0x5a and
@@ -393,6 +399,22 @@
  * (ASSUMED from the box layout: one host controller, one micro-USB OTG).
  */
 &usb_host {
+	/*
+	 * TEST 3. rk3xxx.dtsi gives this controller only "snps,dwc2", so dwc2
+	 * runs with generic parameters: power_down = PARTIAL (from GHWCFG4),
+	 * i.e. when the root hub autosuspends the core suspends the port and
+	 * stops the PHY clock ("dwc2 101c0000.usb: Suspend wasn't generated"
+	 * in test 2, hcd.c dwc2_host_enter_partial_power_down) and a plugged
+	 * device is no longer noticed. The Rockchip parameter set
+	 * (dwc2_set_rk_params: power_down NONE, no clock gating, rk FIFO
+	 * sizes) is keyed on "rockchip,rk3066-usb"; the OTG controller of the
+	 * same SoC already uses it, and the dwc2 binding lists
+	 * "rockchip,rk3188-usb", "rockchip,rk3066-usb", "snps,dwc2".
+	 * VERIFIED FROM MAINLINE 6.18 SOURCES; the vendor dwc_otg driver has no
+	 * partial power-down either. Whether this also cures the boot-time
+	 * "connect-debounce failed": NOT KNOWN (diag + docs/live-poke-table.md).
+	 */
+	compatible = "rockchip,rk3188-usb", "rockchip,rk3066-usb", "snps,dwc2";
 	vbus-supply = <&vcc_host>;
 	status = "okay";
 };
