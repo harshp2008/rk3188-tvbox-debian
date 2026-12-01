@@ -1,0 +1,37 @@
+--- a/drivers/phy/rockchip/phy-rockchip-usb.c
++++ b/drivers/phy/rockchip/phy-rockchip-usb.c
+@@ -202,6 +202,11 @@
+ 	.owner		= THIS_MODULE,
+ };
+ 
++static void rockchip_usb_phy_put_reset(void *data)
++{
++	reset_control_put(data);
++}
++
+ static void rockchip_usb_phy_action(void *data)
+ {
+ 	struct rockchip_usb_phy *rk_phy = data;
+@@ -241,6 +246,22 @@
+ 	if (IS_ERR(rk_phy->reset))
+ 		rk_phy->reset = NULL;
+ 
++	/*
++	 * KIUI-3188 local patch: of_reset_control_get() is not device
++	 * managed. When the probe fails later (for example -EPROBE_DEFER
++	 * from devm_phy_create() while the phy-supply regulator is not there
++	 * yet), the exclusive reset control stayed claimed, the retry got
++	 * -EBUSY (WARN in __reset_control_get_internal) and the PHY ran with
++	 * no reset at all. Release it with the device.
++	 */
++	if (rk_phy->reset) {
++		err = devm_add_action_or_reset(base->dev,
++					       rockchip_usb_phy_put_reset,
++					       rk_phy->reset);
++		if (err)
++			return err;
++	}
++
+ 	rk_phy->reg_offset = reg_offset;
+ 
+ 	rk_phy->clk = of_clk_get_by_name(child, "phyclk");
