@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * KIUI-3188 first test, console on uart1 (0x10126000) at 115200 8N1.
+ * Second choice: unused by the vendor kernel, clock not held.
+ * The four variants differ ONLY in this file (model, stdout-path, one uart).
+ * Built and checked on the laptop only.
+ */
+#include "rk3188-kiui-box.dtsi"
+
+/ {
+	model = "KIUI-3188 RK3188 box - TEST - console uart1";
+
+	chosen {
+		stdout-path = "serial1:115200n8";
+	};
+};
+
+&uart1 {
+	status = "okay";
+};

@@ -1,0 +1,22 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * KIUI-3188 first test, console on uart2 (0x20064000) at 115200 8N1.
+ * LIKELY the CN1 header: the vendor FIQ debugger's UART is the only one whose
+ * clock is held (/proc/clocks), uart0/uart3 are taken by rk_serial, and uart2
+ * is the RK3188 SDK / loader debug port. See docs/hardware-from-log.md.
+ * The four variants differ ONLY in this file (model, stdout-path, one uart).
+ * Built and checked on the laptop only.
+ */
+#include "rk3188-kiui-box.dtsi"
+
+/ {
+	model = "KIUI-3188 RK3188 box - TEST - console uart2";
+
+	chosen {
+		stdout-path = "serial2:115200n8";
+	};
+};
+
+&uart2 {
+	status = "okay";
+};

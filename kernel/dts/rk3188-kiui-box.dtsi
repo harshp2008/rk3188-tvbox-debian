@@ -1,0 +1,300 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * KIUI-3188 Android TV box (board "RK3188_BOX V1.0", 2013) - FIRST TEST ONLY.
+ *
+ * Built and checked on the laptop only; never booted on the real box.
+ * Every board fact is labelled KNOWN / GUESSED with its evidence in
+ * docs/hardware-from-log.md. Based on rk3188-radxarock.dts (same SoC, same
+ * ACT8846 PMIC, RK3188 reference design) but deliberately MINIMAL:
+ *
+ *  - no cpufreq / DVFS: cpu-supply and OPP tables removed, CPU and logic
+ *    voltages pinned to the values the vendor kernel sets at boot;
+ *  - eMMC (the box's internal storage) left DISABLED so this kernel cannot
+ *    touch Android;
+ *  - no display, GPU, audio, Wi-Fi, SDIO, RTC, watchdog, IR, keys;
+ *  - nothing that powers the system off (no system-power-controller).
+ *
+ * The console UART is chosen by the per-variant .dts files
+ * (rk3188-kiui-box-uart{0,1,2,3}.dts).
+ */
+
+/dts-v1/;
+#include <dt-bindings/gpio/gpio.h>
+#include <dt-bindings/pinctrl/rockchip.h>
+#include "rk3188.dtsi"
+
+/ {
+	compatible = "kiui,kiui-3188", "rockchip,rk3188";
+
+	aliases {
+		mmc0 = &mmc0;
+		ethernet0 = &emac;
+	};
+
+	/* KNOWN: /proc/iomem shows RAM 0x60000000-0xdfffffff (2 GiB) */
+	memory@60000000 {
+		device_type = "memory";
+		reg = <0x60000000 0x80000000>;
+	};
+
+	/*
+	 * KNOWN: the RMII 50 MHz reference comes from outside into RMII_CLKIN
+	 * (vendor: "rmii clk get form clkin", /proc/clocks rmii_clkin -> mac_ref).
+	 * The name must be "ext_rmii": that is the parent name the RK3188 CRU
+	 * driver uses for the SCLK_MAC mux.
+	 */
+	ext_rmii: external-rmii-clock {
+		compatible = "fixed-clock";
+		#clock-cells = <0>;
+		clock-frequency = <50000000>;
+		clock-output-names = "ext_rmii";
+	};
+
+	vsys: regulator-vsys {
+		compatible = "regulator-fixed";
+		regulator-name = "vsys";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+
+	/* GUESSED: SD card power switch on GPIO3_A1 (sdmmc0_pwr_en), active low,
+	 * as on the RK3188 reference design / Radxa Rock. */
+	vcc_sd0: regulator-sdmmc {
+		compatible = "regulator-fixed";
+		regulator-name = "vcc_sd0";
+		regulator-min-microvolt = <3300000>;
+		regulator-max-microvolt = <3300000>;
+		gpio = <&gpio3 RK_PA1 GPIO_ACTIVE_LOW>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&sdmmc_pwr>;
+		startup-delay-us = <100000>;
+		vin-supply = <&vcc_io>;
+	};
+
+	/* GUESSED: USB host port VBUS switch on GPIO0_A3, active high
+	 * (RK3188 reference design / Radxa Rock "host_vbus_drv"). */
+	vcc_host: regulator-usb-host {
+		compatible = "regulator-fixed";
+		enable-active-high;
+		gpio = <&gpio0 RK_PA3 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&host_vbus_drv>;
+		regulator-name = "vcc_host";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
+		regulator-always-on;
+		regulator-boot-on;
+	};
+};
+
+/* No cpufreq for the first test: drop the OPP tables so nothing can scale. */
+&cpu0 {
+	/delete-property/ operating-points-v2;
+};
+
+&cpu1 {
+	/delete-property/ operating-points-v2;
+};
+
+&cpu2 {
+	/delete-property/ operating-points-v2;
+};
+
+&cpu3 {
+	/delete-property/ operating-points-v2;
+};
+
+&emac {
+	pinctrl-names = "default";
+	pinctrl-0 = <&emac_xfer>, <&emac_mdio>;
+	phy = <&phy0>;
+	phy-supply = <&vcc_rmii>;			/* GUESSED: ACT8846 LDO5 */
+	local-mac-address = [02 00 00 00 00 de];	/* KNOWN: vendor read it from the IDB */
+	assigned-clocks = <&cru SCLK_MAC>;
+	assigned-clock-parents = <&ext_rmii>;
+	status = "okay";
+
+	mdio {
+		#address-cells = <1>;
+		#size-cells = <0>;
+
+		/* KNOWN: "Generic PHY" at address 0, irq -1 (polled).
+		 * PHY reset GPIO: UNKNOWN, not described. */
+		phy0: ethernet-phy@0 {
+			reg = <0>;
+		};
+	};
+};
+
+/*
+ * GUESSED: ACT8846 on i2c1 at 0x5a (RK3188 SDK + Radxa Rock). If wrong, the
+ * driver fails to probe and nothing changes.
+ * Voltages: KNOWN vendor boot-time values (act8846_set_init in the serial
+ * log), each pinned min == max and always-on, so the kernel can never move
+ * them and never switches one off. Vendor LDO9 (disabled) is not described
+ * and therefore not touched. The DVS pins are not described either.
+ */
+&i2c1 {
+	status = "okay";
+	clock-frequency = <100000>;
+
+	act8846: pmic@5a {
+		compatible = "active-semi,act8846";
+		reg = <0x5a>;
+
+		vp1-supply = <&vsys>;
+		vp2-supply = <&vsys>;
+		vp3-supply = <&vsys>;
+		vp4-supply = <&vsys>;
+		inl1-supply = <&vcc_io>;
+		inl2-supply = <&vsys>;
+		inl3-supply = <&vsys>;
+
+		regulators {
+			vcc_ddr: REG1 {		/* vendor act_dcdc1 */
+				regulator-name = "vcc_ddr";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <1200000>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			vdd_log: REG2 {		/* vendor vdd_core */
+				regulator-name = "vdd_log";
+				regulator-min-microvolt = <1000000>;
+				regulator-max-microvolt = <1000000>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			vdd_arm: REG3 {		/* vendor vdd_cpu */
+				regulator-name = "vdd_arm";
+				regulator-min-microvolt = <1000000>;
+				regulator-max-microvolt = <1000000>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			vcc_io: REG4 {		/* vendor act_dcdc4 */
+				regulator-name = "vcc_io";
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			vdd_10: REG5 {		/* vendor act_ldo1 */
+				regulator-name = "vdd_10";
+				regulator-min-microvolt = <1000000>;
+				regulator-max-microvolt = <1000000>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			vcc_ldo2: REG6 {	/* vendor act_ldo2: 1.2 V here (Radxa: 2.5 V) */
+				regulator-name = "vcc_ldo2";
+				regulator-min-microvolt = <1200000>;
+				regulator-max-microvolt = <1200000>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			vcc18: REG7 {		/* vendor act_ldo3 */
+				regulator-name = "vcc18";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			vcca_33: REG8 {		/* vendor act_ldo4 */
+				regulator-name = "vcca_33";
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			vcc_rmii: REG9 {	/* vendor act_ldo5, GUESSED PHY power */
+				regulator-name = "vcc_rmii";
+				regulator-min-microvolt = <3300000>;
+				regulator-max-microvolt = <3300000>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			vcc_ldo6: REG10 {	/* vendor act_ldo6: 1.8 V here (Radxa: 3.3 V) */
+				regulator-name = "vcc_ldo6";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			vcc18_io: REG11 {	/* vendor act_ldo7 */
+				regulator-name = "vcc18_io";
+				regulator-min-microvolt = <1800000>;
+				regulator-max-microvolt = <1800000>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+
+			vcc28: REG12 {		/* vendor act_ldo8 */
+				regulator-name = "vcc28";
+				regulator-min-microvolt = <2800000>;
+				regulator-max-microvolt = <2800000>;
+				regulator-always-on;
+				regulator-boot-on;
+			};
+		};
+	};
+};
+
+/* SD card slot (KNOWN controller rk29_sdmmc.0 @ 0x10214000).
+ * Card detect pin UNKNOWN -> broken-cd = poll once a second. */
+&mmc0 {
+	pinctrl-names = "default";
+	pinctrl-0 = <&sd0_clk>, <&sd0_cmd>, <&sd0_bus4>;
+	vmmc-supply = <&vcc_sd0>;
+	bus-width = <4>;
+	cap-sd-highspeed;
+	broken-cd;
+	disable-wp;
+	status = "okay";
+};
+
+&pinctrl {
+	sd0 {
+		sdmmc_pwr: sdmmc-pwr {
+			rockchip,pins = <3 RK_PA1 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	usb {
+		host_vbus_drv: host-vbus-drv {
+			rockchip,pins = <0 RK_PA3 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+};
+
+&usbphy {
+	status = "okay";
+};
+
+/* usb20_host -> internal 4-port hub (KNOWN) */
+&usb_host {
+	status = "okay";
+};
+
+/* usb20_otg: host only; its VBUS is NOT switched on (the port may be cabled
+ * to the PC for maskrom flashing). A self-powered device would still work. */
+&usb_otg {
+	dr_mode = "host";
+	status = "okay";
+};
+
+/* emmc (internal storage), mmc1 (SDIO), gpu, wdt, i2c0/2/3/4, uarts:
+ * left as in rk3188.dtsi = disabled. The console UART is enabled by the
+ * variant file. */

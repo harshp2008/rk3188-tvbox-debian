@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * KIUI-3188 first test, console on uart3 (0x20068000) at 115200 8N1.
+ * Unlikely: the vendor kernel registers uart3 as ttyS3 (rk_serial.3).
+ * The four variants differ ONLY in this file (model, stdout-path, one uart).
+ * Built and checked on the laptop only.
+ */
+#include "rk3188-kiui-box.dtsi"
+
+/ {
+	model = "KIUI-3188 RK3188 box - TEST - console uart3";
+
+	chosen {
+		stdout-path = "serial3:115200n8";
+	};
+};
+
+&uart3 {
+	status = "okay";
+};

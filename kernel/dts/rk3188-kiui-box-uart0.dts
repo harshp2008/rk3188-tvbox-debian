@@ -1,0 +1,20 @@
+// SPDX-License-Identifier: (GPL-2.0+ OR MIT)
+/*
+ * KIUI-3188 first test, console on uart0 (0x10124000) at 115200 8N1.
+ * Unlikely: the vendor kernel uses uart0 as ttyS0 for Bluetooth.
+ * The four variants differ ONLY in this file (model, stdout-path, one uart).
+ * Built and checked on the laptop only.
+ */
+#include "rk3188-kiui-box.dtsi"
+
+/ {
+	model = "KIUI-3188 RK3188 box - TEST - console uart0";
+
+	chosen {
+		stdout-path = "serial0:115200n8";
+	};
+};
+
+&uart0 {
+	status = "okay";
+};
