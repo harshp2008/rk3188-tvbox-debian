@@ -1,0 +1,113 @@
+--- a/drivers/net/ethernet/arc/emac.h
++++ b/drivers/net/ethernet/arc/emac.h
+@@ -160,6 +160,11 @@
+ 	unsigned int speed;
+ 
+ 	unsigned int rx_missed_errors;
++
++	/* KIUI-3188 local patch: stall-restart bookkeeping (see emac_main.c) */
++	unsigned int restarts;		/* restarts since the last report */
++	unsigned long restarts_total;
++	unsigned long restart_report;	/* jiffies of the last report */
+ };
+ 
+ /**
+--- a/drivers/net/ethernet/arc/emac_main.c
++++ b/drivers/net/ethernet/arc/emac_main.c
+@@ -331,13 +331,22 @@
+ 	arc_emac_rx_miss_handle(ndev);
+ 
+ 	work_done = arc_emac_rx(ndev, budget);
++
++	/*
++	 * KIUI-3188 local patch: check for a stalled receiver (and restart
++	 * the EMAC) while this poll still owns NAPI and the RX/TX interrupts
++	 * are still masked. Upstream did it after napi_complete_done(), so a
++	 * restart could run with interrupts re-enabled and race a new poll.
++	 * A restart only happens when work_done == 0 < budget, so the
++	 * completion below always follows it.
++	 */
++	arc_emac_rx_stall_check(ndev, budget, work_done);
++
+ 	if (work_done < budget) {
+ 		napi_complete_done(napi, work_done);
+ 		arc_reg_or(priv, R_ENABLE, RXINT_MASK | TXINT_MASK);
+ 	}
+ 
+-	arc_emac_rx_stall_check(ndev, budget, work_done);
+-
+ 	return work_done;
+ }
+ 
+@@ -796,14 +805,22 @@
+ {
+ 	struct arc_emac_priv *priv = netdev_priv(ndev);
+ 	struct net_device_stats *stats = &ndev->stats;
++	unsigned int cpu_owned = 0, tx_pending, missed;
+ 	int i;
+ 
+-	if (net_ratelimit())
+-		netdev_warn(ndev, "restarting stalled EMAC\n");
+-
++	/*
++	 * KIUI-3188 local patch: called only from arc_emac_poll(), which
++	 * owns NAPI and has RX/TX interrupts masked. Take the TX lock so that
++	 * arc_emac_tx() on another CPU cannot write a TX BD (or txbd_curr)
++	 * while the TX ring is being torn down (upstream did not).
++	 */
++	netif_tx_lock(ndev);
+ 	netif_stop_queue(ndev);
+ 
+-	/* Disable interrupts */
++	missed = priv->rx_missed_errors;
++	tx_pending = (priv->txbd_curr + TX_BD_NUM - priv->txbd_dirty) % TX_BD_NUM;
++
++	/* Disable interrupts (the poll re-enables RX/TX when it completes) */
+ 	arc_reg_clr(priv, R_ENABLE, RXINT_MASK | TXINT_MASK | ERR_MASK);
+ 
+ 	/* Disable EMAC */
+@@ -822,6 +839,7 @@
+ 		unsigned int info = le32_to_cpu(rxbd->info);
+ 
+ 		if (!(info & FOR_EMAC)) {
++			cpu_owned++;
+ 			stats->rx_errors++;
+ 			stats->rx_dropped++;
+ 		}
+@@ -833,13 +851,33 @@
+ 	/* Make sure info is visible to EMAC before enable */
+ 	wmb();
+ 
+-	/* Enable interrupts */
+-	arc_reg_set(priv, R_ENABLE, RXINT_MASK | TXINT_MASK | ERR_MASK);
++	/* Error interrupts only; RX/TX come back with napi_complete_done() */
++	arc_reg_set(priv, R_ENABLE, ERR_MASK);
+ 
+ 	/* Enable EMAC */
+ 	arc_reg_or(priv, R_CTRL, EN_MASK);
+ 
+-	netif_start_queue(ndev);
++	netif_tx_unlock(ndev);
++	netif_wake_queue(ndev);
++
++	/*
++	 * KIUI-3188 local patch: report at most once per 10 s, with a count,
++	 * instead of up to 10 lines per 5 s (net_ratelimit). Each console
++	 * line costs ~7 ms with interrupts off at 115200 baud, printed from
++	 * this softirq, which itself overflowed the RX ring and caused the
++	 * next "stall": a feedback loop under sustained receive load.
++	 */
++	priv->restarts++;
++	priv->restarts_total++;
++	if (priv->restarts_total == 1 ||
++	    time_after(jiffies, priv->restart_report + 10 * HZ)) {
++		netdev_warn(ndev,
++			    "restarting stalled EMAC (%u in the last period, %lu total; misses %u, RX BDs owned by CPU %u/%u, TX in flight %u)\n",
++			    priv->restarts, priv->restarts_total, missed,
++			    cpu_owned, RX_BD_NUM, tx_pending);
++		priv->restarts = 0;
++		priv->restart_report = jiffies;
++	}
+ }
+ 
+ static const struct net_device_ops arc_emac_netdev_ops = {
