@@ -1,0 +1,6 @@
+NAME="RK3188 test initramfs"
+ID=rk3188-test
+VERSION="test1 (2026-12-01)"
+PRETTY_NAME="RK3188 KIUI-3188 first TEST build - busybox initramfs - not a product"
+VARIANT="test build: built and checked on a laptop only; boots to a busybox shell"
+HOME_URL="file://<repo>/docs/first-boot-checklist.md"

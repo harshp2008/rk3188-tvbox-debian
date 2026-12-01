@@ -1,0 +1,128 @@
+#!/bin/sh
+# /init of the RK3188 first-test initramfs (busybox ash).
+# Built and checked on the laptop only. Read-only towards all storage except
+# that it mounts (read-only) an SD/USB filesystem labelled "rootfs" if present.
+# It never touches the box's internal eMMC (that controller is disabled in the DT).
+
+export PATH=/sbin:/bin:/usr/sbin:/usr/bin
+umask 022
+
+mount -t proc proc /proc
+mount -t sysfs sysfs /sys
+mount -t devtmpfs devtmpfs /dev 2>/dev/null
+mkdir -p /dev/pts
+mount -t devpts devpts /dev/pts
+mount -t tmpfs tmpfs /tmp
+mount -t tmpfs tmpfs /run
+echo 8 > /proc/sys/kernel/printk
+
+say() { echo "[init] $*"; }
+
+echo
+echo "=================================================="
+echo " RK3188 test kernel: up"
+echo "=================================================="
+cat /etc/os-release
+echo "--- uname -a"
+uname -a
+echo "--- /proc/cmdline"
+cat /proc/cmdline
+echo "--- /proc/cpuinfo"
+cat /proc/cpuinfo
+echo "--- /proc/meminfo (first lines)"
+head -n 6 /proc/meminfo
+echo "--- regulators (name / microvolts / state)"
+for r in /sys/class/regulator/regulator.*; do
+	[ -e "$r/name" ] || continue
+	echo "$(cat "$r/name") $(cat "$r/microvolts" 2>/dev/null) $(cat "$r/state" 2>/dev/null)"
+done
+echo "--- network interfaces"
+ip link
+echo "--- dmesg | tail -n 40"
+dmesg | tail -n 40
+echo "=================================================="
+
+# ---------------------------------------------------------------- Ethernet
+if [ -e /sys/class/net/eth0 ]; then
+	say "eth0 found, bringing it up"
+	ip link set eth0 up
+	i=0
+	while [ "$i" -lt 10 ]; do
+		[ "$(cat /sys/class/net/eth0/carrier 2>/dev/null)" = "1" ] && break
+		sleep 1
+		i=$((i + 1))
+	done
+	say "eth0 carrier=$(cat /sys/class/net/eth0/carrier 2>/dev/null) after ${i}s"
+	say "trying DHCP (udhcpc, 5 tries)"
+	if udhcpc -i eth0 -n -q -t 5 -T 3 -s /usr/share/udhcpc/default.script; then
+		say "DHCP OK"
+	else
+		say "DHCP failed (no cable, no server, or the PHY is not powered)"
+	fi
+	ip addr show eth0
+	ip route
+else
+	say "no eth0 (EMAC driver did not probe: see dmesg | grep -i -e emac -e phy)"
+fi
+# telnetd is in busybox but NOT started (no password!). Only on a trusted LAN,
+# by hand:  telnetd -l /bin/sh -p 23     (default OFF on purpose)
+
+# ---------------------------------------------------------------- root filesystem
+# Accept ONLY /dev/mmcblk0p1 (SD card) or /dev/sda1 (USB stick) with the label "rootfs".
+find_rootfs() {
+	for dev in /dev/mmcblk0p1 /dev/sda1; do
+		[ -b "$dev" ] || continue
+		if blkid "$dev" 2>/dev/null | grep -q 'LABEL="rootfs"'; then
+			echo "$dev"
+			return 0
+		fi
+	done
+	return 1
+}
+
+say "looking for a filesystem labelled 'rootfs' on /dev/mmcblk0p1 or /dev/sda1 (up to 10 s)"
+say "press ENTER within that time to stay in this initramfs shell instead"
+ROOTDEV=""
+stay=0
+i=0
+while [ "$i" -lt 10 ]; do
+	ROOTDEV=$(find_rootfs) && break
+	if read -t 1 -r _ 2>/dev/null; then
+		stay=1
+		break
+	fi
+	i=$((i + 1))
+done
+echo "--- block devices"
+cat /proc/partitions
+
+if [ "$stay" = 0 ] && [ -n "$ROOTDEV" ]; then
+	say "found rootfs on $ROOTDEV, mounting read-only"
+	mkdir -p /newroot
+	if mount -o ro "$ROOTDEV" /newroot; then
+		if [ -x /newroot/sbin/init ] || [ -L /newroot/sbin/init ]; then
+			say "switching to $ROOTDEV:/sbin/init"
+			for d in dev proc sys run; do
+				[ -d "/newroot/$d" ] && mount --move "/$d" "/newroot/$d"
+			done
+			exec switch_root /newroot /sbin/init
+			say "switch_root FAILED"
+		else
+			say "$ROOTDEV has no /sbin/init, not switching"
+			umount /newroot
+		fi
+	else
+		say "mount of $ROOTDEV failed"
+	fi
+elif [ "$stay" = 1 ]; then
+	say "staying in the initramfs (ENTER pressed)"
+else
+	say "no filesystem labelled 'rootfs' found"
+fi
+
+# ---------------------------------------------------------------- shell
+say "starting a busybox shell on the console (exit restarts it)"
+while true; do
+	setsid cttyhack /bin/sh -l
+	sleep 1
+done
