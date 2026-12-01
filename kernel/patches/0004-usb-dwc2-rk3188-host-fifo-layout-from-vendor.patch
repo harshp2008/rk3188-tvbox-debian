@@ -1,0 +1,86 @@
+--- a/drivers/usb/dwc2/params.c
++++ b/drivers/usb/dwc2/params.c
+@@ -120,7 +120,16 @@
+ 
+ 	p->otg_caps.hnp_support = false;
+ 	p->otg_caps.srp_support = false;
+-	p->host_rx_fifo_size = 525;
++	/*
++	 * KIUI-3188 local patch: the host FIFO layout of the RK3188 vendor
++	 * kernel (3.0.36 dwc_otg_core_host_init, disassembled from the box's
++	 * boot.img): GRXFSIZ = 0x200, GNPTXFSIZ = 0x80 @ 0x200, HPTXFSIZ =
++	 * 0x100 @ 0x280, i.e. 512 + 128 + 256 = 896 words. Mainline asked
++	 * for 525 here, which the RK3188 host controller (101c0000) rejects
++	 * ("Invalid parameter host_rx_fifo_size=525"), and dwc2 then ran a
++	 * layout the vendor never used. See dwc2_check_host_fifo_sizes().
++	 */
++	p->host_rx_fifo_size = 512;
+ 	p->host_nperio_tx_fifo_size = 128;
+ 	p->host_perio_tx_fifo_size = 256;
+ 	p->ahbcfg = GAHBCFG_HBSTLEN_INCR16 <<
+@@ -816,6 +825,48 @@
+ 		}							\
+ 	} while (0)
+ 
++/*
++ * KIUI-3188 local patch: check the three host FIFO sizes against what the
++ * hardware can hold, the total dynamic FIFO depth (GHWCFG3.DfifoDepth),
++ * instead of against each register's power-on value. GRXFSIZ, GNPTXFSIZ
++ * and HPTXFSIZ are writable up to the total depth (dwc2_config_fifos()
++ * writes them); their reset values are only a default split. Mainline
++ * capped host_rx_fifo_size at the GRXFSIZ reset value, so a valid layout
++ * such as the RK3188 vendor's 512/128/256 was replaced by the reset value.
++ * If the sum does not fit, fall back to the reset values as before.
++ * One info line gives the layout and the hardware values for the record.
++ */
++static void dwc2_check_host_fifo_sizes(struct dwc2_hsotg *hsotg)
++{
++	struct dwc2_hw_params *hw = &hsotg->hw_params;
++	struct dwc2_core_params *p = &hsotg->params;
++	u32 total = hw->total_fifo_size;
++
++	CHECK_RANGE(host_rx_fifo_size, 16, total, hw->rx_fifo_size);
++	CHECK_RANGE(host_nperio_tx_fifo_size, 16, total,
++		    hw->host_nperio_tx_fifo_size);
++	CHECK_RANGE(host_perio_tx_fifo_size, 16, total,
++		    hw->host_perio_tx_fifo_size);
++
++	if (p->host_rx_fifo_size + p->host_nperio_tx_fifo_size +
++	    p->host_perio_tx_fifo_size > total) {
++		dev_warn(hsotg->dev,
++			 "host FIFOs %u+%u+%u exceed %u words, using reset values\n",
++			 p->host_rx_fifo_size, p->host_nperio_tx_fifo_size,
++			 p->host_perio_tx_fifo_size, total);
++		p->host_rx_fifo_size = hw->rx_fifo_size;
++		p->host_nperio_tx_fifo_size = hw->host_nperio_tx_fifo_size;
++		p->host_perio_tx_fifo_size = hw->host_perio_tx_fifo_size;
++	}
++
++	dev_info(hsotg->dev,
++		 "host FIFOs rx %u, np-tx %u, p-tx %u of %u words (reset values %u/%u/%u; %u channels, max xfer %u, max pkts %u)\n",
++		 p->host_rx_fifo_size, p->host_nperio_tx_fifo_size,
++		 p->host_perio_tx_fifo_size, total, hw->rx_fifo_size,
++		 hw->host_nperio_tx_fifo_size, hw->host_perio_tx_fifo_size,
++		 p->host_channels, p->max_transfer_size, p->max_packet_count);
++}
++
+ static void dwc2_check_params(struct dwc2_hsotg *hsotg)
+ {
+ 	struct dwc2_hw_params *hw = &hsotg->hw_params;
+@@ -860,15 +911,7 @@
+ 		CHECK_RANGE(host_channels,
+ 			    1, hw->host_channels,
+ 			    hw->host_channels);
+-		CHECK_RANGE(host_rx_fifo_size,
+-			    16, hw->rx_fifo_size,
+-			    hw->rx_fifo_size);
+-		CHECK_RANGE(host_nperio_tx_fifo_size,
+-			    16, hw->host_nperio_tx_fifo_size,
+-			    hw->host_nperio_tx_fifo_size);
+-		CHECK_RANGE(host_perio_tx_fifo_size,
+-			    16, hw->host_perio_tx_fifo_size,
+-			    hw->host_perio_tx_fifo_size);
++		dwc2_check_host_fifo_sizes(hsotg);
+ 	}
+ 
+ 	if ((hsotg->dr_mode == USB_DR_MODE_PERIPHERAL) ||
