@@ -1,5 +1,5 @@
 #!/bin/sh
-# /init of the RK3188 test-4 initramfs (busybox ash).
+# /init of the RK3188 test-5 initramfs (busybox ash).
 # Built and checked on the laptop only. It never touches the box's internal
 # eMMC (that controller is disabled in the DT) or the SD card. The ONLY device
 # it may write to is the Debian root filesystem on the USB pen drive: an ext4
@@ -13,8 +13,12 @@
 #      192.168.7.1), ttyGS0 = serial console over the same cable
 #   3. Ethernet eth0: wait for a cable, DHCP
 #   4. USB host port: if nothing has enumerated on it by ~8 s after boot,
-#      unbind + rebind the dwc2 host controller (at most twice)
-#   5. look for LABEL=rootfs on /dev/sda, /dev/sda1 (30 s), mount it read-only
+#      unbind + rebind the dwc2 host controller, again every ~10 s until
+#      something enumerates or uptime reaches 180 s (test 5; log in
+#      /run/rk3188/usb-host.log, also visible from Debian)
+#   5. look for LABEL=rootfs on /dev/sda, /dev/sda1 (30 s); cap the pen
+#      drive's requests at 32 KiB (test 5 safety net); e2fsck -p it while it
+#      is NOT mounted (test 5); mount it read-only
 #   6. if /sbin/init is missing: debootstrap --second-stage ONCE (long!)
 #   7. switch_root to /sbin/init (systemd) - or a busybox shell on failure
 #
@@ -176,10 +180,19 @@ fi
 # Test 3 on the box: the host port (dwc2 101c0000, internal hub 1a40:0101 ->
 # Wi-Fi + USB-A) failed "connect-debounce" at boot and never retried; an
 # unbind + rebind of the controller enumerated hub and pen drive at once.
-# Test 4 delays the USB probe until the PMIC is set up (DT); this is the
-# fallback if the port is still empty. It only re-probes the host controller
+# Test 4 (data/serial-test6-*): the DT probe-order change did NOT cure it
+# (debounce failed at 6.3 s again); rebinds at 9-22 s found an EMPTY port (no
+# connect at all), rebinds at 26 s and 92 s enumerated within 0.4 s. So test 5
+# keeps rebinding every ~10 s until uptime 180 s, and logs for each attempt
+# the root port register and the PHY line state (why early attempts fail is
+# still open; see docs/test5-plan.md). It only re-probes the host controller
 # (no device is written to).
 HOST_CTRL=101c0000.usb
+HOST_BASE=0x101c0000
+GRF_SOC_STATUS0=0x200080ac
+USB_RETRY_UNTIL=180
+USB_LOG=/run/rk3188/usb-host.log
+mkdir -p /run/rk3188
 DWC2_DRV=/sys/bus/platform/drivers/dwc2
 host_bus() {
 	for d in /sys/bus/platform/devices/$HOST_CTRL/usb[0-9]*; do
@@ -211,21 +224,39 @@ host_rebind() {
 	echo "$HOST_CTRL" > "$DWC2_DRV/bind" || return 1
 	return 0
 }
+# One line of evidence per attempt (read-only): uptime, HPRT0 of the root
+# port (only while dwc2 is bound: its clocks may be off otherwise), the PHY
+# line state from the GRF, and the last port message of the hub driver.
+# HPRT0: bit0 connect status, bit1 connect detected, bit2 enabled, bits11:10
+# line state D+/D-, bit12 port power. GRF_SOC_STATUS0 bits19:18: host PHY
+# line state as the vendor kernel read it (usb20host_get_status).
+host_snapshot() {
+	hprt=-
+	[ -e "$DWC2_DRV/$HOST_CTRL" ] && hprt=$(devmem $((HOST_BASE + 0x440)) 32 2>/dev/null)
+	grf=$(devmem $GRF_SOC_STATUS0 32 2>/dev/null)
+	ls=-
+	[ -n "$grf" ] && ls=$(( (grf >> 18) & 3 ))
+	last=$(dmesg | grep -o 'usb[0-9]*-port[0-9]*: [a-z -]*' | tail -n 1)
+	echo "t=$(uptime_s)s $1 HPRT0=${hprt:-?} GRF_SOC_STATUS0=${grf:-?} linestate=$ls last='${last:-none}'" | tee -a "$USB_LOG"
+}
 USB_KICKS=0
 if [ ! -e /sys/bus/platform/devices/$HOST_CTRL ]; then
 	say "usb: no $HOST_CTRL platform device (DT?)"
 elif host_wait_until 8; then
 	say "usb: host port up at $(uptime_s) s without help: $(cat /sys/bus/usb/devices/$(host_bus)-1/product 2>/dev/null)"
+	host_snapshot "up-without-rebind" >/dev/null
 else
-	while [ "$USB_KICKS" -lt 2 ] && ! stay_requested && ! host_has_device; do
+	say "usb: host port empty at $(uptime_s) s; rebinding every ~10 s until ${USB_RETRY_UNTIL} s (ENTER stops)"
+	while [ "$(uptime_s)" -lt "$USB_RETRY_UNTIL" ] && ! stay_requested && ! host_has_device; do
 		USB_KICKS=$((USB_KICKS + 1))
-		say "usb: host port still empty at $(uptime_s) s (dmesg: $(dmesg | grep -o 'usb[0-9]*-port[0-9]*: connect-debounce failed' | tail -n 1))"
+		host_snapshot "before-rebind-$USB_KICKS"
 		host_rebind || break
 		if host_wait_until $(( $(uptime_s) + 8 )); then
-			say "usb: host port up after rebind $USB_KICKS: $(cat /sys/bus/usb/devices/$(host_bus)-1/product 2>/dev/null)"
+			say "usb: host port up after rebind $USB_KICKS at $(uptime_s) s: $(cat /sys/bus/usb/devices/$(host_bus)-1/product 2>/dev/null)"
+			host_snapshot "up-after-rebind-$USB_KICKS" >/dev/null
 		fi
 	done
-	host_has_device || say "usb: host port STILL empty after $USB_KICKS rebind(s)"
+	host_has_device || { host_snapshot "gave-up"; say "usb: host port STILL empty after $USB_KICKS rebind(s), uptime $(uptime_s) s"; }
 fi
 
 # ---------------------------------------------------------------- root filesystem
@@ -290,6 +321,66 @@ if ! stay_requested; then
 		[ $((i % 5)) = 0 ] && say "  still waiting for the pen drive (${i}s)"
 	done
 fi
+
+# Test 5 safety net for bug 1 (data/serial-test6-*): under sustained large
+# transfers (120 KiB requests) the pen drive behind the dwc2 host got "reset
+# high-speed USB device", then I/O errors, and ext4 went read-only, twice;
+# max_sectors_kb=32 cured it on the box. Kept until the dwc2 FIFO fix
+# (kernel patch 0004) is proven: lift it by hand for that test
+# (docs/test5-plan.md). Applies to the disk under $1 (sda for sda/sda1).
+USB_CAP_KB=32
+usb_cap() {
+	disk=${1#/dev/}
+	disk=${disk%%[0-9]*}
+	q=/sys/block/$disk/queue/max_sectors_kb
+	[ -w "$q" ] || { say "usb cap: no $q"; return 0; }
+	old=$(cat "$q")
+	echo "$USB_CAP_KB" > "$q" 2>/dev/null
+	say "usb cap: $disk max_sectors_kb $old -> $(cat "$q") (max_hw_sectors_kb $(cat "/sys/block/$disk/queue/max_hw_sectors_kb"))"
+}
+
+# Test 5, bug 7 of test 4: check the root filesystem with Debian's e2fsck
+# (in this initramfs: /usr/sbin/e2fsck + libs, /etc/e2fsck.conf) while it is
+# NOT mounted. Under systemd it never ran: systemd-fsck-root got "Device or
+# resource busy" because the initramfs had already mounted it. -p = preen:
+# only safe automatic repairs. Exit codes (e2fsck(8)): 0 clean, 1 fixed,
+# 2/3 fixed (reboot is only needed for a mounted fs; this one is not),
+# 4+ errors left / 8 operational error / 12 cancelled / 32 user cancel.
+# 0-3: tell systemd not to check again (a runtime drop-in in /run, which
+# Debian sees after the switch). 4-7: do not mount. 8 and above: the check
+# could not run; boot as before (systemd will try and fail as in test 4).
+FSCK_LOG=/run/rk3188/fsck.log
+check_rootfs() {
+	if [ ! -x /usr/sbin/e2fsck ]; then
+		say "fsck: no /usr/sbin/e2fsck in this initramfs; not checking"
+		return 0
+	fi
+	say "fsck: e2fsck -p $1 (not mounted yet) ..."
+	t0=$(uptime_s)
+	rm -f /tmp/fsck.rc
+	( LD_LIBRARY_PATH=/usr/lib/arm-linux-gnueabihf /usr/sbin/e2fsck -p "$1" </dev/null 2>&1; \
+	  echo $? > /tmp/fsck.rc ) | tee -a "$FSCK_LOG"
+	rc=$(cat /tmp/fsck.rc 2>/dev/null)
+	rc=${rc:-8}
+	echo "e2fsck -p $1 exit $rc after $(( $(uptime_s) - t0 )) s" >> "$FSCK_LOG"
+	case "$rc" in
+	0|1|2|3)
+		say "fsck: exit $rc ($( [ "$rc" = 0 ] && echo clean || echo 'errors corrected')) in $(( $(uptime_s) - t0 )) s"
+		: > /run/rk3188/fsck-root-done
+		d=/run/systemd/system/systemd-fsck-root.service.d
+		mkdir -p "$d"
+		printf '%s\n' "# written by the RK3188 initramfs (test 5): it ran e2fsck -p on the" \
+			"# root device before mounting it (exit $rc, log $FSCK_LOG)." \
+			"[Unit]" "ConditionPathExists=!/run/rk3188/fsck-root-done" > "$d/10-rk3188-initramfs.conf"
+		return 0 ;;
+	4|5|6|7)
+		say "fsck: exit $rc: errors LEFT UNCORRECTED on $1"
+		return 1 ;;
+	*)
+		say "fsck: exit $rc: e2fsck could not check $1; continuing without a check"
+		return 0 ;;
+	esac
+}
 
 # /sbin/init of the target, resolved inside the target (it is a symlink)
 has_init() {
@@ -446,8 +537,12 @@ elif [ -z "$ROOTDEV" ]; then
 	say "       a USB device but no sdX = usb-storage/SCSI problem; sdX but no label = wrong image"
 else
 	say "found rootfs on $ROOTDEV ($(blkid "$ROOTDEV" 2>/dev/null))"
+	usb_cap "$ROOTDEV"
 	mkdir -p "$R"
-	if ! mount -t ext4 -o ro "$ROOTDEV" "$R"; then
+	if ! check_rootfs "$ROOTDEV"; then
+		say "NOT mounting $ROOTDEV: e2fsck left errors (log: $FSCK_LOG)."
+		say "  fix by hand from this shell: e2fsck -f $ROOTDEV   (then reboot)"
+	elif ! mount -t ext4 -o ro "$ROOTDEV" "$R"; then
 		say "mount of $ROOTDEV (ext4, read-only) FAILED"
 		dmesg | grep -i -E 'ext4|sd[a-z]' | tail -n 10
 	else
@@ -473,7 +568,7 @@ if [ -c /dev/ttyGS0 ]; then
 fi
 say "live debug kit: 'diag' (read-only snapshot: PHY, EMAC, GRF, CRU, dwc2, gpio, clk),"
 say "                'mii dump|r|w|pr|pw|page7' (PHY registers), devmem; see docs/live-poke-table.md"
-say "to continue booting Debian from here: see docs/first-boot-checklist.md (test 4)"
+say "to continue booting Debian from here: see docs/first-boot-checklist.md (test 5)"
 say "starting a busybox shell on the console (exit restarts it)"
 while true; do
 	setsid cttyhack /bin/sh -l
