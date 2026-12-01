@@ -1,36 +1,40 @@
 #!/usr/bin/env bash
-# Pack zImage + DTB into Rockchip KRNL containers (one per console UART),
-# plus the plan-B Android boot image for the likely UART, and write out/.
+# Pack zImage + DTB into plan-B Android boot images (one per console UART,
+# the likely UART first) for the build in build/, and write them to
+# out/<tag>/ where <tag> comes from the kernel release (6.18.66-kiui-test3 ->
+# out/test3/). Earlier builds in out/ (test 2: out/plan-b, out/dtb,
+# out/kernel-uart*.img) are NOT touched: only out/<tag>/ and out/SHA256SUMS
+# are written (lines for unchanged files stay the same).
+#
+# No KRNL images for the "kernel" partition any more: test 1 on the box showed
+# the loader ignores that partition and boots "boot".
 set -euo pipefail
 source "$(dirname "$0")/env.sh"
 
 ZIMAGE=$KOBJ/arch/arm/boot/zImage
+RELEASE=$(cat "$KOBJ/include/config/kernel.release")
+TAG=${RELEASE##*-kiui-}
+case "$TAG" in test[0-9]*) ;; *) echo "unexpected kernel release $RELEASE"; exit 1 ;; esac
+[ "$TAG" != test2 ] || { echo "test2 images are kept as built (out/plan-b); refusing to overwrite"; exit 1; }
 BACKUP=<vendor-backup>
 ORIG_KERNEL_SHA=b9ec1e5b3f812e6fcb2a2b6f91b3aa8137b6eeffac8e029d3627fa2f3f7fc293
 ORIG_BOOT_SHA=c43cb88a832ed3d0e0623c1388eefbce7d52610f0f2df5aa2688d74f1b8ab856
 RK="python3 -I $REPO/tools/rkimg.py"
 STAGE=$REPO/build/package
-mkdir -p "$STAGE" "$OUT/dtb" "$OUT/plan-b"   # files in it are overwritten, nothing deleted
+DEST=$OUT/$TAG
+mkdir -p "$STAGE" "$DEST/dtb" "$DEST/plan-b"   # files in it are overwritten, nothing deleted
 
-# --- test kernels for the "kernel" partition (plan A)
-for n in $UARTS; do
-  dtb=$REPO/build/dtb/rk3188-kiui-box-uart$n.dtb
-  cat "$ZIMAGE" "$dtb" > "$STAGE/payload-uart$n.bin"
-  $RK pack-krnl "$STAGE/payload-uart$n.bin" "$OUT/kernel-uart$n.img" --pad-to 0x800000
-  $RK verify-krnl "$OUT/kernel-uart$n.img"
-  cp "$dtb" "$OUT/dtb/"
-done
-
-# --- rollback copy of the original kernel partition (byte-identical, checked)
-# copied only when missing/different, so an existing good copy is never rewritten
+# --- rollback copies must still be byte-identical (never rewritten when good)
 echo "$ORIG_KERNEL_SHA  $OUT/ORIGINAL-kernel.img" | sha256sum -c --status - 2>/dev/null \
   || cp "$BACKUP/kernel.img" "$OUT/ORIGINAL-kernel.img"
 echo "$ORIG_KERNEL_SHA  $OUT/ORIGINAL-kernel.img" | sha256sum -c -
+echo "$ORIG_BOOT_SHA  $OUT/plan-b/ORIGINAL-boot.img" | sha256sum -c --status - 2>/dev/null \
+  || cp "$BACKUP/boot.img" "$OUT/plan-b/ORIGINAL-boot.img"
+echo "$ORIG_BOOT_SHA  $OUT/plan-b/ORIGINAL-boot.img" | sha256sum -c -
 
 # --- plan B: Android boot images for the "boot" partition, one per console UART.
-# Test 1 (2026-12-01) showed the loader ignores the kernel partition and boots
-# from "boot". The id field must be the Rockchip SHA1 (rkimg.py rk_id), or the
-# loader prints "SHA ERROR!" and restores "boot" from the "backup" partition.
+# The id field must be the Rockchip SHA1 (rkimg.py rk_id), or the loader prints
+# "SHA ERROR!" and restores "boot" from the "backup" partition.
 # Ramdisk = an empty gzip'd cpio (the kernel ignores the loader's initrd anyway).
 python3 -I - "$STAGE/empty-ramdisk.cpio.gz" <<'EOF'
 import gzip, io, sys
@@ -48,37 +52,38 @@ with gzip.GzipFile(fileobj=buf, mode="wb", mtime=0) as g:
 open(sys.argv[1], "wb").write(buf.getvalue())
 EOF
 for n in $LIKELY_UART $(echo $UARTS | tr ' ' '\n' | grep -vx "$LIKELY_UART"); do
-  $RK pack-android "$OUT/plan-b/boot-planB-uart$n.img" \
+  dtb=$REPO/build/dtb/rk3188-kiui-box-uart$n.dtb
+  cat "$ZIMAGE" "$dtb" > "$STAGE/payload-uart$n.bin"
+  cp "$dtb" "$DEST/dtb/"
+  $RK pack-android "$DEST/plan-b/boot-planB-uart$n.img" \
       --kernel "$STAGE/payload-uart$n.bin" \
       --ramdisk "$STAGE/empty-ramdisk.cpio.gz" --pad-to 0x1000000
-  $RK verify-android "$OUT/plan-b/boot-planB-uart$n.img"
+  $RK verify-android "$DEST/plan-b/boot-planB-uart$n.img"
 done
-echo "$ORIG_BOOT_SHA  $OUT/plan-b/ORIGINAL-boot.img" | sha256sum -c --status - 2>/dev/null \
-  || cp "$BACKUP/boot.img" "$OUT/plan-b/ORIGINAL-boot.img"
-echo "$ORIG_BOOT_SHA  $OUT/plan-b/ORIGINAL-boot.img" | sha256sum -c -
 
 # --- metadata
-cd "$OUT"
 {
-  echo "kernel: Linux $KVER (kernel.org longterm), localversion -kiui-test2"
-  echo "kernel release: $(cat "$KOBJ/include/config/kernel.release")"
+  echo "kernel: Linux $KVER (kernel.org longterm), release $RELEASE"
   echo "zImage: $(stat -c %s "$ZIMAGE") bytes, sha256 $(sha256sum "$ZIMAGE" | cut -d' ' -f1)"
   echo "toolchain: $("${CROSS_COMPILE}gcc" --version | head -1)"
   echo "busybox: $BBVER (static, $(stat -c %s "$BBOBJ/busybox") bytes)"
+  echo "mii (debug kit): static, $(stat -c %s "$REPO/build/debugkit/mii") bytes"
   echo "built: $(date -u +%Y-%m-%dT%H:%MZ) on the laptop."
-  echo "plan-b boot images: Rockchip SHA1 id. test-1 build booted on the box 2026-12-01; this test-2 build is NOT tried on the box."
-} > VERSION.txt
+  echo "plan-b boot images: Rockchip SHA1 id. This $TAG build is NOT tried on the box."
+} > "$DEST/VERSION.txt"
 {
-  printf '%-40s %10s %10s\n' file file_bytes content_bytes
-  for f in kernel-uart*.img ORIGINAL-kernel.img; do
-    c=$(python3 -I -c "import struct,sys;d=open(sys.argv[1],'rb').read(12);print(12+struct.unpack('<I',d[4:8])[0])" "$f")
-    printf '%-40s %10s %10s\n' "$f" "$(stat -c %s "$f")" "$c"
+  printf '%-36s %10s %16s\n' file file_bytes payload_bytes
+  for n in $UARTS; do
+    f=plan-b/boot-planB-uart$n.img
+    printf '%-36s %10s %16s\n' "$f" "$(stat -c %s "$DEST/$f")" "$(stat -c %s "$STAGE/payload-uart$n.bin")"
   done
-  for f in plan-b/*.img dtb/*.dtb; do
-    printf '%-40s %10s %10s\n' "$f" "$(stat -c %s "$f")" "-"
+  for f in "$DEST"/dtb/*.dtb; do
+    printf '%-36s %10s %16s\n' "dtb/${f##*/}" "$(stat -c %s "$f")" "-"
   done
-} > SIZES.txt
-tail -n 30 "$LOGS/kernel.log" > build-log-tail.txt
+} > "$DEST/SIZES.txt"
+tail -n 30 "$LOGS/kernel.log" > "$DEST/build-log-tail.txt" 2>/dev/null || true
+
+cd "$OUT"
 find . -type f ! -name SHA256SUMS ! -name README.md -printf '%P\n' | LC_ALL=C sort | xargs sha256sum > SHA256SUMS
-sha256sum -c SHA256SUMS
-cat SIZES.txt
+sha256sum -c --quiet SHA256SUMS && echo "out/SHA256SUMS: all OK"
+cat "$DEST/SIZES.txt"
