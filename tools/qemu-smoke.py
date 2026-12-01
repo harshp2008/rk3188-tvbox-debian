@@ -1,0 +1,271 @@
+#!/usr/bin/env python3
+"""Drive qemu-system-arm -M virt through the test-4 initramfs and report.
+
+Smoke test only (there is no RK3188 machine in QEMU): the kernel is the
+QEMU build of tools/qemu-smoke.sh (same source, patches, fragment and
+initramfs as the box kernel, plus kernel/qemu-virt.config). The serial
+console is QEMU's stdio; this script waits for lines and types commands.
+
+Scenarios
+  noroot  no disk: init must run to the busybox shell; check the kernel
+          (release, cgroup2 controllers, nf_tables, printk level)
+  stay    no disk: ENTER during the rootfs wait must stop init in a shell
+  debian  --disk = COPY of the first-stage rootfs image (virtio-scsi ->
+          /dev/sda): init must run debootstrap --second-stage + firstboot,
+          then switch_root to systemd up to a login prompt
+  nft     --disk = the image after "debian", --nft-dir = dir with Debian
+          nftables .debs and ruleset.nft (copied into the disk beforehand):
+          ENTER at the switch window, then dpkg -i + nft -f in a chroot
+Exit code 0 = every check passed. The whole console goes to --log.
+"""
+import argparse
+import os
+import re
+import selectors
+import subprocess
+import sys
+import time
+
+
+class Console:
+    def __init__(self, cmd, log):
+        self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
+                                  stderr=subprocess.STDOUT, bufsize=0)
+        self.sel = selectors.DefaultSelector()
+        self.sel.register(self.p.stdout, selectors.EVENT_READ)
+        self.buf = ""
+        self.pos = 0          # expect() searches from here
+        self.log = open(log, "w", errors="replace")
+        self.t0 = time.time()
+
+    def _pump(self, timeout):
+        for _key, _ in self.sel.select(timeout):
+            data = os.read(self.p.stdout.fileno(), 65536)
+            if not data:
+                return False
+            text = data.decode("utf-8", "replace").replace("\r", "")
+            self.buf += text
+            self.log.write(text)
+            self.log.flush()
+        return self.p.poll() is None or True
+
+    def expect(self, pattern, timeout, progress=None):
+        rx = re.compile(pattern, re.M)
+        end = time.time() + timeout
+        last = time.time()
+        while time.time() < end:
+            m = rx.search(self.buf, self.pos)
+            if m:
+                self.pos = m.end()
+                return m
+            if self.p.poll() is not None:
+                self._pump(0.1)
+                m = rx.search(self.buf, self.pos)
+                if m:
+                    self.pos = m.end()
+                    return m
+                raise RuntimeError("QEMU exited (rc %s) while waiting for %r" % (self.p.returncode, pattern))
+            self._pump(0.5)
+            if progress and time.time() - last > progress:
+                last = time.time()
+                tail = self.buf[-200:].strip().splitlines()
+                print("  [%5.0f s] still waiting for %r; last line: %s" %
+                      (time.time() - self.t0, pattern, tail[-1][:100] if tail else ""), flush=True)
+        raise TimeoutError("timeout (%d s) waiting for %r" % (timeout, pattern))
+
+    def send(self, text):
+        self.p.stdin.write(text.encode())
+        self.p.stdin.flush()
+
+    def run(self, cmd, timeout=120):
+        """type a shell command, return its output (between markers)"""
+        tag = "Q%d" % int(time.time() * 1000 % 1e8)
+        self.send("echo %s-B; %s; echo %s-E rc=$?\n" % (tag, cmd, tag))
+        self.expect(r"^%s-B$" % tag, timeout)
+        start = self.pos
+        m = self.expect(r"^%s-E rc=(\d+)$" % tag, timeout)
+        return self.buf[start:m.start()].strip("\n"), int(m.group(1))
+
+    def close(self, timeout=60):
+        try:
+            self.p.wait(timeout)
+        except subprocess.TimeoutExpired:
+            self.p.kill()
+            self.p.wait()
+        self._pump(0.1)
+        self.log.close()
+
+
+def qemu_cmd(a):
+    cmd = [a.qemu, "-M", "virt", "-cpu", "cortex-a15", "-smp", "4", "-m", "2048",
+           "-kernel", a.kernel, "-display", "none", "-serial", "stdio", "-monitor", "none",
+           "-no-reboot", "-nic", "none"]
+    if a.disk:
+        cmd += ["-device", "virtio-scsi-device,id=scsi0",
+                "-drive", "if=none,id=d0,format=raw,cache=unsafe,file=" + a.disk,
+                "-device", "scsi-hd,drive=d0,bus=scsi0.0"]
+    return cmd
+
+
+class Checks:
+    def __init__(self):
+        self.results = []
+
+    def __call__(self, name, ok, detail=""):
+        self.results.append((name, bool(ok), detail))
+        print("  %-4s %s%s" % ("OK" if ok else "FAIL", name, (": " + detail) if detail else ""), flush=True)
+
+    def ok(self):
+        return all(r[1] for r in self.results)
+
+
+def shell_ready(c):
+    c.expect(r"starting a busybox shell on the console", 60)
+    time.sleep(2)
+    c.send("\n")
+    c.expect(r"# $", 30)
+
+
+def kernel_checks(c, chk):
+    out, _ = c.run("uname -r")
+    chk("kernel release", "kiui-test4" in out, out)
+    out, _ = c.run("cat /proc/sys/kernel/printk")
+    chk("console loglevel 8 in the initramfs", out.split()[0] == "8", out)
+    out, rc = c.run("mkdir -p /tmp/cg && mount -t cgroup2 none /tmp/cg && cat /tmp/cg/cgroup.controllers")
+    ctl = out.split()
+    chk("cgroup2 controllers cpu memory pids", rc == 0 and {"cpu", "memory", "pids"} <= set(ctl), out)
+    out, rc = c.run("cat /proc/pressure/memory")
+    chk("PSI /proc/pressure/memory", rc == 0 and "avg10" in out, out.splitlines()[0] if out else "")
+    out, rc = c.run("ls /proc/sys/net/netfilter/ | head -n 3; cat /proc/sys/net/netfilter/nf_conntrack_max")
+    chk("netfilter + conntrack sysctls", rc == 0 and out.strip().splitlines()[-1].isdigit(), out.replace("\n", " "))
+    out, rc = c.run("cat /proc/sys/net/core/default_qdisc; ls /sys/fs/bpf 2>&1 | head -n 1; grep -c . /proc/keys")
+    chk("qdisc/keys present", rc == 0, out.replace("\n", " "))
+
+
+def scenario_noroot(c, chk):
+    c.expect(r"\[init\] usb: no 101c0000\.usb platform device", 300)
+    chk("USB host section skipped cleanly (no such device in QEMU)", True)
+    c.expect(r"\[init\] NO filesystem labelled 'rootfs' found after 30s", 120)
+    chk("rootfs wait ends after 30 s without a disk", True)
+    shell_ready(c)
+    kernel_checks(c, chk)
+    out, rc = c.run("ls -l /init /bin/sh /sbin/switch_root /bin/busybox /bin/diag /bin/mii | wc -l")
+    chk("rescue shell path: /bin/sh, switch_root, busybox, diag, mii", out.strip() == "6", out)
+    c.send("poweroff -f\n")
+
+
+def scenario_stay(c, chk):
+    c.expect(r"\[init\] press ENTER within that time to stay", 300)
+    c.send("\n")
+    c.expect(r"\[init\] stopped on request", 30)
+    chk("ENTER during the rootfs wait stops init", "NO filesystem labelled" not in c.buf, "")
+    shell_ready(c)
+    out, _ = c.run("test -e /run/stay && echo present")
+    chk("/run/stay set", out.strip() == "present", out)
+    c.send("poweroff -f\n")
+
+
+def scenario_debian(c, chk):
+    c.expect(r"\[init\] found rootfs on /dev/sda", 300)
+    chk("LABEL=rootfs found on /dev/sda", True)
+    m = c.expect(r"\[init\] (FIRST BOOT: /sbin/init is missing|FIRST BOOT: running rk3188-firstboot|switching to)", 120)
+    chk("second stage started because /sbin/init is missing", "init is missing" in m.group(1), m.group(1))
+    if "switching" not in m.group(1):
+        m = c.expect(r"\[init\] (first boot finished OK|FIRST BOOT FAILED.*)$", 6 * 3600, progress=300)
+        chk("second stage + firstboot finished", "finished OK" in m.group(1), m.group(1))
+        chk("no futex abort", "futex facility" not in c.buf)
+        if "FAILED" in m.group(1):
+            return
+        c.expect(r"\[init\] switching to /dev/sda:/sbin/init", 120)
+    # the image's serial-getty@ drop-in logs root in on every serial console
+    m = c.expect(r"(rk3188-box:~# *$|login: *$|Kernel panic|Freezing execution)", 3600, progress=300)
+    chk("systemd started a root shell on the console (autologin)", "~#" in m.group(1), m.group(1))
+    for pat in ("futex facility", "Kernel panic", "Oops"):
+        chk("no '%s' on the console" % pat, pat not in c.buf)
+    if "~#" not in m.group(1):
+        c.p.kill()
+        return
+    debian_checks(c, chk)
+
+
+def debian_checks(c, chk):
+    c.run("export SYSTEMD_PAGER= SYSTEMD_COLORS=0 TERM=dumb")
+    out, _ = c.run("uname -r; cat /etc/debian_version")
+    chk("Debian on the test-4 config", "kiui-test4" in out, out.replace("\n", " "))
+    out, _ = c.run("timeout 600 systemctl is-system-running --wait", 700)
+    state = out.strip().splitlines()[-1] if out.strip() else ""
+    chk("systemctl is-system-running", state == "running", state)
+    out, _ = c.run("systemctl --failed --no-legend --plain")
+    chk("no failed units", out.strip() == "", out.replace("\n", "; "))
+    out, _ = c.run("cat /sys/fs/cgroup/cgroup.controllers; stat -fc %T /sys/fs/cgroup")
+    chk("cgroup2 with cpu memory pids", {"cpu", "memory", "pids", "cgroup2fs"} <= set(out.split()), out)
+    out, _ = c.run("journalctl -b -p warning --no-pager -q | grep -v -i -E 'pl011|virtio|qemu' | tail -n 25")
+    print("  --- journal warnings and errors (this boot, last 25):\n" +
+          "\n".join("      " + l for l in out.splitlines()), flush=True)
+    out, rc = c.run("findmnt -no OPTIONS /; systemd-analyze 2>/dev/null | head -n 1")
+    chk("root remounted rw by systemd", out.startswith("rw"), out.replace("\n", " | "))
+    # dpkg-deb unpacks with a decompressor thread: the futex path that aborted
+    out, rc = c.run("dpkg -i /root/nft/*.deb > /root/nft/dpkg.log 2>&1; echo dpkg=$?; grep -c '^Setting up' /root/nft/dpkg.log", 1800)
+    chk("dpkg -i nftables + libs (Debian armhf dpkg-deb)", "dpkg=0" in out, out.replace("\n", " "))
+    out, rc = c.run("nft -f /root/nft/ruleset.nft", 300)
+    chk("nft -f default-deny inet ruleset", rc == 0, out)
+    out, rc = c.run("nft list ruleset", 300)
+    for tok in ("policy drop", "ct state established,related accept", "ct state invalid",
+                "limit rate 10/second", "log prefix", "reject with tcp reset",
+                "reject with icmpx admin-prohibited", "counter packets"):
+        chk("ruleset has '%s'" % tok, tok in out)
+    out, rc = c.run("if command -v ping >/dev/null; then ping -c 1 -W 1 127.0.0.1 >/dev/null; else echo no-ping; fi")
+    chk("loopback still works under the ruleset", rc == 0, "ping not installed: not checked" if "no-ping" in out else "")
+    out, rc = c.run("nft flush ruleset; systemctl --failed --no-legend --plain | wc -l")
+    c.send("systemctl poweroff\n")
+    c.expect(r"(reboot: Power down|Power down|System halted)", 600)
+    chk("clean poweroff", True)
+
+
+def scenario_nft(c, chk):
+    c.expect(r"\[init\] press ENTER within 3 s to stay", 600)
+    c.send("\n")
+    c.expect(r"\[init\] stopped on request", 30)
+    shell_ready(c)
+    R = "/newroot"
+    out, rc = c.run("mount -o remount,rw %s && for m in proc sys dev; do mount --bind /$m %s/$m; done" % (R, R))
+    chk("remount rw + binds", rc == 0, out)
+    out, rc = c.run("chroot %s sh -c 'dpkg -i /root/nft/*.deb >/root/nft/dpkg.log 2>&1; echo dpkg=$?; tail -n 3 /root/nft/dpkg.log'" % R, 1800)
+    chk("dpkg -i nftables (chroot, Debian armhf userland)", "dpkg=0" in out, out.replace("\n", " | "))
+    out, rc = c.run("chroot %s nft -f /root/nft/ruleset.nft" % R, 300)
+    chk("nft -f default-deny ruleset", rc == 0, out)
+    out, rc = c.run("chroot %s nft list ruleset" % R, 300)
+    for tok in ("policy drop", "ct state established,related accept", "ct state invalid drop",
+                "limit rate", "log prefix", "reject with", "counter packets"):
+        chk("ruleset has '%s'" % tok, tok in out)
+    out, rc = c.run("chroot %s nft list ruleset | grep -c 'chain'" % R)
+    c.run("sync; umount %s/dev %s/sys %s/proc; mount -o remount,ro %s" % (R, R, R, R))
+    c.send("poweroff -f\n")
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("scenario", choices=["noroot", "stay", "debian", "nft"])
+    ap.add_argument("--qemu", required=True)
+    ap.add_argument("--kernel", required=True)
+    ap.add_argument("--disk")
+    ap.add_argument("--log", required=True)
+    a = ap.parse_args()
+    if a.scenario in ("debian", "nft") and not a.disk:
+        ap.error("this scenario needs --disk")
+    chk = Checks()
+    print("scenario %s: %s" % (a.scenario, " ".join(qemu_cmd(a))), flush=True)
+    c = Console(qemu_cmd(a), a.log)
+    try:
+        globals()["scenario_" + a.scenario](c, chk)
+    except (TimeoutError, RuntimeError) as e:
+        chk("scenario ran to the end", False, str(e))
+    finally:
+        c.close()
+    print("console log: %s (%d lines, %.0f s)" % (a.log, c.buf.count("\n"), time.time() - c.t0))
+    print("RESULT %s: %s" % (a.scenario, "PASS" if chk.ok() else "FAIL"))
+    return 0 if chk.ok() else 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())
