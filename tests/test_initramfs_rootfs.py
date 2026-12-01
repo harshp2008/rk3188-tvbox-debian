@@ -1,0 +1,142 @@
+#!/usr/bin/env python3
+"""Static checks of the test-2 initramfs /init, the Debian rootfs overlay and
+recipe, the kernel config and the local kernel patch. Pure python, laptop only."""
+import os
+import re
+import stat
+import unittest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def read(*p):
+    with open(os.path.join(ROOT, *p)) as f:
+        return f.read()
+
+
+class TestInit(unittest.TestCase):
+    def setUp(self):
+        self.init = read("initramfs", "init")
+
+    def test_rootfs_search(self):
+        self.assertIn('CANDIDATES="/dev/sda1 /dev/sda2 /dev/sda /dev/mmcblk0p1"', self.init)
+        self.assertIn("WAIT=20", self.init)
+        self.assertIn('LABEL="rootfs"', self.init)
+        # failure path prints USB devices and USB dmesg lines
+        self.assertIn("lsusb", self.init)
+        self.assertIn("/sys/bus/usb/devices", self.init)
+        self.assertRegex(self.init, r"dmesg \| grep -i -E 'usb")
+        self.assertIn("exec switch_root /newroot /sbin/init", self.init)
+
+    def test_never_touches_emmc(self):
+        # the internal eMMC would be mmcblk1/mmcblk2; only the SD slot is allowed
+        self.assertNotRegex(self.init, r"mmcblk[1-9]")
+        self.assertNotRegex(self.init, r"\bdd\s+(if|of)=")
+        self.assertNotRegex(self.init, r"\bmkfs|mke2fs|wipefs|fdisk|sfdisk|parted")
+
+    def test_gadget(self):
+        self.assertIn("192.168.7.2/24", self.init)
+        self.assertIn("functions/ecm.usb0", self.init)
+        self.assertIn("functions/acm.GS0", self.init)
+        self.assertIn("/sys/class/udc", self.init)
+
+    def test_first_boot(self):
+        self.assertIn("/debootstrap/debootstrap --second-stage", self.init)
+        self.assertIn("/usr/local/sbin/rk3188-firstboot", self.init)
+        self.assertIn("var/lib/rk3188/firstboot-done", self.init)
+        # it goes back to read-only before handing over to systemd
+        self.assertIn('mount -o remount,ro "$R"', self.init)
+
+    def test_os_release(self):
+        self.assertIn('VERSION="test2', read("initramfs", "os-release"))
+
+
+class TestRootfsOverlay(unittest.TestCase):
+    OV = os.path.join(ROOT, "rootfs", "overlay")
+
+    def test_files(self):
+        self.assertEqual(read("rootfs", "overlay", "etc", "hostname").strip(), "rk3188-box")
+        self.assertRegex(read("rootfs", "overlay", "etc", "fstab"), r"(?m)^LABEL=rootfs\s+/\s+ext4")
+        usb0 = read("rootfs", "overlay", "etc", "systemd", "network", "10-usb0.network")
+        self.assertIn("Name=usb0", usb0)
+        self.assertIn("Address=192.168.7.2/24", usb0)
+        self.assertNotIn("Gateway", usb0)
+        eth0 = read("rootfs", "overlay", "etc", "systemd", "network", "20-eth0.network")
+        self.assertIn("Name=eth0", eth0)
+        self.assertIn("DHCP=yes", eth0)
+
+    def test_ssh_key_only(self):
+        c = read("rootfs", "overlay", "etc", "ssh", "sshd_config.d", "10-rk3188.conf")
+        self.assertRegex(c, r"(?m)^PasswordAuthentication no$")
+        self.assertRegex(c, r"(?m)^PermitRootLogin prohibit-password$")
+        self.assertRegex(c, r"(?m)^KbdInteractiveAuthentication no$")
+
+    def test_no_passwords_or_private_keys(self):
+        for d, _, files in os.walk(self.OV):
+            for f in files:
+                p = os.path.join(d, f)
+                with open(p, errors="replace") as fh:
+                    t = fh.read()
+                self.assertNotRegex(t, r"\$(1|5|6|y|2b)\$[^ ]{8,}", p)   # crypt hashes
+                self.assertNotIn("PRIVATE KEY", t, p)
+                self.assertNotRegex(t, r"chpasswd|usermod -p|passwd [a-z]+ *<", p)
+
+    def test_firstboot(self):
+        fb = os.path.join(self.OV, "usr", "local", "sbin", "rk3188-firstboot")
+        self.assertTrue(os.stat(fb).st_mode & stat.S_IXUSR)
+        t = read("rootfs", "overlay", "usr", "local", "sbin", "rk3188-firstboot")
+        self.assertIn("passwd -l root", t)
+        for u in ("systemd-networkd.service", "ssh.service", "serial-getty@ttyS2.service",
+                  "serial-getty@ttyGS0.service"):
+            self.assertIn(u, t)
+        self.assertIn("firstboot-done", t)
+        # samba: no share sections in the replacement smb.conf
+        smb = t.split("cat > /etc/samba/smb.conf <<'EOF'")[1].split("\nEOF")[0]
+        self.assertEqual(re.findall(r"(?m)^\[([^\]]+)\]", smb), ["global"])
+
+
+class TestRecipes(unittest.TestCase):
+    def test_build_rootfs_rootless(self):
+        t = read("tools", "build-rootfs.sh")
+        code = "\n".join(l for l in t.splitlines() if not l.lstrip().startswith("#"))
+        self.assertNotRegex(code, r"\bsudo\b")
+        self.assertIn("fakeroot -s", code)
+        self.assertIn("--foreign", code)
+        self.assertIn("-L \"$LABEL\"", code)
+        self.assertIn("IMG_SIZE=8G", code)
+        self.assertIn('"$HOME"/.ssh/*.pub', code)
+        self.assertIn("umask 022", code)
+
+    def test_add_key_refuses_private(self):
+        t = read("tools", "rootfs-add-key.sh")
+        self.assertIn("*.pub) ;;", t)
+        self.assertIn("PRIVATE KEY", t)
+
+    def test_pendrive_guard_readonly(self):
+        t = read("tools", "pendrive-guard.sh")
+        code = "\n".join(l for l in t.splitlines()
+                         if not l.lstrip().startswith("#") and "echo" not in l)
+        self.assertNotRegex(code, r"\bdd\b|\bsudo\b|wipefs|mkfs")
+        self.assertIn("MIN=28000000000", t)
+
+
+class TestKernelConfig(unittest.TestCase):
+    def test_fragment_symbols_in_final_config(self):
+        cfg = read("kernel", "config-6.18.66-kiui-test2")
+        for sym in ("CONFIG_USB_DWC2_DUAL_ROLE=y", "CONFIG_USB_GADGET=y", "CONFIG_USB_CONFIGFS=y",
+                    "CONFIG_USB_CONFIGFS_ECM=y", "CONFIG_USB_CONFIGFS_NCM=y", "CONFIG_USB_CONFIGFS_ACM=y",
+                    "CONFIG_USB_STORAGE=y", "CONFIG_USB_UAS=y", "CONFIG_BLK_DEV_SD=y", "CONFIG_EXT4_FS=y",
+                    "CONFIG_PHY_ROCKCHIP_USB=y", "CONFIG_CGROUPS=y", "CONFIG_INOTIFY_USER=y",
+                    "CONFIG_AUTOFS_FS=y", "CONFIG_DEVTMPFS=y", "CONFIG_FHANDLE=y", "CONFIG_IPV6=y",
+                    "CONFIG_EMAC_ROCKCHIP=y", 'CONFIG_LOCALVERSION="-kiui-test2"'):
+            self.assertIn(sym + "\n", cfg, sym)
+        self.assertIn("# CONFIG_MODULES is not set", cfg)
+
+    def test_patch_present(self):
+        p = read("kernel", "patches", "0001-phy-rockchip-usb-release-soft-control-on-power-on.patch")
+        self.assertIn("UOC_CON2_SOFT_CON_SEL, 0", p)
+        self.assertTrue(p.startswith("--- a/drivers/phy/rockchip/phy-rockchip-usb.c"))
+
+
+if __name__ == "__main__":
+    unittest.main()

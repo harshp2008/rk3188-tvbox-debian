@@ -107,9 +107,49 @@ class TestDtbs(unittest.TestCase):
         self.assertEqual(s(e["phy-mode"]), "rmii")
         self.assertEqual(e["local-mac-address"], bytes.fromhex("0200000000de"))
         self.assertIn("/ethernet@10204000/mdio/ethernet-phy@0", t)
+        self.check_test2(t, e)
         # nothing that drives a display/GPU/watchdog
         for k in ("/gpu@10090000", "/vop@1010c000", "/vop@1010e000", "/watchdog@2004c000"):
             self.assertEqual(s(t[k]["status"]), "disabled", k)
+
+    def check_test2(self, t, e):
+        """Test-2 values taken from the vendor kernel binary (docs/hardware-from-log.md)."""
+        gpio0 = u32s(t["/pinctrl/gpio@2000a000"]["phandle"])[0]
+        gpio3 = u32s(t["/pinctrl/gpio@20080000"]["phandle"])[0]
+        ACTIVE_HIGH, ACTIVE_LOW = 0, 1
+        # Ethernet: PHY reset GPIO3_D2 (pin 26) active low, 20 ms; then a wait
+        md = t["/ethernet@10204000/mdio"]
+        self.assertEqual(u32s(md["reset-gpios"]), [gpio3, 26, ACTIVE_LOW])
+        self.assertEqual(u32s(md["reset-delay-us"]), [20000])
+        self.assertGreaterEqual(u32s(md["reset-post-delay-us"])[0], 10000)
+        self.assertEqual(u32s(t["/ethernet@10204000/mdio/ethernet-phy@0"]["reg"]), [0])
+        # RMII pins: C0..C7 function 2, except C5 = function 3 (RMII_CLKIN)
+        grp = t["/pinctrl/emac/emac-xfer-clkin"]
+        pins = u32s(grp["rockchip,pins"])
+        quads = [tuple(pins[i:i + 3]) for i in range(0, len(pins), 4)]
+        self.assertEqual(quads, [(3, 16 + i, 3 if i == 5 else 2) for i in range(8)])
+        self.assertEqual(u32s(t["/pinctrl/emac/phy-rst"]["rockchip,pins"])[:3], [3, 26, 0])
+        p0 = u32s(e["pinctrl-0"])
+        self.assertIn(u32s(grp["phandle"])[0], p0)
+        self.assertIn(u32s(t["/pinctrl/emac/phy-rst"]["phandle"])[0], p0)
+        self.assertIn(u32s(t["/pinctrl/emac/emac-mdio"]["phandle"])[0], p0)
+        # USB: host port = 101c0000 with VBUS GPIO0_A3 active high (always on)
+        host = t["/regulator-usb-host"]
+        self.assertEqual(u32s(host["gpio"]), [gpio0, 3, ACTIVE_HIGH])
+        self.assertIn("regulator-always-on", host)
+        self.assertEqual(s(t["/usb@101c0000"]["dr_mode"]), "host")
+        self.assertEqual(u32s(t["/usb@101c0000"]["vbus-supply"]), u32s(host["phandle"]))
+        # OTG port = 10180000, gadget only; its VBUS switch GPIO3_D5 exists but is never on
+        otg = t["/regulator-usb-otg"]
+        self.assertEqual(u32s(otg["gpio"]), [gpio3, 29, ACTIVE_HIGH])
+        for prop in ("regulator-always-on", "regulator-boot-on", "phandle"):
+            self.assertNotIn(prop, otg)          # no consumer, never enabled
+        self.assertEqual(s(t["/usb@10180000"]["dr_mode"]), "peripheral")
+        self.assertNotIn("vbus-supply", t["/usb@10180000"])
+        # USB PHY resets (CRU SRST_USBPHY0 = 70, SRST_USBPHY1 = 73)
+        self.assertEqual(u32s(t["/grf@20008000/usbphy/usb-phy@10c"]["resets"])[1], 70)
+        self.assertEqual(u32s(t["/grf@20008000/usbphy/usb-phy@11c"]["resets"])[1], 73)
+        self.assertEqual(s(t["/grf@20008000/usbphy"]["status"]), "okay")
 
     def test_shipped_dtbs(self):
         for n, blob in self.dtbs():

@@ -207,15 +207,27 @@ class TestRockchipId(unittest.TestCase):
         with self.assertRaises(rkimg.RkImgError):
             rkimg.build_android(bytes(k2), p["ramdisk"], b"", id_bytes=h["id"])
 
+    # the test-1 plan-B image (fixed id; it booted on the box 2026-12-01),
+    # committed in 147c1bb. Its kernel/ramdisk are the parts the OLD (bad)
+    # image was made from, independent of whatever kernel is built now.
+    TEST1_PLANB_COMMIT = "147c1bb"
+    TEST1_PLANB_SHA = "d764f22783e5a2591cc6f1f8d088c69cf2268215c9316581405ecf04f1bf8041"
+
+    def test1_parts(self):
+        import subprocess
+        try:
+            d = subprocess.run(["git", "-C", ROOT, "show",
+                                self.TEST1_PLANB_COMMIT + ":out/plan-b/boot-planB-uart2.img"],
+                               check=True, capture_output=True).stdout
+        except (OSError, subprocess.CalledProcessError):
+            raise unittest.SkipTest("git history with the test-1 image not available")
+        self.assertEqual(hashlib.sha256(d).hexdigest(), self.TEST1_PLANB_SHA)
+        rkimg.verify_android_bytes(d)
+        _, p = rkimg.parse_android(d)
+        return p["kernel"], p["ramdisk"]
+
     def test_c_old_planb_image_fails(self):
-        payload = os.path.join(ROOT, "build", "package", "payload-uart2.bin")
-        ramdisk = os.path.join(ROOT, "build", "package", "empty-ramdisk.cpio.gz")
-        if not (os.path.exists(payload) and os.path.exists(ramdisk)):
-            raise unittest.SkipTest("build/package not present")
-        with open(payload, "rb") as f:
-            k = f.read()
-        with open(ramdisk, "rb") as f:
-            r = f.read()
+        k, r = self.test1_parts()
         # rebuild exactly what the old packer made (plain AOSP id)
         old = rkimg.build_android(k, r, b"", id_bytes=rkimg.aosp_id(k, r, b""),
                                   pad_to=rkimg.BOOT_PARTITION_SIZE, verify=False)

@@ -102,11 +102,38 @@ KNOWN values (vendor boot-time `act8846_set_init` and runtime
 | Mode | RMII, 100 Mbit max | KNOWN (vmac is RMII-only) |
 | Reference clock | **external 50 MHz into RMII_CLKIN** | KNOWN: `hzb test rmii clk get form clkin` and `/proc/clocks`: `rmii_clkin → mac_ref → mii_tx` |
 | PHY | "Generic PHY" at MDIO address 0, irq -1 (polled) | KNOWN |
-| PHY power | **GUESSED ACT8846 LDO5 (REG9, 3.3 V)**: the vendor driver prints "power on phy" when eth0 opens; LDO5 is on with exactly one user; on the Radxa Rock the PHY supply `vcc_rmii` is the same REG9; the RK3188 SDK vmac board code takes the PHY power from a PMIC LDO. A separate PHY power/reset GPIO cannot be excluded: UNKNOWN. |
-| PHY reset GPIO | UNKNOWN — left out |
-| PHY interrupt | not used by the vendor (irq -1) — left out (polling) |
+| PHY power | **ACT8846 LDO5 (REG9, 3.3 V)**: the vendor `rk30_rmii_power_control()` calls `regulator_get(NULL, "act_ldo5")` (string and code in the boot.img kernel, see below). No separate power GPIO in that function. | **VERIFIED FROM VENDOR** (binary) |
+| PHY reset GPIO | **GPIO3_D2, active low, 20 ms pulse**: the same function does `gpio_set_value(282, 0); msleep(20); gpio_set_value(282, 1)`; vendor GPIO 282 = bank 3 (base 256) pin 26 = D2; the pin is muxed as GPIO (iomux code 0x3d20). (On the Radxa Rock GPIO3_D2 is the PHY *interrupt*; here it is the reset.) | **VERIFIED FROM VENDOR** (binary) |
+| RMII clock pin | **GPIO3_C5 in function 3 = RMII_CLKIN** (vendor iomux 0x3c53; 0x3c52 = clock OUT). The vendor picks 0x3c53 when a flag is set; the code that sets the flag is immediately followed by the `hzb test rmii clk get form clkin` message, which is in the vendor dmesg. Mainline `emac_xfer` uses function 2 (clock out): wrong for this board. | **VERIFIED FROM VENDOR** (binary + log) |
+| Other RMII pins | C0–C4, C6, C7 function 2; MDIO D0/D1 function 2 (same as mainline `emac_xfer` / `emac_mdio`) | **VERIFIED FROM VENDOR** |
+| Wait after reset release before MDIO | vendor has none explicitly (the scan happens ~1 s later in its flow); we use 150 ms | ASSUMED |
+| PHY interrupt | not used by the vendor (irq -1) — left out (polling) | VERIFIED FROM VENDOR (log) |
+| PHY model | `Generic PHY` (no specific driver matched in the vendor kernel); ID unknown until our kernel reads it | UNKNOWN |
 | MAC address | `02:00:00:00:00:de` read by the vendor driver from the IDB (flash ID block) | KNOWN; put in the DT as `local-mac-address` |
 | Link at capture time | `PHY: 0:00 - Link is Down` (no cable) | KNOWN |
+
+**Test 1 on the box (2026-12-01, `data/serial-test3b-planB-fixed-uart2.log`):**
+`ARC EMAC detected with id: 0x7fd02`, MAC set, then `error -5: cannot
+register MDIO bus` after ~1.6 s of MDIO timeouts: the PHY did not answer.
+Our test-1 tree never released the PHY reset (GPIO3_D2) and drove GPIO3_C5
+as a clock output against the PHY's 50 MHz output. Both fixed in test 2
+(`mdio { reset-gpios … }`, `emac_xfer_clkin`).
+
+### How the vendor values were obtained (laptop only, read-only)
+
+`tools/rkimg.py unpack-android` on the backup `_bk/boot.img` gives the
+vendor kernel as an uncompressed ARM image (load address 0xc0408000 virtual,
+= physical 0x60408000). Strings (`act_ldo5`, `power on phy`,
+`hzb test rmii clk get form clkin`) were located, the literal-pool words
+that point at them found, and the surrounding code disassembled with the
+project's `arm-none-linux-gnueabihf-objdump` (`-b binary -marm
+--adjust-vma=0xc0408000`). Every `bl` to `gpio_request` /
+`gpio_direction_output` / `gpio_set_value` with a constant pin number was
+listed; vendor GPIO numbers are `160 + 32 * bank + pin` (`gpiochips.txt`:
+gpio0 base 160 … gpio3 base 256). Key addresses: `rk30_rmii_power_control`
+0xc049a2c4, `rk30_rmii_io_init` 0xc0498da4, clkin flag 0xc0ba601d (set at
+0xc040debc), USB host platform data 0xc0b78e04, OTG platform data
+0xc0b78e38, host/OTG VBUS functions 0xc072b42c–0xc072b494.
 
 ## SD card slot
 
@@ -122,10 +149,21 @@ KNOWN values (vendor boot-time `act8846_set_init` and runtime
 
 | port | vendor | label |
 |---|---|---|
-| usb20_otg (dwc2 at 0x10180000, irq 48) | host mode, root hub 1 port, nothing attached | KNOWN |
-| usb20_host (dwc2 at 0x101c0000, irq 49) | 1 port → internal hub 1a40:0101 (4 ports) → Realtek 0bda:0179 Wi-Fi on port 1 | KNOWN |
-| Host VBUS switch | GUESSED GPIO0_A3 active high (RK3188 SDK / Radxa Rock `host_vbus_drv`) | GUESSED |
-| OTG VBUS switch | GUESSED GPIO2_D7 (Radxa) — **not used**: the OTG port may be cabled to the PC for maskrom flashing, so we do not drive 5 V out of it | — |
+| usb20_otg (dwc2 at 0x10180000, irq 48) = the **micro-USB OTG** port | host mode at boot, root hub 1 port, nothing attached | KNOWN |
+| usb20_host (dwc2 at 0x101c0000, irq 49) = the **host** port | 1 port → internal hub 1a40:0101 (4 ports) → Realtek 0bda:0179 Wi-Fi on port 1; the USB-A socket(s) are other ports of that hub | controller/hub/Wi-Fi KNOWN; socket wiring ASSUMED (only one host controller exists) |
+| Host VBUS switch | **GPIO0_A3, active high**: host platform data `hw_init` = `gpio_request(163); gpio_direction_output(163, 1)`, `power_enable(1)` = `gpio_set_value(163, 1)`; 163 = gpio0 pin 3 | **VERIFIED FROM VENDOR** (binary) |
+| OTG VBUS switch | **GPIO3_D5, active high**, driven LOW at init (`gpio_request(285); gpio_direction_output(285, 0)`; `power_enable(n)` = `gpio_set_value(285, n)`); 285 = gpio3 pin 29. NOT the Radxa GPIO2_D7. Our DT keeps it low (port is cabled to the laptop). | **VERIFIED FROM VENDOR** (binary) |
+| Host PHY handling | host platform data has `phy_suspend` on GRF 0x124/0x128 (UOC1_CON2/CON3: suspend = SOFT_CON_SEL 1 + CON3 0x2a, resume = SOFT_CON_SEL 0), `soft_reset` = CRU_SOFTRST_CON4 bits 8/9/10 (USBOTG1, USBPHY1, OTGC1); OTG the same on 0x114/0x118 and bits 5/6/7 | **VERIFIED FROM VENDOR** (binary) |
+| PHY clocks | `otgphy0`/`otgphy1` 24 MHz on (vendor `/proc/clocks`) = mainline SCLK_OTGPHY0/1, enabled by the mainline PHY driver | VERIFIED FROM VENDOR (dump) |
+
+**Test 1 on the box:** both dwc2 controllers probe, `usb-storage` registers,
+but nothing enumerates: `usb usb2-port1: connect-debounce failed`, `dwc2
+101c0000.usb: Suspend wasn't generated`. The VBUS GPIO was already right
+(`vcc_host 5000000 enabled`), so the likely cause is the host PHY: mainline
+never clears UOC1_CON2.SOFT_CON_SEL, which the vendor clears on every PHY
+resume. If the loader left the PHY in software-controlled suspend, the
+pulldowns/line state are wrong and the connect status flaps. That cause is
+**ASSUMED**; the fix (kernel/patches/0001-*) is harmless if it is not the cause.
 
 ## Other devices seen (not used in the test)
 
@@ -135,7 +173,15 @@ Mali-400 MP4, VPU, RGA/IPP, I2S/SPDIF, cameras (probe failed, not fitted),
 Bluetooth rfkill, watchdog (`rk29-wdt` started by the vendor kernel at 2.5 s;
 **not** by the loader as far as the log shows).
 
-## Summary of the unknowns that matter for the first boot
+## Status after test 1 on the box (2026-12-01)
+
+VERIFIED ON THE BOX: the loader boots `boot` (Rockchip SHA1 id), console =
+uart2 (CN1), 2 GiB RAM, ACT8846 on i2c1 @ 0x5a (all twelve regulators listed
+at the pinned values), SD controller probes, both dwc2 controllers probe, the
+EMAC probes. NOT WORKING: Ethernet PHY (MDIO), USB host enumeration. Test 2
+addresses both with the vendor-verified values above.
+
+## Summary of the unknowns that mattered for the first boot (historical, test 1)
 
 1. **Which kernel the loader boots** (kernel partition vs the kernel inside boot.img) — UNKNOWN, biggest risk. See docs/formats.md.
 2. **Console UART** — GUESSED uart2 (high confidence) → four DT variants.

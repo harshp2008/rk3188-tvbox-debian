@@ -1,111 +1,156 @@
-# First boot checklist (for Harsh)
+# First boot checklist — test 2 (for Harsh)
 
-Status (updated 2026-12-01): our kernel has **not yet run on the box**.
-Two real-box tests were done today (record:
-`docs/experiments/2026-12-01_1207_boot-hash-fix.md`):
+Status (2026-12-01, afternoon): **test 1 worked** — our kernel booted from
+`boot` to the busybox shell on uart2 (`data/serial-test3b-planB-fixed-uart2.log`,
+image `boot-planB-uart2.img` sha256 `d764f227…8041`). Not working in test 1:
+Ethernet (`error -5: cannot register MDIO bus`) and the USB-A port (nothing
+enumerates, `usb2-port1: connect-debounce failed`).
 
-* Test 1, `kernel-uart2.img` in the `kernel` partition → old Android kernel
-  booted. **The loader does not use the `kernel` partition** (outcome A).
-* Test 2, the OLD `boot-planB-uart2.img` in `boot` → `SHA ERROR!` /
-  `Load failed!` / `Begin recover...` / `Recover success`, old Android
-  kernel. The packer wrote the plain AOSP id; the loader wants the Rockchip
-  id (`docs/formats.md` §2). Fixed; all `out/plan-b/boot-planB-uart*.img`
-  rebuilt. **Next test = the fixed `out/plan-b/boot-planB-uart2.img` in
-  `boot` (UNTESTED).**
+**Test 2** (this document) = the new `out/plan-b/boot-planB-uart2.img`
+(sha256 `7b00faefefe6dbe7a9aeb88d8a397c53ab8c189215aad2994ed02e6723b074d8`, kernel `6.18.66-kiui-test2`). Built and
+checked on the laptop only, **UNTESTED on the box**. What changed:
 
-Flashing procedure and rollback: `docs/flash-and-rollback.md`.
+| area | change | evidence |
+|---|---|---|
+| Ethernet | PHY reset GPIO3_D2 (active low, 20 ms) released before the MDIO scan; RMII clock pin GPIO3_C5 as clock **input** (function 3) | vendor kernel binary (`docs/hardware-from-log.md`) |
+| USB host | PHY driver patch: clear the PHY's software-control bit and pulse the PHY reset on power-on; `vbus-supply` linked | vendor driver does the same; cause ASSUMED |
+| USB OTG | micro-USB port = USB **gadget**: network `usb0` 192.168.7.2 + serial console `ttyGS0`; OTG VBUS pin GPIO3_D5 held low | vendor binary |
+| init | rootfs search on `sda1 sda2 sda mmcblk0p1`, 20 s, diagnostics on failure; first-boot Debian setup | — |
+| kernel | systemd prerequisites (cgroups, inotify, autofs, …), configfs gadget, UAS, IPv6 | — |
 
-## What to prepare
+Flashing procedure and rollback: `docs/flash-and-rollback.md` (rkflashtool,
+`boot` = 0x8000 sectors at 0x8000). Pen drive: `docs/pen-drive-setup.md`.
 
-* The laptop with the serial adapter on CN1 (GND, TX, RX; 3.3 V; 115200 8N1)
-  as before.
-* For later (not needed for the first test): an SD card or USB stick with an
-  ext4 partition 1 labelled `rootfs` (`mkfs.ext4 -L rootfs /dev/sdX1`) that
-  holds an armhf root filesystem with `/sbin/init`. Without such a card the
-  test simply ends in the busybox shell, which is the goal of test 1.
-* An Ethernet cable to the router (DHCP), plugged in before power-on.
-* Loader mode: proven today both by the reset button (hold while powering
-  on) and by `adb reboot bootloader`; USB ID `2207:310b`; rkflashtool needs
-  no sudo.
-* **Before writing**: read back `boot` (must be sha256 `c43cb88a…b856`, the
-  state after the loader's restore is not verified yet), `misc` and `backup`
-  (`docs/flash-and-rollback.md` §1 step 3 and the plan-B section).
+## Before writing anything (box in loader mode)
 
-## Recording the serial output
+```bash
+rkflashtool r 0x8000 0x8000 > build/pre-test2-boot.img
+```
 
-The same way as the earlier captures:
+```bash
+rkflashtool r 0x20000 0x20000 > build/pre-test2-backup.img
+```
+
+```bash
+rkflashtool r 0x2000 0x2000 > build/pre-test2-misc.img
+```
+
+```bash
+sha256sum build/pre-test2-boot.img build/pre-test2-backup.img build/pre-test2-misc.img
+```
+
+| read-back | must be | if not |
+|---|---|---|
+| `boot` | `d764f22783e5…8041` (test-1 image, still there) **or** `c43cb88a832e…b856` (original, if you restored it) | **stop**, do not write; send the hash |
+| `backup` | `1496cd6ea12e…` (the loader's restore source) | **stop** — without it a bad image cannot auto-recover |
+| `misc` | `bb9f8df61474…` (all zero) | stop (a non-zero misc can send the loader into recovery) |
+
+Then write and read back:
+
+```bash
+rkflashtool w 0x8000 0x8000 < out/plan-b/boot-planB-uart2.img
+```
+
+```bash
+rkflashtool r 0x8000 0x8000 > build/rb-test2-after.img
+```
+
+```bash
+sha256sum build/rb-test2-after.img out/plan-b/boot-planB-uart2.img
+```
+
+Both lines must show `7b00faefefe6dbe7a9aeb88d8a397c53ab8c189215aad2994ed02e6723b074d8`. Then `rkflashtool b`.
+
+## What to connect
+
+* Serial adapter on CN1 (uart2, 115200 8N1), capture started **before** power-on:
 
 ```bash
 stty -F /dev/ttyUSB0 115200 raw -echo
-cat /dev/ttyUSB0 | tee ~/tv-box-backup/serial-test-kernel-uart2-$(date +%Y%m%d-%H%M).log
 ```
 
-Serial through the ESP32 passthrough works (proven today with the vendor
-loader and kernel). While the box is off or in loader mode the port shows
-junk only: a constant stream of `0xEE` bytes (test 1), or repeated
-`nected` lines plus `RK310B` frames (test 2). Ignore everything before
-`DDR Version 1.04 20130517`. When saving with `cat`, expect megabytes of
-this junk (test logs: 1.27 MB and 1.31 MB).
+```bash
+cat /dev/ttyUSB0 | tee ~/tv-box-backup/serial-test2-uart2-$(date +%Y%m%d-%H%M).log
+```
 
-Start the capture **before** the box is powered/rebooted. Keep the log of
-every attempt (they are the evidence for the next step). To type into the
-busybox shell, use your usual terminal program (e.g. `picocom -b 115200
-/dev/ttyUSB0`) instead of `cat`.
+* Ethernet cable to the router (DHCP).
+* The 32 GB stick in the USB-A port: **first without the Debian image**
+  is fine (then stage 7 shows the "no rootfs" diagnostics), or with the
+  image from `docs/pen-drive-setup.md`.
+* The micro-USB cable from the laptop in the OTG port (as now). The box
+  never drives 5 V into it (OTG VBUS GPIO held low).
 
-## Which image, in which order
-
-All go into the **`boot`** partition (0x8000@0x8000). The `kernel-uartN.img`
-files are useless on this box (the loader ignores the `kernel` partition).
-
-1. `out/plan-b/boot-planB-uart2.img` — uart2 is the likely CN1 UART, and
-   CN1 carried the loader's and vendor kernel's output today (the vendor
-   kernel uses `ttyFIQ0` on the debug UART).
-2. `out/plan-b/boot-planB-uart1.img`
-3. `out/plan-b/boot-planB-uart3.img`
-4. `out/plan-b/boot-planB-uart0.img`
-
-Move to the next one **only** if the previous one gave "no output at all"
-(case 2 below). Any other outcome means the UART is right.
+Ignore the junk before `DDR Version 1.04 20130517` (0xEE bytes, `nected`
+lines, `RK310B` frames).
 
 ## What you should see, stage by stage
 
-| stage | expected output |
-|---|---|
-| 1. Loader (unchanged) | `DDR Version 1.04 …`, `Memory OK`, `SdmmcInit=…`, `unsigned!`, `SecureBootEn = 0 0`, `Boot ver: 2013-11-21#1.28`, `start_linux=====…`, **no `SHA ERROR!`**, `Starting kernel...@0x60408000` |
-| 2. Decompressor | **nothing** for about 1–3 s (the zImage unpacks itself silently; there is no early debug UART code in this build) |
-| 3. Kernel (earlycon) | `Booting Linux on physical CPU 0x0` / `Linux version 6.18.66-kiui-test1 …` / `Machine model: KIUI-3188 RK3188 box - TEST - console uart2` / `earlycon: uart0 at MMIO 0x20064000 …` ("uart0" is just earlycon's own counter; the address tells which UART) then many driver lines, `SMP: Total of 4 processors activated`, `printk: console [ttyS2] enabled` |
-| 4. Our init | a block starting with `RK3188 test kernel: up`, then os-release, uname, cpuinfo (4 CPUs), meminfo (~2 GB), the regulator list, `ip link`, the dmesg tail |
-| 5. Network | `[init] eth0 found …`, `carrier=1`, `udhcpc: … bound`, an IP address |
-| 6. Root fs | `no filesystem labelled 'rootfs' found` (expected without a card), then a `#` prompt. Try `uname -a`, `cat /proc/interrupts`, `ping -c 3 <router>`, `cat /proc/partitions` |
-
-`reboot` in the shell should reboot the box (via the CRU soft reset). Each
-reboot runs the test kernel again until the `boot` partition is restored.
-
-## Failure patterns and the single most likely cause
-
-| what you see | most likely cause | what to do |
+| stage | success looks like | failure looks like |
 |---|---|---|
-| **A0. `SHA ERROR!` / `Load failed!` / `Begin recover...` then the old Android kernel** | The `id` in the image is not what the loader computes. Seen on 2026-12-01 with the OLD plan-B image. Should not happen with the fixed images (`rkimg.py verify-android` passes). | The loader restores `boot` from `backup` by itself. Send the log; read back `boot` and compare with `c43cb88a…`. |
-| **A. The old Android kernel boots without `SHA ERROR!`** (`Linux version 3.0.36+ … #159`) | Our image is not in `boot` (write failed, or something restored it). | Read back `boot` and compare with the image you wrote. (Seen in test 1 with the `kernel` partition: the loader ignores that partition.) |
-| **B. Nothing at all after `Starting kernel...@0x60408000`** (wait 30 s) | Wrong console UART. | Flash the next variant in the order above. If all four are silent: the kernel dies before earlycon (bad load/entry assumption) — next step is a build with DEBUG_LL low-level output (ask Claude; needs the UART known, so do it with uart2 first). |
-| **C. Kernel output starts, then stops** without a panic | A driver hangs on hardware that differs from the guess (most likely the PMIC on i2c1, the EMAC clock, or USB VBUS). | Send the log. The last line names the driver; that node gets disabled in the DT for the next try. |
-| **D. `Kernel panic - not syncing: …`** | Read the line. `No working init found` / `VFS: Unable to mount root fs` = initramfs problem (should not happen: it is embedded). Anything in `clk`/`regulator`/`i2c` = PMIC/clock guess. | Send the log; the panic waits on screen (`panic=0`). |
-| **E. Banner and shell OK, but no `eth0`** | The EMAC driver did not probe: PHY power or the 50 MHz clock (see `dmesg | grep -i -e emac -e phy -e mdio`). | In the shell: `dmesg | grep -i -e emac -e phy -e mdio -e regulator` → send the output. |
-| **F. `eth0` exists, but carrier=0 / DHCP fails** | No cable/link, or the PHY is held in reset/unpowered by a GPIO we do not know. | Check the cable and the router LED; `ip link set eth0 up; cat /sys/class/net/eth0/carrier`; send the output. |
-| **G. Box resets in a loop** | A watchdog left running by the loader (not seen in the vendor log) or a crash before printing. | Restore the original kernel, send the log. |
+| 1. Loader | `Boot ver: 2013-11-21#1.28`, `start_linux=====…`, **no `SHA ERROR!`**, `Starting kernel...@0x60408000` | `SHA ERROR!` → loader restores `boot`, Android boots (send log) |
+| 2. Kernel | `Linux version 6.18.66-kiui-test2`, `Machine model: KIUI-3188 RK3188 box - TEST - console uart2`, `printk: legacy console [ttyS2] enabled` | `…-kiui-test1` = old image still in `boot` |
+| 3. Ethernet (kernel) | `rockchip_emac 10204000.ethernet: ARC EMAC detected`, `MAC address is now 02:00:00:00:00:de`, **no** `cannot register MDIO bus` | `error -5: cannot register MDIO bus` again → PHY still silent (see table below) |
+| 4. USB host | `usb 2-1: new high-speed USB device number 2 using dwc2`, `usb 2-1: New USB device found, idVendor=1a40, idProduct=0101` (internal hub), `hub 2-1:1.0: 4 ports detected`, then `usb 2-1.N: … idVendor=0781` (SanDisk) and `0bda:0179` (Wi-Fi) | `usb2-port1: connect-debounce failed` again → host PHY still wrong |
+| 5. USB storage | `usb-storage 2-1.N:1.0: USB Mass Storage device detected`, `scsi host0: usb-storage …`, `scsi 0:0:0:0: Direct-Access SanDisk …`, `sd 0:0:0:0: [sda] … (30.x GB/28.x GiB)`, **`sd 0:0:0:0: [sda] Attached SCSI removable disk`** | hub seen but no `sd 0:0:0:0` → stick or usb-storage problem |
+| 6. Our init | `RK3188 test kernel: up`, os-release `test2`, regulator list (with `vcc_otg 5000000` **disabled**), then `[init] gadget: UDC 10180000.usb bound; usb0 = 192.168.7.2/24 …` | `[init] gadget: no USB device controller …` → OTG not in peripheral mode |
+| 6b. Ethernet (init) | `[init] eth0 found (EMAC + PHY OK)`, `[init] eth0 link up after Ns`, `DHCP OK`, an address; kernel: `eth0: Link is Up - 100Mbps/Full` | `[init] no eth0` (PHY/MDIO), or `no link` (cable / PHY clock) |
+| 7. Root fs | `[init] found rootfs on /dev/sda (… LABEL="rootfs" …)`, `[init] mounted /dev/sda read-only on /newroot` | `[init] NO filesystem labelled 'rootfs' found after 20s. Why:` + per-device reason + `lsusb` + USB dmesg lines → send them |
+| 8. First boot only | `[init] FIRST BOOT of this Debian image`, `step 1/2: debootstrap --second-stage`, many `I: Unpacking …` / `I: Configuring …` (20–60 min), `I: Base system installed successfully.`, `step 2/2 …`, `[firstboot] …` lines incl. ssh host key fingerprints, `[firstboot] done`, `[init] first boot finished OK` | `FIRST BOOT FAILED (exit code N)` → you get a shell, the stick is mounted rw on `/newroot`; send `/newroot/var/log/rk3188-first-boot.log` (next boot retries) |
+| 9. systemd | `[init] switching to /dev/sda:/sbin/init`, `systemd 257… running in system mode`, `Welcome to Debian GNU/Linux 13 (trixie)!`, `[  OK  ]` lines, `Reached target multi-user.target` | stuck at a `[ *** ] A start job is running …` → wait 90 s, send the log |
+| 10. Login | `Debian GNU/Linux 13 rk3188-box ttyS2` and `rk3188-box login: root (automatic login)` | — |
+| 11. ssh on usb0 | from the laptop (below): `ssh root@192.168.7.2` → root shell (needs your public key in the image) | `Permission denied (publickey)` = no key in the image (add one on the console) |
 
-After the test (any outcome): restore `out/plan-b/ORIGINAL-boot.img` into
-`boot` with `docs/flash-and-rollback.md` (plan-B rollback), read back,
-compare with `c43cb88a…`, and check that Android boots as before. The
-`kernel` partition still holds `kernel-uart2.img` from test 1; restoring
-`out/ORIGINAL-kernel.img` there is tidy-up only (the loader ignores it).
+Without the stick, stage 7 ends in the busybox shell (`#`), with a second
+shell on the USB serial port.
 
-## What is still unknown (and how this test answers it)
+## Laptop side of the USB cable
 
-1. ~~Kernel source of the loader~~ → **answered 2026-12-01: `boot`**, with a SHA1 check (Rockchip id) and automatic restore from `backup` on failure.
-1b. **Whether the loader checks anything else** in `boot` beyond the id (size, addresses): unknown; the fixed image keeps the vendor addresses and page size.
-1c. **The state of `boot` after the loader's restore**: not verified (read it back first).
-2. **Console UART** → the first variant that prints.
-3. **PMIC bus/address** → the regulator list in stage 4 (`vdd_arm 1000000 enabled` etc. if found; if missing, nothing was changed).
-4. **PHY power/reset** → stage 5.
-5. **SD power/card detect, USB VBUS** → `cat /proc/partitions` with a card/stick inserted.
+The box appears as `1d6b:0104` "RK3188 KIUI box (ECM network + ACM console)":
+a network interface (`cdc_ether`, named `usb0` or `enx…`) and `/dev/ttyACM0`.
+
+```bash
+ip -br link | grep -E 'usb|enx'
+```
+
+```bash
+nmcli con add type ethernet ifname <that-interface> con-name rk3188-usb ipv4.method manual ipv4.addresses 192.168.7.1/24 ipv6.method disabled
+```
+
+```bash
+nmcli con up rk3188-usb && ping -c 3 192.168.7.2
+```
+
+```bash
+picocom -b 115200 /dev/ttyACM0
+```
+
+## Failure patterns and the most likely cause
+
+| what you see | most likely cause | what to send / do |
+|---|---|---|
+| `cannot register MDIO bus` again | PHY reset needs a longer post-delay, or the PHY is at another MDIO address | `dmesg \| grep -i -e emac -e mdio -e phy`; in the shell `cat /sys/kernel/debug/gpio` is not available (no debugfs) — send the log |
+| `eth0` exists, link never up | RMII clock in/out still wrong, or cable | `ip -s link show eth0`, `cat /sys/class/net/eth0/carrier` |
+| `connect-debounce failed` again | the host PHY problem is not the soft-control bit; next suspect: the hub's own reset/power | the full log; `cat /sys/kernel/debug/usb/devices` is not available — send `dmesg \| grep -i usb` |
+| hub OK, stick not seen | stick in a dead socket, or needs more current | try the other USB-A socket; send `lsusb` |
+| `[init] gadget: …` errors | OTG controller not in peripheral mode / configfs | send the lines |
+| no `usb0` on the laptop | cable is power-only, or the gadget did not bind | `dmesg -w` on the laptop while replugging |
+| first boot fails | a package's maintainer script failed on the box | `/newroot/var/log/rk3188-first-boot.log` |
+| box resets in a loop | crash early or watchdog | restore `boot` (below), send the log |
+
+## Rollback
+
+`rkflashtool w 0x8000 0x8000 < out/plan-b/ORIGINAL-boot.img`, read back,
+must be `c43cb88a…b856` → Android. Or put the test-1 image back: it is in
+git (`git show 147c1bb:out/plan-b/boot-planB-uart2.img > build/test1-boot.img`)
+and also in `build/rbB2-after.img` (the box's own read-back), sha256
+`d764f227…8041`. If our image fails the
+loader's hash check, the loader restores `boot` from `backup` by itself
+(seen in the old test 2).
+
+## Still unknown after the laptop work
+
+1. Whether the PHY answers with the reset released and the clock pin as input (stage 3).
+2. Whether the soft-control fix makes the host port enumerate (stage 4).
+3. The PHY model (its ID appears once MDIO works).
+4. How long the first-boot package configuration takes on this CPU (stage 8).
+5. Whether the kernel's jitter entropy unblocks `getrandom()` quickly (ssh key generation at first boot; test 1 reached `crng init done` only at 444 s while idle).

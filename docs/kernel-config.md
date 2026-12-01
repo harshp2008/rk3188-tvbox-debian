@@ -1,4 +1,4 @@
-# Kernel configuration and device tree choices (test 1)
+# Kernel configuration and device tree choices (test 1, updated for test 2)
 
 Built and checked on the laptop only.
 
@@ -7,8 +7,9 @@ Built and checked on the laptop only.
 * Config: `kernel/rk3188-kiui.config` applied on top of `allnoconfig`
   (`KCONFIG_ALLCONFIG`), so only what is listed (plus what it selects) is on.
   `tools/build-kernel.sh` fails if any listed symbol did not end up as asked.
-  The resolved result is `kernel/config-6.18.66-kiui-test1`.
-* No kernel patches were needed (`kernel/patches/` is empty).
+  The resolved result is `kernel/config-6.18.66-kiui-test2` (test 1: `-kiui-test1`).
+* Test 2 adds ONE local patch, `kernel/patches/0001-phy-rockchip-usb-release-soft-control-on-power-on.patch`
+  (applied by `tools/build-kernel.sh`; see the test-2 section below).
 
 ## How the kernel gets started
 
@@ -74,3 +75,16 @@ and in docs/hardware-from-log.md. Highlights:
 * Regulators without voltage constraints (kernel never writes a voltage) if
   the PMIC turns out to be wired differently.
 * A `DEBUG_LL` + `DEBUG_UNCOMPRESS` build for the UART once it is known.
+
+## Test 2 additions (2026-12-01)
+
+| what | options / DT | why |
+|---|---|---|
+| USB gadget on the OTG port | `USB_DWC2_DUAL_ROLE` (instead of `_HOST`), `USB_GADGET`, `USB_CONFIGFS` + `_ECM`, `_NCM`, `_ACM`; DT `usb_otg` `dr_mode = "peripheral"` | network (`usb0`, 192.168.7.2) and a second console (`ttyGS0`) over the micro-USB cable, independent of Ethernet |
+| USB host port | `vbus-supply = <&vcc_host>`; `usbphy0/1` get `resets = SRST_USBPHY0/1`; local PHY patch clears `UOC_CONx_2.SOFT_CON_SEL` and pulses the PHY reset in `power_on` | test 1: `connect-debounce failed`; the vendor driver releases soft control and resets the PHY at init (`docs/hardware-from-log.md`) |
+| USB storage | `USB_UAS` added (usb-storage, SCSI disk, ext4 were already on) | root on a pen drive |
+| Ethernet | DT only: `mdio { reset-gpios = GPIO3_D2 active-low; reset-delay-us = 20000; reset-post-delay-us = 150000; }`, pin group `emac_xfer_clkin` (GPIO3_C5 function 3) | test 1: `cannot register MDIO bus`; values from the vendor binary |
+| OTG VBUS | DT `vcc_otg` fixed regulator on GPIO3_D5, never enabled | keeps the vendor's OTG VBUS switch off (driven low) |
+| systemd (Debian 13) | `CGROUPS`, `CGROUP_PIDS`, `NAMESPACES` + `UTS/IPC/PID/NET_NS`, `INOTIFY_USER`, `AUTOFS_FS`, `TMPFS_POSIX_ACL`, `TMPFS_XATTR`, `EXT4_FS_POSIX_ACL`, `SECCOMP`, `POSIX_MQUEUE`, `FHANDLE`, `EPOLL`, `SIGNALFD`, `TIMERFD`, `EVENTFD`, `UNIX98_PTYS` | test 1 lacked cgroups, inotify and autofs, without which systemd does not start |
+| network | `IPV6`, `IP_MULTICAST` | Debian's sshd and systemd-networkd expect IPv6; multicast for samba later |
+
