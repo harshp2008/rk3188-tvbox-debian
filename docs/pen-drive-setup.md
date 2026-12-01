@@ -9,14 +9,20 @@ else does.
 `build/rootfs/rootfs.img` (git-ignored; recipe `tools/build-rootfs.sh`):
 
 * one bare **ext4 filesystem, label `rootfs`, 8 GiB**, no partition table
-  (it goes onto the whole stick, so on the box it is `/dev/sda`; the
-  initramfs looks at `sda1`, `sda2`, `sda`, `mmcblk0p1` in that order);
+  (it goes onto the whole stick, so on the box it is `/dev/sda`; since
+  test 4 the initramfs looks only at `/dev/sda`, then `/dev/sda1`, for
+  30 s, and never at the SD card);
 * Debian 13 "trixie" armhf, **first stage only** (`debootstrap --foreign`
   under `fakeroot`): the base system is unpacked, the other 176 packages
   (systemd, openssh-server, samba, iproute2, …) wait as `.deb` files;
 * on the **first boot** the box itself finishes the installation natively
   (`debootstrap --second-stage`, then `/usr/local/sbin/rk3188-firstboot`).
   That takes **20–60 minutes** at the RK3188's boot clock. Do not power off.
+  Test 4: the init runs the second stage when `/sbin/init` is missing, logs
+  to `/root/second-stage.log` on the stick, and after a failure leaves
+  `/root/second-stage.FAILED` and does not retry until that file is removed.
+  Kernels before test 4 cannot run it at all (Debian's armhf glibc needs
+  `CONFIG_COMPAT_32BIT_TIME`; test 3 aborted in `dpkg-deb`).
 * hostname `rk3188-box`; `usb0` 192.168.7.2/24 and `eth0` DHCP via
   systemd-networkd; sshd key-only (root password login disabled, root
   password locked); **no password anywhere**; serial consoles (`ttyS2` and the

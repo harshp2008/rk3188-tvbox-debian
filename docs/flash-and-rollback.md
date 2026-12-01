@@ -1,5 +1,82 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
+## Test 4 — current image (built 2026-12-01 night, NOT yet tried on the box)
+
+| | |
+|---|---|
+| file to flash | `out/test4/plan-b/boot-planB-uart2.img` (console on uart2, the CN1 header) |
+| sha256 | `0903a95abf4821f394100d9f8579523657c8309f34a3d57033f705f740f54957` |
+| Rockchip id (header id field) | `fbd483de009a77bf7943a17dfa67a1e320ba794f` |
+| kernel | `6.18.66-kiui-test4`, zImage 5,027,984 B + DTB 24,339 B; image 16,777,216 B = the whole `boot` partition |
+| where | `boot` partition: **offset 0x8000, size 0x8000** sectors (512 B) |
+| rollback file | `out/plan-b/ORIGINAL-boot.img`, sha256 `c43cb88a832ed3d0e0623c1388eefbce7d52610f0f2df5aa2688d74f1b8ab856` (vendor Android boot) |
+| softer rollback | `out/test3/plan-b/boot-planB-uart2.img`, sha256 `87775a5460f5e0623c4c11b5144a2b8e217d7ff37c950a263992379c5da13723` (what the box ran in test 5) |
+
+Other consoles, only if uart2 stays silent: `out/test4/plan-b/boot-planB-uart{1,3,0}.img`
+(hashes in `out/SHA256SUMS`). Check on the laptop first:
+
+```bash
+python3 tools/rkimg.py verify-android out/test4/plan-b/boot-planB-uart2.img
+```
+
+It must print `OK … rockchip id fbd483de009a77bf7943a17dfa67a1e320ba794f`.
+
+**Write** (box in loader mode: hold reset while powering on; `lsusb` shows
+`2207:310b`; only the commands `r`, `w`, `b`):
+
+```bash
+rkflashtool r 0x8000 0x8000 > build/pre-test4-boot.img
+```
+
+```bash
+sha256sum build/pre-test4-boot.img
+```
+
+It must be the test-3 image, `87775a54…3723`. If it is not, stop and keep the file.
+
+```bash
+rkflashtool w 0x8000 0x8000 < out/test4/plan-b/boot-planB-uart2.img
+```
+
+```bash
+rkflashtool r 0x8000 0x8000 > build/rb-test4-after.img
+```
+
+```bash
+sha256sum build/rb-test4-after.img out/test4/plan-b/boot-planB-uart2.img
+```
+
+Both must be `0903a95a…4957`. Start the serial capture, then:
+
+```bash
+rkflashtool b
+```
+
+**Rollback to Android** (loader mode again, the reset button works even if
+test 4 hangs):
+
+```bash
+rkflashtool w 0x8000 0x8000 < out/plan-b/ORIGINAL-boot.img
+```
+
+```bash
+rkflashtool r 0x8000 0x8000 > build/rb-boot-restored.img
+```
+
+```bash
+sha256sum build/rb-boot-restored.img
+```
+
+It must be `c43cb88a…b856`. Then `rkflashtool b`. To go back to test 3
+instead, write `out/test3/plan-b/boot-planB-uart2.img` the same way (read-back
+`87775a54…3723`).
+
+The pen drive is never written by these steps. The test-4 initramfs writes
+only to the ext4 filesystem labelled `rootfs` on `/dev/sda` (or `/dev/sda1`):
+the Debian second stage, its log `/root/second-stage.log`, and
+`/root/second-stage.FAILED` if it fails. See `docs/first-boot-checklist.md`
+(test 4).
+
 **Status (updated 2026-12-01, after the first real-box tests):**
 **method B (rkflashtool) is TESTED** for `p`, `r`, `w` and `b` on the
 `kernel` and `boot` partitions. Methods A, C and D are still UNTESTED.

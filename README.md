@@ -13,6 +13,8 @@ the initramfs is embedded.
 | `docs/first-boot-checklist.md` | **start here**: what to flash first, what you should see, what failures mean |
 | `docs/live-poke-table.md` | test 3: live register trials from the box shell (`diag`, `mii`, `devmem`), safe order, do-not-try list |
 | `out/test3/` | test-3 plan-B images (kernel `6.18.66-kiui-test3`, live debug kit) |
+| `out/test4/` | **test-4 plan-B images** (kernel `6.18.66-kiui-test4`: Debian 13 capable — time32 syscalls, systemd options, nftables; USB host fix + rebind fallback; EMAC stall-restart patch; new init). Flash: `docs/flash-and-rollback.md` top section |
+| `tools/qemu-smoke.sh`, `tools/qemu-smoke.py` | QEMU `virt` smoke test of the same kernel config + initramfs (+ Debian second stage, systemd boot, nftables) |
 | `docs/pen-drive-setup.md` | test 2: Debian root filesystem on the 32 GB USB stick (guard, the one sudo `dd`, resize) |
 | `rootfs/`, `tools/build-rootfs.sh` | rootless Debian 13 armhf image recipe (first stage on the laptop, second stage on the box) |
 | `docs/flash-and-rollback.md` | how to write one partition and how to restore it (all UNTESTED) |

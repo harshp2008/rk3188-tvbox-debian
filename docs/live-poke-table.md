@@ -336,6 +336,17 @@ sleep 5; lsusb; dmesg | tail -n 30
 Runs the whole PHY power-on (with our SOFT_CON_SEL + PHY reset patch) and
 the dwc2 core init again. Success: as U2. If bind fails, reboot.
 
+**Result on the box (test 3, `data/serial-test5-test3kernel-uart2.log`):
+WORKS.** With `sleep 2` between unbind and bind, the hub `1a40:0101`, the
+Wi-Fi `0bda:0179` and the pen drive (`sda`) appeared within ~3 s. The unbind
+printed two kernel WARNs: `_regulator_put` (vbus enable count, harmless with
+an always-on regulator) and `workqueue: cannot queue dwc2_hcd_start_func on
+wq dwc2` (a dwc2 timer firing after the controller was freed: a real
+use-after-free, fixed in test 4 by `kernel/patches/0002-*`). **Test 4 does
+this automatically** in `/init` (at most two rebinds if nothing has
+enumerated on the port by ~8 s), and probes USB only after the PMIC
+(`phy-supply` on `&usbphy1`).
+
 ### U5: host PHY control bits (only if U1 shows them set)
 
 ```

@@ -98,3 +98,80 @@ and in docs/hardware-from-log.md. Highlights:
 | USB host controller | DT `usb_host` compatible `"rockchip,rk3188-usb", "rockchip,rk3066-usb", "snps,dwc2"` | `rk3xxx.dtsi` has only `snps,dwc2` → generic dwc2 params → partial power-down → `Suspend wasn't generated` and a dead port after autosuspend. `rockchip,rk3066-usb` selects `dwc2_set_rk_params` (power_down NONE), as for the OTG controller |
 | debug kit | `/bin/mii` (C, static, `tools/build-debugkit.sh`), `/bin/diag` (read-only shell script) | live register work without reflashing: `docs/live-poke-table.md` |
 | localversion | `-kiui-test3`; final config `kernel/config-6.18.66-kiui-test3` (`config-…-test2` kept) | console shows which build runs |
+
+## Test 4 additions (2026-12-01, night): Debian-capable kernel
+
+Release `6.18.66-kiui-test4` (kernel.org still lists 6.18.66, 2026-11-30, as
+the newest 6.18 LTS). Final config `kernel/config-6.18.66-kiui-test4`.
+Record: `docs/experiments/2026-12-01_1758_debian-capable-kernel.md`.
+
+**Why Debian failed on test 3:** `COMPAT_32BIT_TIME` was off (allnoconfig).
+ARM syscall 240 (`futex`) is `sys_futex_time32`, compiled only with that
+option; Debian 13's armhf glibc 2.41 uses nr 240 for every untimed lock
+wait/wake (73 call sites in `libc.so.6`), got ENOSYS and aborted ("The futex
+facility returned an unexpected error code").
+
+### systemd 257 README "Kernel Config Options" — final values
+
+| option (README) | test 3 | test 4 | note |
+|---|---|---|---|
+| `DEVTMPFS` | y | y | |
+| `CGROUPS` | y | y | controllers below |
+| `INOTIFY_USER`, `SIGNALFD`, `TIMERFD`, `EPOLL` | y | y | `EVENTFD` y too |
+| `UNIX`, `SYSFS`, `PROC_FS`, `FHANDLE` | y | y | |
+| `SYSFS_DEPRECATED=n` | — | — | symbol removed from the kernel; satisfied |
+| `UEVENT_HELPER_PATH=""` | — | — | `UEVENT_HELPER` off, so no path; satisfied |
+| `FW_LOADER_USER_HELPER=n` | n | n | |
+| `DMIID` | — | — | no DMI on 32-bit ARM (needs EFI); n/a |
+| `BLK_DEV_BSG` | n | **y** | disk serials for `/dev/disk/by-id` |
+| `NET_NS` | y | y | PrivateNetwork= |
+| `USER_NS` | n | **y** | PrivateUsers= |
+| `IPV6`, `AUTOFS_FS`, `TMPFS_XATTR`, `TMPFS_POSIX_ACL`, `EXT4_FS_POSIX_ACL` | y | y | |
+| `SECCOMP`, `SECCOMP_FILTER` | y | y | |
+| `KCMP` | — | — | README: not needed after 6.10 (hidden behind EXPERT) |
+| `NET_SCHED`, `NET_SCH_FQ_CODEL` | n | **y** | systemd sets `default_qdisc=fq_codel` |
+| `CGROUP_SCHED`, `FAIR_GROUP_SCHED` | n | **y** | cgroup v2 `cpu` controller (CPUWeight=) |
+| `CFS_BANDWIDTH` | — | **y** | CPUQuota= |
+| `BPF`, `BPF_SYSCALL`, `BPF_JIT`, `HAVE_EBPF_JIT`, `CGROUP_BPF` | y, n, n, y, — | **all y** | cgroup v2 device control (DeviceAllow=, PrivateDevices=) and IPAddressDeny= are BPF programs |
+| `EFIVAR_FS` | — | — | no UEFI; n/a (`EFI_PARTITION` y) |
+| `DM_VERITY_*`, `IMA_*`, `INTEGRITY_*` | — | — | no signed Verity images; off |
+| `DMI`, `DMI_SYSFS` | — | — | n/a on ARM32 |
+| `BPF_LSM`, `DEBUG_INFO_BTF`, `LSM=bpf` | — | — | RestrictFileSystems= only; needs BTF/debug info (large); off |
+| `RT_GROUP_SCHED=n` | — | n | as the README recommends |
+| `PSI`, `MEMCG` | n, n | **y, y** | cgroup v2 `memory` controller; memory-pressure events, systemd-oomd |
+| `AUDIT=n` | n | n | |
+| `CGROUP_PIDS` (prompt) | y | y | cgroup v2 `pids` controller |
+
+Also from the prompt's list: `EXT4_FS_SECURITY` n → **y** (security.*
+xattrs, e.g. file capabilities that dpkg postinsts set with setcap);
+`KEYS` n → **y** (per-service session keyrings, `KeyringMode=`);
+`COMPAT_32BIT_TIME` n → **y**. `SECURITY` stays off (no AppArmor/SELinux
+package in the image; systemd does not need an LSM). `RANDOM_TRUST_CPU` no
+longer exists (removed in 6.2; trust is the `random.trust_cpu=` boot
+parameter, and ARM32 has no CPU RNG). The kernel's jitter entropy unblocks
+`getrandom()` within about a second of the first caller. No kernel crypto is
+needed for ssh: OpenSSH uses OpenSSL in userspace, OpenSSL's `afalg` engine is
+optional and not loaded, and the only `AF_ALG` string in systemd 257 is its
+address-family name table.
+
+### nftables (NAS firewall)
+
+`NETFILTER`, `NETFILTER_ADVANCED`, `NF_CONNTRACK`, `NF_TABLES`,
+`NF_TABLES_INET` (+ `_IPV4`, `_IPV6`), `NFT_CT`, `NFT_LOG` + `NF_LOG_SYSLOG`
+(nft `log` needs a logger backend), `NFT_LIMIT`, `NFT_REJECT` (+ `_INET`,
+`_IPV4`, `_IPV6`), all built in. There is no `NFT_COUNTER` symbol any more:
+counters are part of nf_tables core. Kept off: NAT, conntrack helpers,
+`NETFILTER_XTABLES` (iptables), bridge/arp/netdev tables,
+`NETFILTER_INGRESS`/`EGRESS`, `NF_CONNTRACK_PROCFS`. Example ruleset:
+`tools/fetch-nft-debs.sh` writes it (default deny, inet). The Debian image
+has no `nftables` package yet: `apt install nftables` on the box.
+
+### Other test-4 changes
+
+| what | change | why |
+|---|---|---|
+| command line | `ignore_loglevel` removed | with it every message is printed synchronously at 115200 baud (~7 ms per line, interrupts off), often from the network softirq; the initramfs still sets console level 8 for itself and 4 before switch_root |
+| patch 0002 | dwc2: cancel `start_work`/`reset_work` before `destroy_workqueue` | use-after-free seen on the box during `unbind` (`workqueue: cannot queue dwc2_hcd_start_func on wq dwc2`); upstream mainline still has it |
+| patch 0003 | arc_emac: stall check while NAPI is owned, TX lock around the restart's TX-ring reset, restart report at most every 10 s with counts | see the record, goal 4 |
+| DT | `&usbphy1 { phy-supply = <&vcca_33>; }` | both USB controllers probe after the ACT8846 has set its rails (test 3: the host port came up before the PMIC changed vcc_io/vcc_ldo6) |
+| size | see `out/test4/SIZES.txt` | |

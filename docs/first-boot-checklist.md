@@ -1,4 +1,48 @@
-# First boot checklist — test 3 (live debug kit), then test 2 below
+# First boot checklist — test 4 (Debian-capable kernel), then tests 3 and 2 below
+
+## Test 4 (2026-12-01, night) — NOT yet tried on the box
+
+Test 3 is on the box (`data/serial-test5-test3kernel-uart2.log`): Ethernet
+100/Full + DHCP OK; USB host port `connect-debounce failed` at boot, fixed by
+a manual rebind; Debian's second stage aborted in `dpkg-deb` ("The futex
+facility returned an unexpected error code"). **Test 4** =
+`out/test4/plan-b/boot-planB-uart2.img`, sha256
+`0903a95abf4821f394100d9f8579523657c8309f34a3d57033f705f740f54957`
+(Rockchip id `fbd483de009a77bf7943a17dfa67a1e320ba794f`), kernel
+`6.18.66-kiui-test4`. Write and rollback: `docs/flash-and-rollback.md`, top
+section (`boot`, 0x8000 @ 0x8000; rollback `out/plan-b/ORIGINAL-boot.img`).
+
+| area | change | why |
+|---|---|---|
+| kernel | `COMPAT_32BIT_TIME=y` | Debian armhf glibc uses futex syscall 240 (time32): the dpkg-deb abort |
+| kernel | systemd README options (USER_NS, BSG, EXT4 security xattrs, fq_codel, cpu/memory cgroups, PSI, BPF cgroup device control, KEYS) | `docs/kernel-config.md` test-4 table |
+| kernel | nftables (inet, ct, counter, log, limit, reject), conntrack | NAS firewall |
+| kernel | patch 0002 (dwc2 unbind use-after-free), patch 0003 (EMAC stall restart) | the rebind WARN in test 5; the "restarting stalled EMAC" flood |
+| cmdline | no `ignore_loglevel` | console printing fed the EMAC stalls |
+| DT | `phy-supply` on the host USB PHY → USB probes after the PMIC | debounce failure at boot |
+| initramfs | USB host rebind fallback (≤ 2×), rootfs only on `/dev/sda`/`sda1`, second stage once if `/sbin/init` is missing, log `/root/second-stage.log`, ENTER on serial or USB console = shell | goal 5 |
+
+What you should see on uart2, in order:
+
+1. `Linux version 6.18.66-kiui-test4`, `VERSION="test4 (2026-12-01)"`.
+2. `dwc2 101c0000.usb` lines now come **after** `vcc_io: Bringing …` (USB waits for the PMIC).
+3. One of: `[init] usb: host port up at N s without help: USB 2.0 Hub` (**the DT fix worked**: please note it), or
+   `[init] usb: host port still empty …` + `rebinding 101c0000.usb` + `host port up after rebind 1` (the fallback worked; there should be **no** `cannot queue dwc2_hcd_start_func` WARN any more; a `_regulator_put` WARN may still appear).
+4. `[init] found rootfs on /dev/sda (… LABEL="rootfs" …)`, `mounted /dev/sda read-only`.
+5. First boot only: `FIRST BOOT: /sbin/init is missing -> debootstrap --second-stage`, a 5 s ENTER window, then many `I: Unpacking/Configuring …` lines (20–60 min), `step 1/2 OK`, `step 2/2 …`, `[firstboot] …`, `first boot finished OK`. **No** `futex facility` line.
+6. `[init] switching to /dev/sda:/sbin/init`, a 3 s ENTER window, then systemd's `[  OK  ]` lines and `rk3188-box login:` on ttyS2 (and on ttyGS0).
+
+If something fails you get a busybox shell on uart2 and on the USB console
+(`screen /dev/ttyACM0` on the laptop). A failed second stage leaves
+`/root/second-stage.FAILED` on the pen drive and is **not** retried on its
+own; send `/newroot/root/second-stage.log`, then `rm /newroot/root/second-stage.FAILED`
+and reboot to retry. To stop in the initramfs on purpose: press ENTER on
+either console during an `[init] … press ENTER` window (or any time on the
+USB console before the switch).
+
+Ethernet (goal 4) under Debian (`apt install iperf3` on the box, `iperf3 -s`
+there), from the laptop: `iperf3 -c 192.168.1.11 -t 60` and the same with `-R`, then on the box `dmesg | grep -i stalled` and `ip -s link show eth0`.
+With test 4 a stall prints at most one line per 10 s, with counts; send them.
 
 ## Test 3 (2026-12-01, evening) — NOT yet tried on the box
 
