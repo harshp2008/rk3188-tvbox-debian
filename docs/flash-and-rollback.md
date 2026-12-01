@@ -1,21 +1,69 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-**Status: every method below is UNTESTED on this box. Nothing has been
-written to the box by this project. This is a procedure for a human.**
+**Status (updated 2026-12-01, after the first real-box tests):**
+**method B (rkflashtool) is TESTED** for `p`, `r`, `w` and `b` on the
+`kernel` and `boot` partitions. Methods A, C and D are still UNTESTED.
+Writing the **fixed** plan-B image (Rockchip SHA1 id) is UNTESTED.
+Record of the tests: `docs/experiments/2026-12-01_1207_boot-hash-fix.md`.
+
+## What the real box showed on 2026-12-01 (facts, read this first)
+
+1. **The loader does NOT use the `kernel` partition.** Test 1 wrote
+   `out/kernel-uart2.img` to `kernel` (0x4000@0x4000), the read-back was
+   identical, and the box still booted the old Android kernel 3.0.36+ #159
+   with no loader complaint (`data/serial-test1-uart2.log`). The test image is
+   **still in the `kernel` partition** (harmless, since it is not used);
+   the original is `out/ORIGINAL-kernel.img`.
+2. **The loader boots the kernel inside `boot` (Android boot image) and checks
+   a SHA1 first.** Test 2 wrote the old `boot-planB-uart2.img` to `boot`
+   (0x8000@0x8000), read-back identical; the loader printed
+   `unsigned!` / `SecureBootEn = 0 0` / `Boot ver: 2013-11-21#1.28` /
+   `start_linux=====72061` / **`SHA ERROR!`** / `Load failed!` /
+   `Begin recover...` / `Recover success`, then booted the old Android kernel
+   (`data/serial-test2-planB-uart2.log`).
+3. **The hash** is the header `id` field: SHA1 over kernel, u32 kernel_size,
+   ramdisk, u32 ramdisk_size, second, u32 second_size, **and header bytes
+   0x20..0x240** (tags_addr, page_size, header_version, os_version, name,
+   cmdline), then 12 zero bytes. It reproduces the vendor `boot.img` and
+   `recovery.img` ids byte for byte (`docs/formats.md` §2). The old plan-B
+   image had the plain AOSP id (without the header bytes): that is the bug.
+   `tools/rkimg.py` now writes and checks the Rockchip id; all plan-B images
+   in `out/plan-b/` were rebuilt with it.
+4. **Automatic restore from `backup`.** The `backup` partition
+   (0x20000@0x20000) holds a Rockchip `RKAF` update image (firmware
+   "KIUI-3188"). Its `boot` entry (at 0x7da000 inside the partition,
+   0x8a0000 = 9,043,968 bytes) is byte-identical to the used part of the
+   original `boot.img`. After `SHA ERROR!` the loader restored from there.
+   **Whether `boot` now equals `ORIGINAL-boot.img` (sha256 c43cb88a…) is NOT
+   yet verified**: read it back before any further write (§1 step 3). The
+   same RKAF also contains `RK3188Loader(L)_V1.28.bin` (§5).
+5. **Loader (rockusb) mode, USB ID `2207:310b`, works two ways (TESTED):**
+   `adb reboot bootloader` from running Android, and holding the hardware
+   reset button while powering on.
+6. **rkflashtool v5.2 works without sudo** on this laptop.
+7. **Serial (CN1 through the ESP32 passthrough, 115200 8N1) works**: the
+   vendor loader and kernel output came through. While the box is off or in
+   loader mode the stream is junk: in test 1, 1,235,693 bytes of `0xEE`; in
+   test 2, 151,465 repeated `nected\r\n` lines and 7,423 `RK310B` frames.
+   Real text starts at `DDR Version 1.04 20130517`.
 
 ## 0. What changes and what never changes
 
-* **Plan A (the first test) changes ONE partition: `kernel`** (8 MiB, mtd
-  offset 0x4000 sectors). `boot`, `recovery`, `system`, `misc`, `userdata`
-  and everything else stay original, so Android and Android recovery remain.
+* **Plan A (`kernel` partition) is dead**: the loader ignores that
+  partition (fact 1). It was written once (test 1) and still holds
+  `kernel-uart2.img`; restoring `ORIGINAL-kernel.img` there is tidy-up only.
 * The **loader area** (the IDB/boot loader in front of the partitions, eMMC
   sectors 0 … 0x1fff and the "parameter" block) is **not backed up** and is
   **never written** by any step here. Do not use any tool option that writes
   a loader, a parameter file, "erase all/IDB", or a full firmware update.
-* Plan B (only if plan A shows the loader ignores the `kernel` partition)
-  changes the `boot` partition instead. It needs a separate decision by Harsh,
-  because the original plan said "boot stays original". Recovery stays
-  original in plan B too.
+* **Plan B (`boot` partition) is the way forward.** Recovery stays original
+  in plan B. If the hash is wrong, the loader restores `boot` by itself from
+  `backup` (fact 4, seen once). If the hash is right and our kernel hangs,
+  Android does not start: restore `ORIGINAL-boot.img` from loader mode.
+* The loader area: sectors 0 … 0x1fff (4 MiB, starts with the `PARM`
+  parameter block) were **read** on 2026-12-01 into
+  `build/loader-area-0x0-0x2000.img`; the real IDB loader is not readable
+  with rkflashtool. Never write this area.
 * Storage note: the "NAND" is really an eMMC behind Rockchip's `rk29xxnand`
   wrapper (docs/formats.md §3). The loader and the tools below address it in
   the same partition units as `mtdparts` (512-byte sectors, relative to the
@@ -25,7 +73,8 @@ written to the box by this project. This is a procedure for a human.**
 |---|---|---|
 | `out/kernel-uartN.img` | `kernel` partition, offset 0x4000, 0x4000 sectors | 8,388,608 (padded) |
 | `out/ORIGINAL-kernel.img` | `kernel` partition (rollback) | 8,388,608 |
-| `out/plan-b/boot-planB-uart2.img` | `boot` partition, offset 0x8000, 0x8000 sectors (plan B only) | 16,777,216 |
+| `out/plan-b/boot-planB-uart2.img` | `boot` partition, offset 0x8000, 0x8000 sectors — **try first** | 16,777,216 |
+| `out/plan-b/boot-planB-uart{1,3,0}.img` | `boot` partition, same place, only if uart2 is silent | 16,777,216 |
 | `out/plan-b/ORIGINAL-boot.img` | `boot` partition (plan B rollback) | 16,777,216 |
 
 All images are padded to the full partition size, so "read the partition
@@ -33,17 +82,18 @@ back and compare sha256 with `out/SHA256SUMS`" is a complete check.
 
 ## 1. Before the first write (mandatory pre-flight)
 
-1. Check the images on the laptop: `cd ~/rk3188-box && (cd out && sha256sum -c SHA256SUMS) && python3 -m unittest discover -s tests`.
-2. **Prove you can get into loader (rockusb) mode with the box's kernel not
-   working.** You will need this to roll back if the test kernel hangs. Do it
-   now, while everything is still original: power off, enter loader mode the
-   same way you got the box to show USB ID `2207:310b` before (reset/recovery
-   button held while powering on, or `adb reboot bootloader` from Android),
-   and check `lsusb | grep 2207`.
-3. With method B (below), **read** the `kernel` partition and compare it with
-   the backup: it must be identical to `out/ORIGINAL-kernel.img`
-   (sha256 `b9ec1e5b…c293`). Only when this read-back works are you allowed
-   to write.
+1. Check the images on the laptop: `cd ~/rk3188-box && bash tests/run-all.sh`
+   and `python3 tools/rkimg.py verify-android out/plan-b/boot-planB-uart2.img`
+   (must print `OK … rockchip id cabc742d…`).
+2. Loader mode by the **reset button** (hold, power on; TESTED 2026-12-01),
+   `lsusb | grep 2207` → `2207:310b`. This is the way back if the new kernel
+   hangs, because then `adb reboot bootloader` is not available.
+3. **Read back `boot`, `misc` and `backup` and compare BEFORE writing** (the
+   state after the loader's restore is not verified):
+   `boot` must be `c43cb88a…b856`; `misc` must be `bb9f8df6…` (all zero);
+   `backup` must be `1496cd6e…c733`. If `boot` differs, do not write; keep
+   the file and compare its first 9,043,968 bytes with `ORIGINAL-boot.img`
+   (`cmp -n 9043968`) to see what the restore copied.
 
 If step 2 does not work, stop: without loader mode there is no easy way back
 from a hanging test kernel (see §5).
@@ -80,30 +130,49 @@ Android still boots. If the test kernel boots (or hangs), Android is gone
 until the kernel partition is restored with method B. **So method A never
 replaces method B; it only avoids one trip into loader mode.**
 
-## Method B: rkflashtool in loader (rockusb) mode — UNTESTED, recommended
+## Method B: rkflashtool in loader (rockusb) mode — TESTED 2026-12-01 (p, r, w, b)
 
-What you need: `rkflashtool` (open source, supports RK3188 = USB ID
-`2207:310b`). Either Ubuntu's package (`sudo apt install rkflashtool`) or
-build it from https://github.com/linux-rockchip/rkflashtool (`sudo apt install
-libusb-1.0-0-dev; make`). USB access needs sudo or a udev rule for 2207:*. A
-USB A-to-A (or micro-USB, depending on the box's OTG port) cable from the
-laptop to the box's **OTG** port.
+What you need: `rkflashtool` (v5.2 used on 2026-12-01; detects "RK3188").
+On this laptop it works **without sudo**. A USB cable from the laptop to the
+box's **OTG** port.
+
+Commands as used on 2026-12-01 (reconstructed from the files they produced
+and rkflashtool's own logs `build/*.err`; numbers are 512-byte sectors):
+
+```bash
+rkflashtool p                                         # parameter block (mtdparts)
+rkflashtool r 0x4000 0x4000 > build/rb-before.img     # kernel, before: = ORIGINAL-kernel.img
+rkflashtool w 0x4000 0x4000 < out/kernel-uart2.img    # test 1
+rkflashtool r 0x4000 0x4000 > build/rb-after.img      # identical to kernel-uart2.img
+rkflashtool b                                         # reboot -> old Android kernel
+rkflashtool r 0x0 0x2000    > build/loader-area-0x0-0x2000.img   # first 4 MiB (PARM ...)
+rkflashtool r 0x2000 0x2000   > build/pre-planB/misc.img
+rkflashtool r 0x8000 0x8000   > build/pre-planB/boot.img
+rkflashtool r 0x10000 0x10000 > build/pre-planB/recovery.img
+rkflashtool r 0x20000 0x20000 > build/pre-planB/backup.img
+rkflashtool r 0x480000 0x2000 > build/pre-planB/kpanic.img
+rkflashtool w 0x8000 0x8000 < out/plan-b/boot-planB-uart2.img    # test 2 (OLD, bad id)
+rkflashtool r 0x8000 0x8000 > build/rbB-after.img     # identical to the written file
+rkflashtool b                                         # -> SHA ERROR!, recover, Android
+```
+
+Generic procedure (kernel partition shown; it is not used by the loader):
 
 ```bash
 # box powered off, enter loader mode, then:
 lsusb | grep 2207                       # expect 2207:310b
-sudo rkflashtool p | head -20           # prints the parameter block; mtdparts must
+rkflashtool p | head -20           # prints the parameter block; mtdparts must
                                         # match data/cmdline.txt (kernel = 0x4000@0x4000)
 # 1) read back BEFORE writing (pre-flight)
-sudo rkflashtool r 0x4000 0x4000 > build/rb-before.img
+rkflashtool r 0x4000 0x4000 > build/rb-before.img
 sha256sum build/rb-before.img           # must be b9ec1e5b...c293 (= out/ORIGINAL-kernel.img)
 # 2) write the test kernel (offset 0x4000, 0x4000 sectors = 8 MiB)
-sudo rkflashtool w 0x4000 0x4000 < out/kernel-uart2.img
+rkflashtool w 0x4000 0x4000 < out/kernel-uart2.img
 # 3) read back and compare
-sudo rkflashtool r 0x4000 0x4000 > build/rb-after.img
+rkflashtool r 0x4000 0x4000 > build/rb-after.img
 sha256sum build/rb-after.img out/kernel-uart2.img     # must be equal
 # 4) start the serial capture, then reboot the box
-sudo rkflashtool b
+rkflashtool b
 ```
 
 rkflashtool also accepts partition names (`rkflashtool w kernel < file`);
@@ -117,10 +186,10 @@ slightly between versions.
 Rollback (kernel partition back to the original):
 
 ```bash
-sudo rkflashtool w 0x4000 0x4000 < out/ORIGINAL-kernel.img
-sudo rkflashtool r 0x4000 0x4000 > build/rb-restored.img
+rkflashtool w 0x4000 0x4000 < out/ORIGINAL-kernel.img
+rkflashtool r 0x4000 0x4000 > build/rb-restored.img
 sha256sum build/rb-restored.img          # must be b9ec1e5b...c293
-sudo rkflashtool b
+rkflashtool b
 ```
 
 What can go wrong: wrong offset/size typed (→ always copy from this page;
@@ -145,24 +214,41 @@ image to "kernel" (tick only the kernel row, untick everything else,
 **never** tick "Loader"/"Parameter" or "Erase"). No read-back comparison is
 built in, so prefer method B.
 
-## Plan B: boot partition (only after test A showed the old kernel booting)
+## Plan B: boot partition — writing the FIXED image is UNTESTED
 
-Same as method B with the boot partition numbers, offset 0x8000, size 0x8000:
+The old plan-B image (sha256 19ea3834…, AOSP id) was written once and
+rejected (`SHA ERROR!`). The fixed one (Rockchip id) has not been written.
 
 ```bash
-sudo rkflashtool r 0x8000 0x8000 > build/rb-boot-before.img
-sha256sum build/rb-boot-before.img       # must be c43cb88a...b856 (= out/plan-b/ORIGINAL-boot.img)
-sudo rkflashtool w 0x8000 0x8000 < out/plan-b/boot-planB-uart2.img
-sudo rkflashtool r 0x8000 0x8000 > build/rb-boot-after.img
-sha256sum build/rb-boot-after.img out/plan-b/boot-planB-uart2.img
-sudo rkflashtool b
-# rollback:
-sudo rkflashtool w 0x8000 0x8000 < out/plan-b/ORIGINAL-boot.img
+# 0) loader mode (reset button or adb reboot bootloader), lsusb shows 2207:310b
+rkflashtool p | head -20                                 # mtdparts: boot = 0x8000@0x8000
+# 1) state after the loader's automatic restore (NOT verified yet)
+rkflashtool r 0x8000 0x8000   > build/rb-boot-before.img
+rkflashtool r 0x2000 0x2000   > build/rb-misc-before.img
+rkflashtool r 0x20000 0x20000 > build/rb-backup-before.img
+sha256sum build/rb-boot-before.img     # must be c43cb88a...b856 (= out/plan-b/ORIGINAL-boot.img)
+sha256sum build/rb-misc-before.img     # must be bb9f8df6... (all zero)
+sha256sum build/rb-backup-before.img   # must be 1496cd6e...c733
+python3 tools/rkimg.py verify-android out/plan-b/boot-planB-uart2.img   # OK, id cabc742d...
+# 2) write, read back, compare
+rkflashtool w 0x8000 0x8000 < out/plan-b/boot-planB-uart2.img
+rkflashtool r 0x8000 0x8000 > build/rb-boot-after.img
+sha256sum build/rb-boot-after.img out/plan-b/boot-planB-uart2.img       # must be equal
+# 3) start the serial capture, then
+rkflashtool b
+# rollback (from loader mode, reset button):
+rkflashtool w 0x8000 0x8000 < out/plan-b/ORIGINAL-boot.img
+rkflashtool r 0x8000 0x8000 > build/rb-boot-restored.img
+sha256sum build/rb-boot-restored.img   # must be c43cb88a...b856
+rkflashtool b
 ```
 
-In plan B Android does not boot any more (its ramdisk is gone from `boot`),
-but **Android recovery still does** (separate partition, own kernel and
-ramdisk), which gives a second way back via recovery + adb.
+Expected in the loader output with the fixed image: **no** `SHA ERROR!`,
+then `Starting kernel...@0x60408000` (UNTESTED). If `SHA ERROR!` appears
+again, the loader restores `boot` from `backup` by itself (seen once) and
+Android comes back; send the log. In plan B Android does not boot any more
+while our image is in `boot`, but **Android recovery still does** (separate
+partition, own kernel and ramdisk) — UNTESTED as a way back.
 
 ## 5. If nothing works any more (worst case)
 
@@ -174,9 +260,13 @@ ramdisk), which gives a second way back via recovery + adb.
   a Rockchip loader binary must first be sent over USB (e.g. a
   `RK3188Loader(L)_V2.xx.bin` from a stock firmware for this board family,
   with `rkflashtool`'s companion `rkunpack`/`rkflashloader`, Rockchip's
-  `upgrade_tool`, or AndroidTool). **We do not have this loader file**: the
-  loader area was not backed up. Getting one that matches this DDR setup is
-  a risk of its own. After that, the partitions can be restored from the
+  `upgrade_tool`, or AndroidTool). The IDB loader area itself is not backed up,
+  **but** the `backup` partition dump (`_bk/backup.img`, an RKAF image)
+  contains `RK3188Loader(L)_V1.28.bin` at offset 0x1000, 0x2f886 bytes,
+  sha256 41913ae6a7cc0dea3ceedeb46d59b9b5070c0e28a33d7def57af11e96a1b11a0
+  (starts with `BOOT`). Its version matches the running loader's
+  `Boot ver: 2013-11-21#1.28` by number only; that it is the same binary as
+  the installed one is UNVERIFIED, and it has never been used. After that, the partitions can be restored from the
   `_bk/` backups (only the `_bk/` copies; the top-level `*.img` files in the
   backup folder are empty).
 * Partitions and their backups: misc 0x2000@0x2000, kernel 0x4000@0x4000,

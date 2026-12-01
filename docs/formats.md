@@ -81,19 +81,54 @@ are commonly described as preferring the kernel inside an Android-format
 boot image when its `kernel_size` is non-zero, and only falling back to the
 `kernel` partition when the boot image carries no kernel; the Radxa Rock
 (same SoC) Linux images were installed into the `boot` partition for that
-reason. **This is UNKNOWN for this box** and is the single biggest
-uncertainty of the whole test. See `docs/first-boot-checklist.md` (test A and
-plan B) for how the first flash answers it safely.
+reason. **Answered on the real box on 2026-12-01: the loader boots from
+`boot`** and ignores the `kernel` partition (test 1: `kernel-uart2.img` in
+`kernel`, old Android kernel still booted). See the experiment record
+`docs/experiments/2026-12-01_1207_boot-hash-fix.md`.
 
-### The `id` field
+### The `id` field = the hash the loader checks (VERIFIED)
 
-The AOSP rule (SHA1 over kernel, its size, ramdisk, its size, second, its
-size) gives `9be7ec1d…` for boot.img, not the stored `457708c8…`. Other
-obvious variants (SHA1/SHA256/MD5, with/without sizes, padded parts) do not
-match either. With `SecureBootEn = 0` the loader is very unlikely to check
-this field (AOSP loaders never do), but it is noted as UNKNOWN. For the
-round trip we keep the original header page verbatim; for new images
-(plan B) `rkimg.py` writes the AOSP SHA1.
+On 2026-12-01 the loader rejected our first plan-B image with `SHA ERROR!` /
+`Load failed!` / `Begin recover...` (`data/serial-test2-planB-uart2.log`).
+The value it checks is the header `id` field (0x240, 32 bytes):
+
+```
+id = SHA1( kernel   || u32le(kernel_size)
+         || ramdisk || u32le(ramdisk_size)
+         || second  || u32le(second_size)
+         || header[0x20:0x240] )          # tags_addr, page_size, header_version,
+                                          # os_version, name[16], cmdline[512]
+     || 12 zero bytes
+```
+
+i.e. the AOSP rule **plus** the header bytes from `tags_addr` to the end of
+`cmdline`, hashed as they are stored. Proof: it reproduces the stored id of
+the vendor `boot.img` (`457708c8…3bb5`) and `recovery.img` (`040c1143…0785`)
+byte for byte, including the 12 trailing zero bytes; the `boot` entry inside
+the `backup` partition's RKAF image has the same id as `boot.img`. The
+`kernel` partition (KRNL) carries no SHA, only the rkcrc32 trailer (§1).
+
+Rejected hypotheses (each computed for both images, none matched):
+
+| hypothesis | boot.img result | why rejected |
+|---|---|---|
+| AOSP: SHA1(kernel, size, ramdisk, size, second, size) | 9be7ec1d… | ≠ 457708c8…; also what the rejected plan-B image carried |
+| AOSP without the second-stage part | 7accc34a… | no match |
+| AOSP + tags_addr + page_size only | eab8b75e… | no match |
+| AOSP + tags_addr, page_size, header_version, name, cmdline (no os_version) | 27d0ccc9… | no match (4 bytes short) |
+| AOSP + header[0x20:0x240] + extra_cmdline | 6d1ac39c… | no match |
+| as the match but page_size before tags_addr | — | no match |
+| every variant above with SHA-256 | — | no match |
+| (earlier session) MD5, padded parts | — | no match |
+
+**Limit of the proof:** in both vendor images `header_version`, `os_version`,
+`name` and `cmdline` are all zero, so the order in which the loader hashes
+*those* fields cannot be distinguished. `rkimg.py` therefore refuses any image
+where they are not zero; with them zero, the bytes hashed are proven.
+
+`tools/rkimg.py` computes this id for every Android image it packs
+(`rk_id()`), re-verifies every packed image (`verify_android_bytes()`,
+CLI `verify-android`), and shows the check in `info`.
 
 ### The initrd size puzzle (not needed for the test, noted for completeness)
 
@@ -139,6 +174,8 @@ Round-trip results (tests/test_rkimg.py, all byte-identical):
 * kernel.img → unpack → pack (`--pad-to 8 MiB`) → identical sha256 b9ec1e5b…
 * boot.img → parse → rebuild (original header page, and also a header
   regenerated from the parsed fields) → identical
+* boot.img → rebuild with the id **recomputed** by the packer → identical
+  (sha256 c43cb88a…)
 * recovery.img → same → identical
 
 Safety checks (also tested): refuses a KRNL container bigger than the
