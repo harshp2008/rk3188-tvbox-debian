@@ -1,0 +1,24 @@
+--- a/drivers/usb/dwc2/hcd.c
++++ b/drivers/usb/dwc2/hcd.c
+@@ -5078,6 +5078,21 @@
+ 	if (hsotg->wq_otg) {
+ 		if (!cancel_work_sync(&hsotg->wf_otg))
+ 			flush_workqueue(hsotg->wq_otg);
++		/*
++		 * KIUI-3188 local patch: start_work and reset_work are
++		 * delayed works on wq_otg. dwc2_hcd_start() can arm start_work
++		 * (50 ms) while the controller is being removed; nothing
++		 * cancelled it, so on "unbind" its timer fired after
++		 * destroy_workqueue() and after devres had freed hsotg (seen
++		 * on the box: "workqueue: cannot queue dwc2_hcd_start_func on
++		 * wq dwc2" during a dwc2 unbind/bind). The works are set up
++		 * late in dwc2_hcd_init(), so skip them on its early error
++		 * paths.
++		 */
++		if (hsotg->start_work.work.func)
++			cancel_delayed_work_sync(&hsotg->start_work);
++		if (hsotg->reset_work.work.func)
++			cancel_delayed_work_sync(&hsotg->reset_work);
+ 		destroy_workqueue(hsotg->wq_otg);
+ 	}
+ 
