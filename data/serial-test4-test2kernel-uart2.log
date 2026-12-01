@@ -1,0 +1,415 @@
+ÒRK310BÒDDR Version 1.04 20130517
+In
+SRX
+DDR3
+3 222MHz
+Bus Width=32 Col=10 Bank=8 Row=15 CS=2 Die Bus-Width=16 Size=2048MB
+OUT
+BUILD=====6
+SdmmcInit=0 20
+SdmmcInit=2 0
+FwPartOffset=2000 , 400
+OK! 60992
+unsigned!
+SecureBootEn = 0 0
+Boot ver: 2013-11-21#1.28
+start_linux=====72039
+ 1214458 Starting kernel...@0x60408000
+
+[    0.000000] Booting Linux on physical CPU 0x0
+[    0.000000] Linux version 6.18.66-kiui-test2 (harsh@rk3188-box) (arm-none-linux-gnueabihf-gcc (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 14.3.1 20250623, GNU ld (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 2.44.0.20250616) #2 SMP 2026-12-01
+[    0.000000] CPU: ARMv7 Processor [413fc090] revision 0 (ARMv7), cr=10c5387d
+[    0.000000] CPU: PIPT / VIPT nonaliasing data cache, VIPT aliasing instruction cache
+[    0.000000] OF: fdt: Machine model: KIUI-3188 RK3188 box - TEST - console uart2
+[    0.000000] earlycon: uart0 at MMIO 0x20064000 (options '115200n8')
+[    0.000000] printk: legacy bootconsole [uart0] enabled
+[    0.000000] printk: debug: ignoring loglevel setting.
+[    0.000000] Memory policy: Data cache writealloc
+[    0.000000] Zone ranges:
+[    0.000000]   Normal   [mem 0x0000000060000000-0x000000008fffffff]
+[    0.000000]   HighMem  [mem 0x0000000090000000-0x00000000dfffffff]
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000060000000-0x00000000dfffffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000060000000-0x00000000dfffffff]
+[    0.000000] OF: reserved mem: Reserved memory: No reserved-memory node in the DT
+[    0.000000] percpu: Embedded 9 pages/cpu s13772 r0 d23092 u36864
+[    0.000000] pcpu-alloc: s13772 r0 d23092 u36864 alloc=9*4096
+[    0.000000] pcpu-alloc: [0] 0 [0] 1 [0] 2 [0] 3 
+[    0.000000] Kernel command line: earlycon clk_ignore_unused pd_ignore_unused regulator_ignore_unused ignore_loglevel panic=0
+[    0.000000] Unknown kernel command line parameters "pd_ignore_unused", will be passed to user space.
+[    0.000000] printk: log buffer data + meta data: 131072 + 409600 = 540672 bytes
+[    0.000000] Dentry cache hash table entries: 131072 (order: 7, 524288 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 524288
+[    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+[    0.000000] SLUB: HWalign=32, Order=0-3, MinObjects=0, CPUs=4, Nodes=1
+[    0.000000] rcu: Hierarchical RCU implementation.
+[    0.000000] rcu: RCU calculated value of scheduler-enlistment delay is 10 jiffies.
+[    0.000000] NR_IRQS: 16, nr_irqs: 16, preallocated irqs: 16
+[    0.000000] L2C-310 erratum 769419 enabled
+[    0.000000] L2C-310 enabling early BRESP for Cortex-A9
+[    0.000000] L2C-310: enabling full line of zeros but not enabled in Cortex-A9
+[    0.000000] L2C-310 ID prefetch enabled, offset 15 lines
+[    0.000000] L2C-310 dynamic clock gating enabled, standby mode enabled
+[    0.000000] L2C-310 cache controller enabled, 16 ways, 512 kB
+[    0.000000] L2C-310: CACHE_ID 0x4100c0c8, AUX_CTRL 0x76050001
+[    0.000000] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.000000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns
+[    0.000000] clocksource: rk_timer: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 79635851949 ns
+[    0.000001] sched_clock: 32 bits at 24MHz, resolution 41ns, wraps every 89478484971ns
+[    0.009119] Console: colour dummy device 80x30
+[    0.014024] printk: legacy console [tty0] enabled
+[    0.019229] printk: legacy bootconsole [uart0] disabled
+[    0.000000] Booting Linux on physical CPU 0x0
+[    0.000000] Linux version 6.18.66-kiui-test2 (harsh@rk3188-box) (arm-none-linux-gnueabihf-gcc (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 14.3.1 20250623, GNU ld (Arm GNU Toolchain 14.3.Rel1 (Build arm-14.174)) 2.44.0.20250616) #2 SMP 2026-12-01
+[    0.000000] CPU: ARMv7 Processor [413fc090] revision 0 (ARMv7), cr=10c5387d
+[    0.000000] CPU: PIPT / VIPT nonaliasing data cache, VIPT aliasing instruction cache
+[    0.000000] OF: fdt: Machine model: KIUI-3188 RK3188 box - TEST - console uart2
+[    0.000000] earlycon: uart0 at MMIO 0x20064000 (options '115200n8')
+[    0.000000] printk: legacy bootconsole [uart0] enabled
+[    0.000000] printk: debug: ignoring loglevel setting.
+[    0.000000] Memory policy: Data cache writealloc
+[    0.000000] Zone ranges:
+[    0.000000]   Normal   [mem 0x0000000060000000-0x000000008fffffff]
+[    0.000000]   HighMem  [mem 0x0000000090000000-0x00000000dfffffff]
+[    0.000000] Movable zone start for each node
+[    0.000000] Early memory node ranges
+[    0.000000]   node   0: [mem 0x0000000060000000-0x00000000dfffffff]
+[    0.000000] Initmem setup node 0 [mem 0x0000000060000000-0x00000000dfffffff]
+[    0.000000] OF: reserved mem: Reserved memory: No reserved-memory node in the DT
+[    0.000000] percpu: Embedded 9 pages/cpu s13772 r0 d23092 u36864
+[    0.000000] pcpu-alloc: s13772 r0 d23092 u36864 alloc=9*4096
+[    0.000000] pcpu-alloc: [0] 0 [0] 1 [0] 2 [0] 3 
+[    0.000000] Kernel command line: earlycon clk_ignore_unused pd_ignore_unused regulator_ignore_unused ignore_loglevel panic=0
+[    0.000000] Unknown kernel command line parameters "pd_ignore_unused", will be passed to user space.
+[    0.000000] printk: log buffer data + meta data: 131072 + 409600 = 540672 bytes
+[    0.000000] Dentry cache hash table entries: 131072 (order: 7, 524288 bytes, linear)
+[    0.000000] Inode-cache hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.000000] Built 1 zonelists, mobility grouping on.  Total pages: 524288
+[    0.000000] mem auto-init: stack:all(zero), heap alloc:off, heap free:off
+[    0.000000] SLUB: HWalign=32, Order=0-3, MinObjects=0, CPUs=4, Nodes=1
+[    0.000000] rcu: Hierarchical RCU implementation.
+[    0.000000] rcu: RCU calculated value of scheduler-enlistment delay is 10 jiffies.
+[    0.000000] NR_IRQS: 16, nr_irqs: 16, preallocated irqs: 16
+[    0.000000] L2C-310 erratum 769419 enabled
+[    0.000000] L2C-310 enabling early BRESP for Cortex-A9
+[    0.000000] L2C-310: enabling full line of zeros but not enabled in Cortex-A9
+[    0.000000] L2C-310 ID prefetch enabled, offset 15 lines
+[    0.000000] L2C-310 dynamic clock gating enabled, standby mode enabled
+[    0.000000] L2C-310 cache controller enabled, 16 ways, 512 kB
+[    0.000000] L2C-310: CACHE_ID 0x4100c0c8, AUX_CTRL 0x76050001
+[    0.000000] rcu: srcu_init: Setting srcu_struct sizes based on contention.
+[    0.000000] clocksource: jiffies: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 19112604462750000 ns
+[    0.000000] clocksource: rk_timer: mask: 0xffffffff max_cycles: 0xffffffff, max_idle_ns: 79635851949 ns
+[    0.000001] sched_clock: 32 bits at 24MHz, resolution 41ns, wraps every 89478484971ns
+[    0.009119] Console: colour dummy device 80x30
+[    0.014024] printk: legacy console [tty0] enabled
+[    0.019229] printk: legacy bootconsole [uart0] disabled
+[    0.025057] Calibrating delay loop... 1196.85 BogoMIPS (lpj=5984256)
+[    0.108730] CPU: Testing write buffer coherency: ok
+[    0.108823] CPU0: Spectre v2: using BPIALL workaround
+[    0.108851] pid_max: default: 32768 minimum: 301
+[    0.109181] Mount-cache hash table entries: 2048 (order: 1, 8192 bytes, linear)
+[    0.109231] Mountpoint-cache hash table entries: 2048 (order: 1, 8192 bytes, linear)
+[    0.110849] rockchip_smp_prepare_cpus: ncores 4
+[    0.112702] Setting up static identity map for 0x60008200 - 0x6000823c
+[    0.113024] rcu: Hierarchical SRCU implementation.
+[    0.113059] rcu: 	Max phase no-delay instances is 1000.
+[    0.113995] smp: Bringing up secondary CPUs ...
+[    0.148693] CPU1: Spectre v2: using BPIALL workaround
+[    0.188691] CPU2: Spectre v2: using BPIALL workaround
+[    0.228691] CPU3: Spectre v2: using BPIALL workaround
+[    0.228885] smp: Brought up 1 node, 4 CPUs
+[    0.228924] SMP: Total of 4 processors activated (4787.40 BogoMIPS).
+[    0.228956] CPU: All CPU(s) started in SVC mode.
+[    0.229996] Memory: 2069836K/2097152K available (4408K kernel code, 615K rwdata, 1060K rodata, 1184K init, 211K bss, 25096K reserved, 0K cma-reserved, 1310720K highmem)
+[    0.231130] devtmpfs: initialized
+[    0.242023] VFP support v0.3: implementor 41 architecture 3 part 30 variant 9 rev 4
+[    0.242395] posixtimers hash table entries: 2048 (order: 2, 16384 bytes, linear)
+[    0.242574] futex hash table entries: 1024 (65536 bytes on 1 NUMA nodes, total 64 KiB, linear).
+[    0.242786] pinctrl core: initialized pinctrl subsystem
+[    0.244016] NET: Registered PF_NETLINK/PF_ROUTE protocol family
+[    0.245269] DMA: preallocated 256 KiB pool for atomic coherent allocations
+[    0.265213] gpio gpiochip0: Static allocation of GPIO base is deprecated, use dynamic allocation.
+[    0.266112] rockchip-gpio 2000a000.gpio: probed /pinctrl/gpio@2000a000
+[    0.266827] gpio gpiochip1: Static allocation of GPIO base is deprecated, use dynamic allocation.
+[    0.267278] rockchip-gpio 2003c000.gpio: probed /pinctrl/gpio@2003c000
+[    0.267914] gpio gpiochip2: Static allocation of GPIO base is deprecated, use dynamic allocation.
+[    0.268350] rockchip-gpio 2003e000.gpio: probed /pinctrl/gpio@2003e000
+[    0.269190] gpio gpiochip3: Static allocation of GPIO base is deprecated, use dynamic allocation.
+[    0.269625] rockchip-gpio 20080000.gpio: probed /pinctrl/gpio@20080000
+[    0.277291] SCSI subsystem initialized
+[    0.277659] usbcore: registered new interface driver usbfs
+[    0.277749] usbcore: registered new interface driver hub
+[    0.277851] usbcore: registered new device driver usb
+[    0.279411] clocksource: Switched to clocksource rk_timer
+[    0.295155] NET: Registered PF_INET protocol family
+[    0.295596] IP idents hash table entries: 16384 (order: 5, 131072 bytes, linear)
+[    0.298218] tcp_listen_portaddr_hash hash table entries: 512 (order: 0, 4096 bytes, linear)
+[    0.298302] Table-perturb hash table entries: 65536 (order: 6, 262144 bytes, linear)
+[    0.298380] TCP established hash table entries: 8192 (order: 3, 32768 bytes, linear)
+[    0.298571] TCP bind hash table entries: 8192 (order: 5, 131072 bytes, linear)
+[    0.299042] TCP: Hash tables configured (established 8192 bind 8192)
+[    0.299323] UDP hash table entries: 512 (order: 3, 28672 bytes, linear)
+[    0.299460] UDP-Lite hash table entries: 512 (order: 3, 28672 bytes, linear)
+[    0.299854] NET: Registered PF_UNIX/PF_LOCAL protocol family
+[    0.301991] workingset: timestamp_bits=30 max_order=19 bucket_order=0
+[    0.308121] dma-pl330 20018000.dma-controller: Loaded driver for PL330 DMAC-241330
+[    0.308204] dma-pl330 20018000.dma-controller: 	DBUFF-32x8bytes Num_Chans-6 Num_Peri-12 Num_Events-12
+[    0.311313] dma-pl330 20078000.dma-controller: Loaded driver for PL330 DMAC-241330
+[    0.311391] dma-pl330 20078000.dma-controller: 	DBUFF-64x8bytes Num_Chans-7 Num_Peri-20 Num_Events-14
+[    0.315709] Serial: 8250/16550 driver, 4 ports, IRQ sharing disabled
+[    0.320574] 20064000.serial: ttyS2 at MMIO 0x20064000 (irq = 35, base_baud = 1500000) is a 16550A
+[    0.320880] printk: legacy console [ttyS2] enabled
+[    1.073709] dwc2 10180000.usb: supply vusb_d not found, using dummy regulator
+[    1.082041] dwc2 10180000.usb: supply vusb_a not found, using dummy regulator
+[    1.099027] dwc2 10180000.usb: EPs: 10, dedicated fifos, 972 entries in SPRAM
+[    1.108058] dwc2 101c0000.usb: supply vusb_d not found, using dummy regulator
+[    1.116338] dwc2 101c0000.usb: supply vusb_a not found, using dummy regulator
+[    1.188936] dwc2 101c0000.usb: DWC OTG Controller
+[    1.194294] dwc2 101c0000.usb: new USB bus registered, assigned bus number 1
+[    1.202295] dwc2 101c0000.usb: irq 37, io mem 0x101c0000
+[    1.208749] usb usb1: New USB device found, idVendor=1d6b, idProduct=0002, bcdDevice= 6.18
+[    1.218039] usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[    1.226191] usb usb1: Product: DWC OTG Controller
+[    1.231501] usb usb1: Manufacturer: Linux 6.18.66-kiui-test2 dwc2_hsotg
+[    1.238943] usb usb1: SerialNumber: 101c0000.usb
+[    1.245162] hub 1-0:1.0: USB hub found
+[    1.249513] hub 1-0:1.0: 1 port detected
+[    1.255690] usbcore: registered new interface driver uas
+[    1.261829] usbcore: registered new interface driver usb-storage
+[    1.268773] i2c_dev: i2c /dev entries driver
+[    1.275216] /i2c@2002f000/pmic@5a: Fixed dependency cycle(s) with /i2c@2002f000/pmic@5a/regulators/REG4
+[    1.286590] Synopsys Designware Multimedia Card Interface Driver
+[    1.294652] NET: Registered PF_INET6 protocol family
+[    1.302237] Segment Routing with IPv6
+[    1.304913] vcc_io: Bringing 3000000uV into 3300000-3300000uV
+[    1.306479] In-situ OAM (IOAM) with IPv6
+[    1.317456] NET: Registered PF_PACKET protocol family
+[    1.323387] Registering SWP/SWPB emulation handler
+[    1.329101] vcc_ldo6: Bringing 3300000uV into 1800000-1800000uV
+[    1.354930] rockchip_emac 10204000.ethernet: ARC EMAC detected with id: 0x7fd02
+[    1.363260] rockchip_emac 10204000.ethernet: IRQ is 39
+[    1.369123] rockchip_emac 10204000.ethernet: MAC address is now 02:00:00:00:00:de
+[    2.440057] rockchip_emac 10204000.ethernet: connected to RTL8201F Fast Ethernet phy with id 0x1cc816
+[    2.453752] clk: Not disabling unused clocks
+[    2.460107] dwmmc_rockchip 10214000.mmc: Using external DMA controller.
+[    2.467616] dwmmc_rockchip 10214000.mmc: Version ID is 240a
+[    2.473963] dwmmc_rockchip 10214000.mmc: DW MMC controller at irq 40,32 bit host data width,256 deep fifo
+[    2.485139] mmc_host mmc0: card is polling.
+[    2.620047] mmc_host mmc0: Bus speed (slot 0) = 31821429Hz (slot req 400000Hz, actual 397767HZ div = 40)
+[    2.654676] Freeing unused kernel image (initmem) memory: 1184K
+[    2.661404] Kernel memory protection not selected by kernel config.
+[    2.668459] Run /init as init process
+[    2.672597]   with arguments:
+[    2.675932]     /init
+[    2.678489]     pd_ignore_unused
+[    2.682130]   with environment:
+[    2.685659]     HOME=/
+[    2.688313]     TERM=linux
+
+==================================================
+ RK3188 test kernel: up
+==================================================
+NAME="RK3188 test initramfs"
+ID=rk3188-test
+VERSION="test2 (2026-12-01)"
+PRETTY_NAME="RK3188 KIUI-3188 TEST 2 build - busybox initramfs - not a product"
+VARIANT="test build: USB gadget usb0 192.168.7.2, Ethernet, then switch_root to LABEL=rootfs (Debian) or a busybox shell"
+HOME_URL="file://<repo>/docs/first-boot-checklist.md"
+--- uname -a
+Linux rk3188-test 6.18.66-kiui-test2 #2 SMP 2026-12-01 armv7l GNU/Linux
+--- /proc/cmdline
+earlycon clk_ignore_unused pd_ignore_unused regulator_ignore_unused ignore_loglevel panic=0
+--- CPU / memory
+model name	: ARMv7 Processor rev 0 (v7l)
+4
+MemTotal:        2073240 kB
+MemFree:         2054532 kB
+MemAvailable:    2004972 kB
+--- regulators (name / microvolts / state)
+regulator-dummy  
+vsys 5000000 
+[    2.870121] mmc_host mmc0: Bus speed (slot 0) = 31821429Hz (slot req 300000Hz, actual 294642HZ div = 54)
+vcc18 1800000 enabled
+vcca_33 3300000 enabled
+vcc_rmii 3300000 enabled
+vcc_ldo6 1800000 enabled
+vcc18_io 1800000 enabled
+vcc28 2800000 enabled
+vcc_sd0 3300000 enabled
+vcc_host 5000000[    3.080139] mmc_host mmc0: Bus speed (slot 0) = 31821429Hz (slot req 200000Hz, actual 198883HZ div = 80)
+ enabled
+vcc_otg 5000000 disabled
+vcc_ddr 1200000 enabled
+vdd_log 1000000 enabled
+vdd_arm 1000000 enabled
+vcc_io 3300000 enabled
+vdd_10 1000000 enabled
+vcc_ldo2 1200000 enabled
+--- network interfaces
+1: lo: <LOOPBACK> mtu 65536 qdisc noop qlen 1000
+    link/loopback 00:00:00:00:00:00 brd 00:00:00:00:00:00
+2: eth0: <BROADCAST,MULTICAST> mtu 1500 qdisc noop qlen 1000
+    link/ether 02:00:00:00:00:de brd ff:ff:ff:ff:ff:ff
+--- dmesg: Ethernet / MDIO / USB lines
+[    0.000000] Booting Linux on physical CPU 0x0
+[    0.277659] usbcore: registered new interface driver usbfs
+[    0.277749] usbcore: registered new interface driver hub
+[    0.277851] usbcore: registered new device driver usb
+[    1.073709] dwc2 10180000.usb: supply vusb_d not found, using dummy regulator
+[    1.082041] dwc2 10180000.usb: supply vusb_a not found, using dummy regulator
+[    1.099027] dwc2 10180000.usb: EPs: 10, dedicated fifos, 972 entries i[    3.263343] configfs-gadget.rk3188 gadget.0: HOST MAC 02:00:00:00:00:02
+n SPRAM
+[    1.[    3.271550] configfs-gadget.rk3188 gadget.0: MAC 02:00:00:00:00:01
+108058] dwc2 101c0000.usb: supply vusb_d not found, using dummy regulator
+[    1.116338] dwc2 101c0000.usb: sup[    3.290088] mmc_host mmc0: Bus speed (slot 0) = 31821429Hz (slot req 100000Hz, actual 99441HZ div = 160)
+ply vusb_a not f[    3.290117] dwc2 10180000.usb: bound driver configfs-gadget.rk3188
+ound, using dummy regulator
+[    1.188936] dwc2 101c0000.usb: DWC OTG Controller
+[    1.194294] dwc2 101c0000.usb: new USB bus registered, assigned bus number 1
+[    1.202295] dwc2 101c0000.usb: irq 37, io mem 0x101c0000
+[    1.208749] usb usb1: New USB device found, idVendor=1d6b, idProduct=0002, bcdDevice= 6.18
+[    1.218039] usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[    1.226191] usb usb1: Product: DWC OTG Controller
+[    1.231501] usb usb1: Manufacturer: Linux 6.18.66-kiui-test2 dwc2_hsotg
+[    1.238943] usb usb1: SerialNumber: 101c0000.usb
+[    1.245162] hub 1-0:1.0: USB hub found
+[    1.255690] usbcore: registered new interface driver uas
+[    1.261829] usbcore: registered new interface driver usb-storage
+[    1.354930] rockchip_emac 10204000.ethernet: ARC EMAC detected with id: 0x7fd02
+[    1.363260] rockchip_emac 10204000.ethernet: IRQ is 39
+[    1.369123] rockchip_emac 10204000.ethernet: MAC address is now 02:00:00:00:00:de
+[    2.440057] rockchip_emac 10204000.ethernet: connected to RTL8201F Fast Ethernet phy with id 0x1cc816
+==================================================
+[init] gadget: UDC 10180000.usb bound; usb0 = 192.168.7.2/24 (laptop side: 192.168.7.1/24); serial console on /dev/ttyGS0
+[init] eth0 found (EMAC + PHY OK), bringing it up
+[init] eth0: no link after 8s (no cable?) - skipping DHCP
+[init] looking for a filesystem labelled 'rootfs' on: /dev/sda1 /dev/sda2 /dev/sda /dev/mmcbl[    3.451867] dwc2 10180000.usb: new device is high-speed
+k0p1 (up to 20 s)
+[init] press ENTER within that time to stay in this initramfs shell instead
+[    3.563934] dwc2 10180000.usb: new device is high-speed
+[    3.622266] dwc2 10180000.usb: new address 38
+[    3.748728] speed 4294967295 not supported
+[    3.753375] rockchip_emac 10204000.ethernet eth0: Link is Down
+[    4.578753] usb usb1-port1: connect-debounce failed
+[    4.591611] dwc2 101c0000.usb: Suspend wasn't generated
+[init]   still waiting for the USB stick / SD card (5s)
+[init]   still waiting for the USB stick / SD card (10s)
+[init]   still waiting for the USB stick / SD card (15s)
+[init]   still waiting for the USB stick / SD card (20s)
+[init] NO filesystem labelled 'rootfs' found after 20s. Why:
+[init]   /dev/sda1: no such block device
+[init]   /dev/sda2: no such block device
+[init]   /dev/sda: no such block device
+[init]   /dev/mmcblk0p1: no such block device
+--- USB devices (lsusb)
+Bus 001 Device 001: ID 1d6b:0002 Linux 6.18.66-kiui-test2 dwc2_hsotg DWC OTG Controller
+--- /sys/bus/usb/devices (product names)
+usb1 1d6b:0002 DWC OTG Controller
+--- dmesg: USB / SCSI lines
+[    0.277291] SCSI subsystem initialized
+[    0.277659] usbcore: registered new interface driver usbfs
+[    0.277749] usbcore: registered new interface driver hub
+[    0.277851] usbcore: registered new device driver usb
+[    1.073709] dwc2 10180000.usb: supply vusb_d not found, using dummy regulator
+[    1.082041] dwc2 10180000.usb: supply vusb_a not found, using dummy regulator
+[    1.099027] dwc2 10180000.usb: EPs: 10, dedicated fifos, 972 entries in SPRAM
+[    1.108058] dwc2 101c0000.usb: supply vusb_d not found, using dummy regulator
+[    1.116338] dwc2 101c0000.usb: supply vusb_a not found, using dummy regulator
+[    1.188936] dwc2 101c0000.usb: DWC OTG Controller
+[    1.194294] dwc2 101c0000.usb: new USB bus registered, assigned bus number 1
+[    1.202295] dwc2 101c0000.usb: irq 37, io mem 0x101c0000
+[    1.208749] usb usb1: New USB device found, idVendor=1d6b, idProduct=0002, bcdDevice= 6.18
+[    1.218039] usb usb1: New USB device strings: Mfr=3, Product=2, SerialNumber=1
+[    1.226191] usb usb1: Product: DWC OTG Controller
+[    1.231501] usb usb1: Manufacturer: Linux 6.18.66-kiui-test2 dwc2_hsotg
+[    1.238943] usb usb1: SerialNumber: 101c0000.usb
+[    1.245162] hub 1-0:1.0: USB hub found
+[    1.255690] usbcore: registered new interface driver uas
+[    1.261829] usbcore: registered new interface driver usb-storage
+[    3.290117] dwc2 10180000.usb: bound driver configfs-gadget.rk3188
+[    3.451867] dwc2 10180000.usb: new device is high-speed
+[    3.563934] dwc2 10180000.usb: new device is high-speed
+[    3.622266] dwc2 10180000.usb: new address 38
+[    4.578753] usb usb1-port1: connect-debounce failed
+[    4.591611] dwc2 101c0000.usb: Suspend wasn't generated
+--- /proc/partitions
+[init] hints: no USB devices above = host port not powered / PHY problem;
+[init]        a USB device but no sdX = usb-storage/SCSI problem; sdX but no label = wrong image
+[init] also starting a shell on /dev/ttyGS0 (laptop: screen /dev/ttyACM0)
+[init] starting a busybox shell on the console (exit restarts it)
+~ # [   32.530099] regulator: Not disabling unused regulators
+ip link set eth0 up; sleep 5; cat /sys/class/net/eth0/carrier; cat /sys/clas
+s/net/eth0/operstate
+0
+down
+~ # dmesg | grep -i -E "eth0|phy|link is" | tail -6
+[    0.000000] Booting Linux on physical CPU 0x0
+[    2.440057] rockchip_emac 10204000.ethernet: connected to RTL8201F Fast Ethernet phy with id 0x1cc816
+[    3.753375] rockchip_emac 10204000.ethernet eth0: Link is Down
+~ # ls /sys/bus/usb/devices
+[1;36m1-0:1.0[m  [1;36musb1[m
+~ # for d in /sys/bus/usb/devices/*; do echo $d $(cat $d/product 2>/dev/null) $(
+cat $d/idVendor 2>/dev/null); done
+/sys/bus/usb/devices/1-0:1.0
+/sys/bus/usb/devices/usb1 DWC OTG Controller 1d6b
+~ # dmesg | tail -n 12
+[    3.263343] configfs-gadget.rk3188 gadget.0: HOST MAC 02:00:00:00:00:02
+[    3.271550] configfs-gadget.rk3188 gadget.0: MAC 02:00:00:00:00:01
+[    3.290088] mmc_host mmc0: Bus speed (slot 0) = 31821429Hz (slot req 100000Hz, actual 99441HZ div = 160)
+[    3.290117] dwc2 10180000.usb: bound driver configfs-gadget.rk3188
+[    3.451867] dwc2 10180000.usb: new device is high-speed
+[    3.563934] dwc2 10180000.usb: new device is high-speed
+[    3.622266] dwc2 10180000.usb: new address 38
+[    3.748728] speed 4294967295 not supported
+[    3.753375] rockchip_emac 10204000.ethernet eth0: Link is Down
+[    4.578753] usb usb1-port1: connect-debounce failed
+[    4.591611] dwc2 101c0000.usb: Suspend wasn't generated
+[   32.530099] regulator: Not disabling unused regulators
+~ # ls /sys/bus/usb/devices
+[1;36m1-0:1.0[m  [1;36musb1[m
+~ # cat /sys/class/net/eth0/carrier
+0
+~ # mount -t debugfs none /sys/kernel/debug 2>&1; busybox --list | tr "\n" " " |
+ grep -o -E "devmem|ethtool|mii-tool|i2cdetect|lsusb" | tr "\n" " "
+mount: mounting none on /sys/kernel/debug failed: No such file or directory
+devmem i2cdetect lsusb ~ # grep -i -E "vbus|reset|usb|phy|emac|eth" /sys/kernel/debug/gpio | head -14
+grep: /sys/kernel/debug/gpio: No such file or directory
+~ # grep -i -E "emac|usb|otg|mac_|rmii" /sys/kernel/debug/clk/clk_summary | cut 
+-c1-110 | head -14
+grep: /sys/kernel/debug/clk/clk_summary: No such file or directory
+~ # ls /sys/class/regulator | head -12; for r in /sys/class/regulator/regulator.
+*; do echo $(cat $r/name) $(cat $r/state 2>/dev/null) $(cat $r/microvolts 2>/dev
+/null); done
+regulator.0
+regulator.1
+regulator.10
+regulator.11
+regulator.12
+regulator.13
+regulator.14
+regulator.15
+regulator.16
+regulator.2
+regulator.3
+regulator.4
+regulator-dummy
+vsys 5000000
+vcc18 enabled 1800000
+vcca_33 enabled 3300000
+vcc_rmii enabled 3300000
+vcc_ldo6 enabled 1800000
+vcc18_io enabled 1800000
+vcc28 enabled 2800000
+vcc_sd0 enabled 3300000
+vcc_host enabled 5000000
+vcc_otg disabled 5000000
+vcc_ddr enabled 1200000
+vdd_log enabled 1000000
+vdd_arm enabled 1000000
+vcc_io enabled 3300000
+vdd_10 enabled 1000000
+vcc_ldo2 enabled 1200000
+~ # [  425.819004] random: crng init done
