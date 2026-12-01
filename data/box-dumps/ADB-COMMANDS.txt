@@ -23,3 +23,6 @@ adb -s 192.168.1.10:5555 shell cd /sys/devices/system/cpu/cpu0/cpufreq && for f 
 adb -s 192.168.1.10:5555 shell cat /sys/devices/system/cpu/cpu0/cpufreq/stats/time_in_state   -> data/box-dumps/cpufreq-stats.txt
 adb -s 192.168.1.10:5555 shell cat /proc/clocks   -> data/box-dumps/proc-clocks.txt
 adb disconnect 192.168.1.10:5555
+# Also run (not via the script): 'adb connect 192.168.1.10:5555' and 'adb devices -l' at the start (10:46 IST),
+# 'adb disconnect 192.168.1.10:5555' at the end of the dumps. Every command above only reads.
+# No adb push, no shell writes, no reboot, no remount was ever run.
