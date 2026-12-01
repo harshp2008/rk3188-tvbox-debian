@@ -1,0 +1,30 @@
+# rk3188-box: first mainline Linux test for the KIUI-3188 TV box
+
+**Built and checked on the laptop only. Nothing here has been tried on the real box.**
+
+Goal of test 1: boot a kernel.org LTS kernel (6.18.66) on the RK3188 box to a
+busybox shell on the serial console (CN1), with Ethernet if possible and
+SD/USB storage visible. The test kernel replaces only the `kernel` partition;
+the initramfs is embedded.
+
+| where | what |
+|---|---|
+| `out/` | the images to flash (`kernel-uart{0..3}.img`), the rollback copy, plan-B image, checksums, versions, sizes |
+| `docs/first-boot-checklist.md` | **start here**: what to flash first, what you should see, what failures mean |
+| `docs/flash-and-rollback.md` | how to write one partition and how to restore it (all UNTESTED) |
+| `docs/formats.md` | the KRNL and Android boot image containers, the eMMC finding |
+| `docs/hardware-from-log.md` | board facts: KNOWN / GUESSED / UNKNOWN |
+| `docs/kernel-config.md` | kernel options chosen and why |
+| `docs/experiments/` | the experiment record (decisions, bugs, checksums, limitations) |
+| `kernel/` | device tree sources, config fragment, final .config |
+| `initramfs/` | `/init`, DHCP script, os-release, busybox config |
+| `tools/` | `rkimg.py` (pack/unpack/verify), fetch and build scripts |
+| `tests/` | `python3 -m unittest discover -s tests -v` |
+| `data/` | serial logs, read-only ADB dumps, backup checksums |
+
+Rebuild from scratch (no sudo; ~8 GB in `src/`, `toolchain/`, `build/`):
+
+```bash
+tools/fetch-sources.sh && tools/build-busybox.sh && tools/make-initramfs.sh \
+  && tools/build-kernel.sh && tools/package.sh && python3 -m unittest discover -s tests
+```
