@@ -1,9 +1,13 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * KIUI-3188 Android TV box (board "RK3188_BOX V1.0", 2013) - FIRST TEST ONLY.
+ * KIUI-3188 Android TV box (board "RK3188_BOX V1.0", 2013) - TEST 2.
  *
- * Built and checked on the laptop only; never booted on the real box.
- * Every board fact is labelled KNOWN / GUESSED with its evidence in
+ * Test 1 (2026-12-01, data/serial-test3b-planB-fixed-uart2.log) booted this
+ * tree to a busybox shell on uart2: console, RAM, ACT8846 on i2c1@0x5a and
+ * the SD controller are now VERIFIED ON THE BOX. Ethernet and the USB-A port
+ * did not work; their values below were re-derived on 2026-12-01 from the
+ * vendor 3.0.36 kernel binary (boot.img backup, disassembled) and are
+ * labelled VERIFIED FROM VENDOR (binary/logs) or ASSUMED. Evidence:
  * docs/hardware-from-log.md. Based on rk3188-radxarock.dts (same SoC, same
  * ACT8846 PMIC, RK3188 reference design) but deliberately MINIMAL:
  *
@@ -38,8 +42,11 @@
 	};
 
 	/*
-	 * KNOWN: the RMII 50 MHz reference comes from outside into RMII_CLKIN
-	 * (vendor: "rmii clk get form clkin", /proc/clocks rmii_clkin -> mac_ref).
+	 * VERIFIED FROM VENDOR: the RMII 50 MHz reference comes from outside
+	 * (the PHY) into the RMII_CLKIN pin: the vendor kernel prints
+	 * "rmii clk get form clkin", /proc/clocks shows rmii_clkin -> mac_ref,
+	 * and the code right before that message sets the flag that makes the
+	 * vendor mux GPIO3_C5 as RMII_CLKIN (function 3, see emac_xfer_clkin).
 	 * The name must be "ext_rmii": that is the parent name the RK3188 CRU
 	 * driver uses for the SCLK_MAC mux.
 	 */
@@ -73,8 +80,15 @@
 		vin-supply = <&vcc_io>;
 	};
 
-	/* GUESSED: USB host port VBUS switch on GPIO0_A3, active high
-	 * (RK3188 reference design / Radxa Rock "host_vbus_drv"). */
+	/*
+	 * VERIFIED FROM VENDOR: USB host (usb20_host, dwc2 @101c0000) VBUS
+	 * switch = GPIO0_A3, active high. The vendor host platform data
+	 * hw_init does gpio_request(163) + gpio_direction_output(163, 1) and
+	 * power_enable(1) does gpio_set_value(163, 1); vendor GPIO 163 =
+	 * bank 0 (base 160) pin 3 = GPIO0_A3. On this box the host port feeds
+	 * an internal 4-port hub (1a40:0101) that carries the Wi-Fi and the
+	 * USB-A socket(s). Always on: we never switch it off.
+	 */
 	vcc_host: regulator-usb-host {
 		compatible = "regulator-fixed";
 		enable-active-high;
@@ -86,6 +100,26 @@
 		regulator-max-microvolt = <5000000>;
 		regulator-always-on;
 		regulator-boot-on;
+	};
+
+	/*
+	 * VERIFIED FROM VENDOR: OTG (micro-USB, usb20_otg @10180000) VBUS
+	 * switch = GPIO3_D5, active high (vendor GPIO 285 = bank 3 pin 29;
+	 * hw_init drives it LOW, power_enable(n) writes n). NOT the Radxa
+	 * GPIO2_D7. Described only so that the pin is driven LOW (off) at
+	 * boot, exactly like the vendor init: the micro-USB port is cabled to
+	 * the laptop and must never get 5 V from the box. It has no consumer,
+	 * no boot-on, no always-on, so nothing ever enables it.
+	 */
+	vcc_otg: regulator-usb-otg {
+		compatible = "regulator-fixed";
+		enable-active-high;
+		gpio = <&gpio3 RK_PD5 GPIO_ACTIVE_HIGH>;
+		pinctrl-names = "default";
+		pinctrl-0 = <&otg_vbus_drv>;
+		regulator-name = "vcc_otg";
+		regulator-min-microvolt = <5000000>;
+		regulator-max-microvolt = <5000000>;
 	};
 };
 
@@ -106,12 +140,24 @@
 	/delete-property/ operating-points-v2;
 };
 
+/*
+ * Ethernet. Test 1 on the box: the EMAC probes (id 0x7fd02) but the PHY never
+ * answers on MDIO ("error -5: cannot register MDIO bus"). The vendor's
+ * rk30_rmii_power_control(1) (disassembled from the boot.img kernel) does:
+ *   regulator_get(NULL, "act_ldo5"); print "power on phy";
+ *   iomux RMII pins: C0..C4 func 2, C5 func 2 or 3 (3 = RMII_CLKIN, chosen
+ *   by the "clk from clkin" flag), C6 C7 D0 D1 func 2, D2 func 0 (GPIO);
+ *   enable LDO5; gpio_set_value(282, 0); msleep(20); gpio_set_value(282, 1).
+ * Vendor GPIO 282 = bank 3 (base 256) pin 26 = GPIO3_D2 = PHY reset, active
+ * LOW, 20 ms pulse. Our test-1 tree never released that reset and muxed
+ * GPIO3_C5 as clock OUTPUT (func 2) against the PHY's clock output.
+ */
 &emac {
 	pinctrl-names = "default";
-	pinctrl-0 = <&emac_xfer>, <&emac_mdio>;
+	pinctrl-0 = <&emac_xfer_clkin>, <&emac_mdio>, <&phy_rst>;
 	phy = <&phy0>;
-	phy-supply = <&vcc_rmii>;			/* GUESSED: ACT8846 LDO5 */
-	local-mac-address = [02 00 00 00 00 de];	/* KNOWN: vendor read it from the IDB */
+	phy-supply = <&vcc_rmii>;			/* VERIFIED FROM VENDOR: act_ldo5 = REG9 */
+	local-mac-address = [02 00 00 00 00 de];	/* VERIFIED: vendor read it from the IDB */
 	assigned-clocks = <&cru SCLK_MAC>;
 	assigned-clock-parents = <&ext_rmii>;
 	status = "okay";
@@ -120,8 +166,19 @@
 		#address-cells = <1>;
 		#size-cells = <0>;
 
-		/* KNOWN: "Generic PHY" at address 0, irq -1 (polled).
-		 * PHY reset GPIO: UNKNOWN, not described. */
+		/*
+		 * Bus-level PHY reset (generic MDIO binding): asserted at
+		 * registration, released before the bus is scanned.
+		 * GPIO and polarity and the 20 ms pulse: VERIFIED FROM VENDOR.
+		 * The 150 ms wait after release: ASSUMED (the vendor scanned
+		 * ~1 s later; common 10/100 PHYs need 10..150 ms).
+		 */
+		reset-gpios = <&gpio3 RK_PD2 GPIO_ACTIVE_LOW>;
+		reset-delay-us = <20000>;
+		reset-post-delay-us = <150000>;
+
+		/* VERIFIED FROM VENDOR: "PHY driver [Generic PHY]
+		 * (mii_bus:phy_addr=0:00, irq=-1)": address 0, polled. */
 		phy0: ethernet-phy@0 {
 			reg = <0>;
 		};
@@ -217,7 +274,7 @@
 				regulator-boot-on;
 			};
 
-			vcc_rmii: REG9 {	/* vendor act_ldo5, GUESSED PHY power */
+			vcc_rmii: REG9 {	/* vendor act_ldo5 = PHY power, VERIFIED FROM VENDOR */
 				regulator-name = "vcc_rmii";
 				regulator-min-microvolt = <3300000>;
 				regulator-max-microvolt = <3300000>;
@@ -276,22 +333,77 @@
 		host_vbus_drv: host-vbus-drv {
 			rockchip,pins = <0 RK_PA3 RK_FUNC_GPIO &pcfg_pull_none>;
 		};
+
+		otg_vbus_drv: otg-vbus-drv {
+			rockchip,pins = <3 RK_PD5 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
+	};
+
+	emac {
+		/*
+		 * rk3188.dtsi emac_xfer with ONE change: GPIO3_C5 in
+		 * function 3 (RMII_CLKIN, vendor iomux code 0x3c53) instead of
+		 * function 2 (RMII_CLKOUT, 0x3c52). VERIFIED FROM VENDOR.
+		 */
+		emac_xfer_clkin: emac-xfer-clkin {
+			rockchip,pins = <3 RK_PC0 2 &pcfg_pull_none>, /* tx_en */
+					<3 RK_PC1 2 &pcfg_pull_none>, /* txd1 */
+					<3 RK_PC2 2 &pcfg_pull_none>, /* txd0 */
+					<3 RK_PC3 2 &pcfg_pull_none>, /* rxd0 */
+					<3 RK_PC4 2 &pcfg_pull_none>, /* rxd1 */
+					<3 RK_PC5 3 &pcfg_pull_none>, /* rmii_clkin */
+					<3 RK_PC6 2 &pcfg_pull_none>, /* rx_err */
+					<3 RK_PC7 2 &pcfg_pull_none>; /* crs_dvalid */
+		};
+
+		/* PHY reset (vendor iomux 0x3d20 = GPIO3_D2 as GPIO) */
+		phy_rst: phy-rst {
+			rockchip,pins = <3 RK_PD2 RK_FUNC_GPIO &pcfg_pull_none>;
+		};
 	};
 };
 
+/*
+ * USB PHYs. With kernel/patches/0001-* the PHY driver clears
+ * UOC_CONx_2.SOFT_CON_SEL and pulses the PHY soft reset on power-on, as the
+ * vendor host/OTG drivers do (phy_suspend(ENABLED) + soft_reset in their
+ * platform data). CRU reset ids: VERIFIED FROM VENDOR (CRU_SOFTRST_CON4
+ * bits 5..7 = OTG0/PHY0/OTGC0, bits 8..10 = OTG1/PHY1/OTGC1). That the
+ * loader leaves the host PHY in software-controlled suspend (the likely
+ * cause of "usb2-port1: connect-debounce failed" in test 1) is ASSUMED.
+ */
 &usbphy {
 	status = "okay";
 };
 
-/* usb20_host -> internal 4-port hub (KNOWN) */
+&usbphy0 {
+	resets = <&cru SRST_USBPHY0>;
+	reset-names = "phy-reset";
+};
+
+&usbphy1 {
+	resets = <&cru SRST_USBPHY1>;
+	reset-names = "phy-reset";
+};
+
+/*
+ * usb20_host (dwc2 @101c0000, irq 49 vendor / GIC SPI 17) = the HOST port:
+ * VERIFIED FROM VENDOR (usb 2-1 = internal hub 1a40:0101 on usb20_host,
+ * Wi-Fi 0bda:0179 on hub port 1). The USB-A socket(s) hang off that hub
+ * (ASSUMED from the box layout: one host controller, one micro-USB OTG).
+ */
 &usb_host {
+	vbus-supply = <&vcc_host>;
 	status = "okay";
 };
 
-/* usb20_otg: host only; its VBUS is NOT switched on (the port may be cabled
- * to the PC for maskrom flashing). A self-powered device would still work. */
+/*
+ * usb20_otg (dwc2 @10180000) = the micro-USB OTG port, cabled to the laptop.
+ * Peripheral only: the box is a USB gadget (CDC-ECM network + CDC-ACM
+ * serial) for the laptop. VBUS is never driven (vcc_otg stays off).
+ */
 &usb_otg {
-	dr_mode = "host";
+	dr_mode = "peripheral";
 	status = "okay";
 };
 

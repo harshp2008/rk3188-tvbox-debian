@@ -1,0 +1,37 @@
+--- a/drivers/phy/rockchip/phy-rockchip-usb.c
++++ b/drivers/phy/rockchip/phy-rockchip-usb.c
+@@ -148,13 +148,32 @@
+ static int rockchip_usb_phy_power_on(struct phy *_phy)
+ {
+ 	struct rockchip_usb_phy *phy = phy_get_drvdata(_phy);
++	int ret;
+ 
+ 	if (phy->uart_enabled)
+ 		return -EBUSY;
+ 
+-	if (phy->vbus) {
+-		int ret;
++	/*
++	 * KIUI-3188 local patch: give the UTMI interface back to the
++	 * controller. The RK3188 vendor kernel (3.0.36) clears
++	 * UOC_CON2.SOFT_CON_SEL whenever it resumes a PHY, and soft-resets
++	 * the PHY before the controller starts. If a boot loader (or an
++	 * earlier kernel) left the PHY in software-controlled suspend,
++	 * mainline never undoes it and the root port sees a floating line.
++	 */
++	ret = regmap_write(phy->base->reg_base, phy->reg_offset + UOC_CON2,
++			   FIELD_PREP_WM16(UOC_CON2_SOFT_CON_SEL, 0));
++	if (ret)
++		return ret;
++
++	if (phy->reset) {
++		reset_control_assert(phy->reset);
++		udelay(10);
++		reset_control_deassert(phy->reset);
++		usleep_range(1000, 2000);
++	}
+ 
++	if (phy->vbus) {
+ 		ret = regulator_enable(phy->vbus);
+ 		if (ret)
+ 			return ret;

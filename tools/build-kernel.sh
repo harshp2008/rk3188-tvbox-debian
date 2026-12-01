@@ -39,7 +39,7 @@ done < "$FRAG"
 
 nice -n 10 make O="$KOBJ" -j"$JOBS" zImage
 ls -l "$KOBJ/arch/arm/boot/zImage"
-cp "$KOBJ/.config" "$REPO/kernel/config-$KVER-kiui-test1"
+cp "$KOBJ/.config" "$REPO/kernel/config-$KVER-kiui-test2"
 
 # DTBs: preprocess with the kernel's include paths, compile with the kernel's dtc
 DTC=$KOBJ/scripts/dtc/dtc
