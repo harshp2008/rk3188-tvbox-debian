@@ -1,0 +1,102 @@
+--- a/drivers/clk/rockchip/clk-rk3188.c
++++ b/drivers/clk/rockchip/clk-rk3188.c
+@@ -6,7 +6,9 @@
+ 
+ #include <linux/clk.h>
+ #include <linux/clk-provider.h>
++#include <linux/delay.h>
+ #include <linux/io.h>
++#include <linux/moduleparam.h>
+ #include <linux/of.h>
+ #include <linux/of_address.h>
+ #include <dt-bindings/clock/rk3188-cru-common.h>
+@@ -757,6 +759,61 @@
+ 	"sclk_mac_lbtest",
+ };
+ 
++/*
++ * KIUI-3188 local patch (test 6): restart the way the RK3188 vendor kernel
++ * does. Its rk30_arch_reset() (3.0.36, disassembled from the box's
++ * boot.img) writes the loader's boot flag to PMU_SYS_REG0 (PMU + 0x40;
++ * done here by syscon-reboot-mode from the DT), then
++ *   GRF_SOC_CON0 (GRF + 0xa0) = 0x10000000: clear bit 12, the boot-ROM
++ *                                            remap of the internal SRAM;
++ *   CRU_MODE_CON (CRU + 0x40) = 0x33030000: APLL, CPLL, GPLL slow mode
++ *                                            (24 MHz; DPLL left alone);
++ *   CRU_GLB_SRST_SND (CRU + 0x104) = 0xeca8: the SECOND global reset.
++ * Mainline only wrote 0xfdb9 to GLB_SRST_FST with every PLL running, and
++ * on the box (tests 4 and 5) the loader then printed "RK310B" in a loop
++ * until power was removed. Which of the three differences matters is NOT
++ * known; restart_mode selects a variant for an on-box comparison:
++ *   1 = vendor sequence (default)      0 = mainline (FST only)
++ *   2 = PLLs slow + FST (what mainline does on RK3288)
++ *   3 = remap clear + PLLs slow + FST
++ * The generic handler writes 0xfdb9 to GLB_SRST_FST after this callback,
++ * so a variant whose own reset did not happen still ends in a reset.
++ */
++#define RK3188_GRF_SOC_CON0	0xa0
++#define RK3188_PMU_SYS_REG0	0x40
++
++static void __iomem *rk3188_cru_base;
++static void __iomem *rk3188_grf_base;
++static void __iomem *rk3188_pmu_base;
++static int restart_mode = 1;
++module_param(restart_mode, int, 0644);
++MODULE_PARM_DESC(restart_mode,
++		 "KIUI-3188 test: 1 vendor (default), 0 mainline, 2 PLLs slow + FST, 3 remap clear + PLLs slow + FST");
++
++static void rk3188_restart_prepare(void)
++{
++	int mode = READ_ONCE(restart_mode);
++	bool remap = mode == 1 || mode == 3;
++	bool slow = mode >= 1 && mode <= 3;
++
++	pr_emerg("rk3188 restart: mode %d, GRF_SOC_CON0 %08x, PMU_SYS_REG0 %08x, CRU_MODE_CON %08x\n",
++		 mode,
++		 rk3188_grf_base ? readl_relaxed(rk3188_grf_base + RK3188_GRF_SOC_CON0) : 0,
++		 rk3188_pmu_base ? readl_relaxed(rk3188_pmu_base + RK3188_PMU_SYS_REG0) : 0,
++		 readl_relaxed(rk3188_cru_base + RK2928_MODE_CON));
++
++	if (remap && rk3188_grf_base)
++		writel_relaxed(BIT(12 + 16), rk3188_grf_base + RK3188_GRF_SOC_CON0);
++	if (slow)
++		writel_relaxed(0x33030000, rk3188_cru_base + RK2928_MODE_CON);
++	dsb(sy);
++	if (mode == 1) {
++		writel_relaxed(0xeca8, rk3188_cru_base + RK2928_GLB_SRST_SND);
++		dsb(sy);
++		udelay(10);
++	}
++}
++
+ static struct rockchip_clk_provider *__init rk3188_common_clk_init(struct device_node *np,
+ 								   unsigned long soc_nr_clks)
+ {
+@@ -785,7 +842,26 @@
+ 	rockchip_register_softrst(np, 9, reg_base + RK2928_SOFTRST_CON(0),
+ 				  ROCKCHIP_SOFTRST_HIWORD_MASK);
+ 
+-	rockchip_register_restart_notifier(ctx, RK2928_GLB_SRST_FST, NULL);
++	/* KIUI-3188 local patch (test 6): vendor restart, see above */
++	rk3188_cru_base = reg_base;
++	{
++		struct device_node *n = of_parse_phandle(np, "rockchip,grf", 0);
++
++		if (n) {
++			rk3188_grf_base = of_iomap(n, 0);
++			of_node_put(n);
++		}
++		n = of_find_compatible_node(NULL, NULL, "rockchip,rk3066-pmu");
++		if (n) {
++			rk3188_pmu_base = of_iomap(n, 0);
++			of_node_put(n);
++		}
++		if (!rk3188_grf_base || !rk3188_pmu_base)
++			pr_warn("%s: GRF %p / PMU %p not mapped for restart\n",
++				__func__, rk3188_grf_base, rk3188_pmu_base);
++	}
++	rockchip_register_restart_notifier(ctx, RK2928_GLB_SRST_FST,
++					   rk3188_restart_prepare);
+ 
+ 	return ctx;
+ }
