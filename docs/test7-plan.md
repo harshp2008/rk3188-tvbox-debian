@@ -238,3 +238,12 @@ On test 10, no flash: CPUs 1–3 offlined (`chcpu -d 1-3`), CRU_SOFTRST_CON0 rea
 `S5`, **24** ROM frames, stuck (power cycle needed). The held resets are not the
 cause. Next, no flash: `restart_cpus_off=0` with mode 4. Details:
 `experiments/2026-12-02_2115_reboot-live-core-reset-test.md`.
+
+### 2026-12-02: live test, CPUs left powered: still 24 frames
+
+On test 10, no flash: `restart_cpus_off` 0 (CPUs 1–3 powered, resets
+released), `restart_mode` 4, reboot: `S5`, **24** ROM frames, stuck (power cycle
+needed). Four runs now stop at exactly 24, whatever the CPUs, core resets, DDR
+state or SND sequence. The only Linux reset that ever came back (test 4) used
+FST. Next, no flash: `restart_mode` 0 (mainline FST) or 2 (PLLs slow + FST),
+waiting while frames arrive. Details: `experiments/2026-12-02_2125_reboot-live-cpus-powered-test.md`.
