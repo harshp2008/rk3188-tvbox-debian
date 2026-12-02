@@ -265,3 +265,16 @@ are in the ROM before the DDR blob. The pen drive is the mounted root fs, so it 
 not toggled live. Next: the eMMC side (the loader's `emmc reset for reinit`
 path; pin mux/RSTn/power that survive a warm reset). Details:
 `experiments/2026-12-02_2215_reboot-usb-vbus-check.md`.
+
+### 2026-12-02: vendor loader's eMMC reset before its warm reset (disassembled)
+
+Before its own soft reset the loader de-inits the eMMC:
+1. partition switch;
+2. **CMD0 0xF0F0F0F0** (GO_PRE_IDLE);
+3. controller back to 1-bit;
+4. **RST_n + PWREN low for 5 ms** (eMMC controller 0x1021c000, regs +0x78 / +0x04).
+
+It also does the pulse before every eMMC init (`emmc reset for reinit` is the retry).
+Our reboots never do this, which fits every failure. Proposed live test (not run):
+pulse 0x1021c004/0x1021c078 low with devmem, then `reboot`. Details:
+`experiments/2026-12-02_2235_loader-emmc-reset-path.md`.
