@@ -247,3 +247,11 @@ needed). Four runs now stop at exactly 24, whatever the CPUs, core resets, DDR
 state or SND sequence. The only Linux reset that ever came back (test 4) used
 FST. Next, no flash: `restart_mode` 0 (mainline FST) or 2 (PLLs slow + FST),
 waiting while frames arrive. Details: `experiments/2026-12-02_2125_reboot-live-cpus-powered-test.md`.
+
+### 2026-12-02: live test, restart_mode 0 (FST): ROM keeps retrying, no boot in 30 min
+
+On test 10, no flash: `restart_mode` 0, reboot. The ROM did **not** stop at 24:
+**17,607** frames in 30 min (~10/s), `lsusb` shows `2207:310b` Mask ROM, no
+`DDR Version`. So SND makes the ROM stop after 24 attempts, and FST makes it
+retry forever without finding the eMMC loader. Power cycle needed. Details:
+`experiments/2026-12-02_2132_reboot-live-mode0-fst-test.md`.
