@@ -107,3 +107,51 @@ Run D (USB request cap), 32 KB only:
 2. My first box HTTP server could not be reached: the box's nftables (default drop, only 22/139/445 from the LAN). Stopped it; used ssh.
 3. One ssh call that started that server in the background kept the session open; stopped with TaskStop after the server had started.
 4. Session 3's note that box-TX time was limited by ssh encryption was wrong: the box's CPU is 89 % idle during a send; the limit is TCP loss (8.7 % retransmits).
+
+## 2026-12-02 (later): what `tx_repolls` means (CC-eth-tx-repolls)
+
+Context: cable + router port changed (Port 1 → Port 2, new cable); Harsh's run
+still gave 20 MB box TX in 79.4 s (0.26 MB/s), 0 UFLO, `tx_repolls` 3 → 10,809.
+Prompt: CC-eth-tx-repolls, Opus 5.5, effort medium. No code or image change.
+
+**Driver reading (test 7, `emac_main.c`):**
+* `tx_repolls` is our own counter (local patch in `arc_emac_tx_clean()`): +1
+  each time a TX reclaim pass ends with ≥ 1 frame still owned by the EMAC; it
+  then writes `TXPL` once more. It is not a loop and does not wait for
+  descriptors. `arc_emac_tx()` also writes `TXPL` for every frame.
+* TX reclaim is already interrupt-driven: `reg_enable` = 7 (RXINT | TXINT |
+  ERR), TXINT → NAPI → `tx_clean`. The vendor 3.0.36 driver writes ENABLE =
+  0x100e (no TXINT) and reclaims lazily, so mainline is the more eager one.
+* `R_POLLRATE` (127 here, 200 vendor) only sets how often the EMAC re-reads the
+  ring by itself when no demand comes. Every frame and every reclaim already
+  sends a demand (`TXPL`), so it cannot limit a busy send.
+
+**Box run (USB control, `box-tx-check.sh rp-base`, data `data/2026-12-02-repoll/`):**
+
+| | value |
+|---|---|
+| 20 MB box TX | 57.6 s (0.36 MB/s), 20,971,520 bytes; sha "False" only because `up.bin` on the box is a new random file, not the one the script's hash is for |
+| `tx_bd_uflo` / TX timeouts | 0 / 0 |
+| `tx_ok_gt1280` Δ | 15,874 |
+| `tx_repolls` Δ | 10,723 (≈ 0.68 per large frame) |
+| end0 IRQs Δ | 20,480 |
+| TCP | `TcpOutSegs` +14,842, `TcpRetransSegs` +1,374 (**9.3 %**) |
+| `ss -tin` every 8 s | **cwnd 1–3, ssthresh 2** in all six samples |
+| `tc -s qdisc` | backlog 0, requeues 0, dropped 0 throughout |
+| box RX | not run (no `20m.bin` served by the laptop this time) |
+
+**Conclusion:** the working theory (driver polls too slowly and spins in
+repolls while the ring fills) is **wrong**. TCP never has more than 3 frames in
+flight; the 128-BD ring and the qdisc are empty. `tx_repolls` ≈ the number of
+reclaim passes that find 1–2 frames still on the wire, which is normal at
+cwnd 2–3. The send is slow because ~9 % of large frames are lost after the MAC
+(same as the 9.8 % ping loss), which keeps TCP's window at 1–3 segments.
+Raising the poll rate or changing the TX interrupt would not change that; no
+test-8 image was prepared for it.
+
+Optional confirmation (box root shell; the laptop guard refuses sysfs writes):
+`echo 200 > /sys/module/arc_emac/parameters/pollrate; ip link set end0 down; ip link set end0 up`,
+rerun the 20 MB TX, expect the same time; then `echo 0 > …/pollrate` and down/up again.
+
+Next: the post-MAC loss itself — laptop wired to the router (removes Wi-Fi),
+then RTL8201F RMII TX timing (page 7) and the GRF pad bits.

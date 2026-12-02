@@ -87,3 +87,11 @@ another wired host) to remove Wi-Fi from the path; swap cable / router port.
 
 Several flags at once: `ethtool --set-priv-flags end0 vendor-qos on tx-retry on`.
 Send back: the serial log, `dmesg`, `diag qos`, and the before/after files per run.
+
+### 2026-12-02: `tx_repolls` checked (no change needed)
+`tx_repolls` counts reclaim passes that end with frames still in flight; it is
+not a spin. During a 20 MB send TCP's cwnd stays 1–3 with 9.3 % retransmits and
+the qdisc never backs up, so `pollrate` and the TX interrupt are not the limit.
+Details: experiments/2026-12-02_1320_test7-box-validation.md, last section.
+Optional: `pollrate` 200 confirmation run (commands there). The next real target
+remains the ~9 % post-MAC loss of large frames.

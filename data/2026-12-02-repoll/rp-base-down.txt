@@ -1,0 +1,1 @@
+down bytes 0 seconds 0.2 MB/s 0.00 ERROR URLError(ConnectionRefusedError(111, 'Connection refused')) sha256 e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855
