@@ -176,3 +176,32 @@ On the box, with the serial recorder running:
    experiment record before trying anything else (no blind retries). The
    run-time switches `restart_cpus_off` (0 = test-8 behaviour) and
    `restart_mode` (0/2/3) allow later comparisons without a flash.
+
+## Test 10: soft reboot with the vendor loader's own reset (built 2026-12-02, NOT flashed)
+
+What test 9 showed (`data/serial-test10-test9kernel-uart2.log`): the CPU fix
+worked (`remove_cpu -> 0` ×3) and every step up to E1 printed. After E1 the
+**boot ROM printed 25 `RK310B` frames and then nothing** (no USB device) until
+the power cut. So the reset did happen; the ROM gave up. A long run of
+`RK310B` frames is **normal** here after a warm reset: the vendor loader's own
+reset (`rkflashtool b`, test 2) needed 7,423 frames, then came back by itself
+with `SRX`. The DDR-init blob takes its `SRX` (self-refresh exit) path after
+every reset that keeps the PMU, because PMU_SYS_REG2 holds the saved DDR
+config (`0x6aa1`). Only the loader's routine puts DDR into self-refresh first;
+the vendor kernel and test 9 do not. Details: `experiments/2026-12-02_1858_reboot-root-cause.md`, "Follow-up".
+
+Test 10 = test 9 + patch 0016: `restart_mode` 4 (default) runs the loader's
+routine from SRAM: DDR self-refresh, all PLLs slow, remap clear, SND. It
+prints `S<DDR state>` just before the PLL write. Flash:
+`docs/flash-and-rollback.md`, test-10 section.
+
+On the box, with the serial recorder running:
+1. After boot: `dmesg | grep kiui-rst` → `test-10: restart_mode 4, DDR_PCTL STAT 00000003, PMU_SYS_REG2 00006aa1, …`.
+2. `reboot`. Expect P0–P3, A0–A1, G1–G4, then `S5`, then `RK310B` frames.
+   **Wait while frames keep arriving** (watch the log size grow: `ls -l` every
+   30 s). Possibly minutes. Expected end: `DDR Version … In / SRX / …` and test 10 boots.
+3. Cut power only if the log stops growing for 5 minutes with no `DDR Version`.
+   Then send the log; the table in the experiment record says what each ending means.
+4. Optional, no flash, on test 9 or test 10: the mainline FST reset that
+   came back in the test-4 capture: `echo 0 > /sys/module/clk_rk3188/parameters/restart_mode; reboot`,
+   again waiting while frames arrive.

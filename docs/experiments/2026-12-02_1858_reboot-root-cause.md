@@ -260,3 +260,140 @@ or `rkflashtool p` (read only; answers only in loader mode).
 3. `restart_cpus_off` and `restart_mode` stay run-time switches, so a later
    comparison needs no flash.
 4. No commit trailers (your rule).
+
+---
+
+## Follow-up 2026-12-02 ≈ 19:55–20:15 IST: test 9 on the box → test 10 (prompt CC-eth-reboot-ddr-clock)
+
+Revert point for this follow-up: the commit before it (`781a95c`); the prompt's
+named point is `b0d0b5a`. Box access: one read-only ssh session (uname, uptime,
+`devmem` of PMU_SYS_REG0; a `devmem` read of the boot ROM at `0x101027fc`
+gave **Bus error** → the ROM is not readable from Linux, nothing further was
+tried there). Nothing flashed, nothing written.
+
+### What `data/serial-test10-test9kernel-uart2.log` actually shows
+
+The recorder (`cat /dev/ttyUSB0`, PID 1793161) was running the whole time and
+still is. Every step printed as predicted: P0–P3 (`remove_cpu -> 0` ×3,
+`PMU_PWRDN_CON 0000000e`), A0–A1, B1–B2, C1–C2 (`GRF_SOC_CON0 now 0000080a`),
+D1–D2, E1. **After E1 there are 25 ROM frames** `\xd2RK310B\xd2` (they look like
+noise in a terminal), then **silence**, then a `0x00` byte (the line dropping
+when power is cut) and a cold boot (`In / 3 3 DDR3`, no `SRX`). So:
+
+* **The reset write executed** and the SoC did reset: the boot ROM ran and
+  printed. It did not hang between the GPLL write and the reset.
+* **CRU+0x104 is GLB_SRST_SND** (mainline `RK2928_GLB_SRST_SND`; the vendor
+  kernel and the vendor loader both write 0xeca8 there; the ROM banner follows
+  it in the log).
+* The last writes ran from one 32-byte I-cache line (`c02d4b00`, checked in
+  vmlinux), and they did complete. The failure is after the reset, inside the
+  ROM: it made 25 attempts and then stopped making any (no more frames, no USB device).
+
+### Every warm reset in the captures (script over all `data/serial-*.log`)
+
+| capture | reset by | ROM frames before `DDR Version` | `0x00` (power cut) before it | blob path | result |
+|---|---|---|---|---|---|
+| test 2 (`serial-test2-planB…`) | **vendor loader** (`rkflashtool b` from rockusb) | **7,423** | no | **SRX** | **came back by itself** |
+| test 4 capture, 1st | **vendor loader** (`rkflashtool b`) | (frames cut by the capture start) | no | **SRX** | **came back by itself** |
+| test 4 capture, after `reboot` | mainline (FST, PLLs running, CPUs on) | 2,840 | no | normal | booted; a power cut is not visible but not excluded |
+| **test 9** | vendor-kernel sequence (SND, A/C/G PLLs slow, DDR active) | **25, then nothing** | **yes** | normal | **hung** |
+
+**A long run of `RK310B` frames is normal after a warm reset on this box**
+(the ROM retries; the loader's own reset needed 7,423 of them). The earlier
+reading of test 4 ("loop until power was removed") was wrong: that capture
+continues into a test-4 boot. That also means the "2207:310b, never
+continues" seen with modes 0/2/3 may have been the ROM's retry phase cut short by
+the power cycle. How long each attempt takes is not known (`cat` has no timestamps).
+
+### The DDR-init blob after a warm reset (FlashData, disassembled; it runs at 0x10080800)
+
+* Entry `0x10080810`: returns without printing if its own magic is missing, or if
+  **PMU_SYS_REG0 == 0xEF08A53C** (the ROM's "download" magic). Then it sets the
+  PLLs and calls `main`, which **first** prints `DDR Version`, then `In`.
+* `main` then tests **PMU_SYS_REG2 (PMU+0x48) != 0** → prints `SRX` and restores
+  the controller from the DDR configuration saved there (the blob writes it on
+  every cold boot; on the box it is `0x00006aa1`) **assuming DDR is in
+  self-refresh**. PMU_SYS_REG2 survives an SND reset, so **after every warm reset
+  that keeps the PMU, the blob takes the SRX path**.
+* Only the vendor loader's reset routine puts DDR into self-refresh first
+  (DDR_PCTL SCTL = 3). The vendor kernel never touches PMU_SYS_REG2 or
+  DDR_PCTL SCTL (searched: no literal, no PMU+0x48 store). The vendor kernel's
+  plain reboot was **never observed** on this box. "adb reboot bootloader → 2207:310b"
+  is the same ID as the ROM's own download mode.
+
+### Where test 9 fails, and what is and isn't known
+
+* Known: the failure is in the boot ROM, before the DDR blob prints anything.
+  The ROM made 25 attempts and then stopped, with no USB. The only warm reset logged to come
+  back by itself through SND is the loader's routine. Its differences from test 9:
+  **DDR into self-refresh before anything else**, all four PLLs slow (DPLL is
+  already slow here, so no change), a ~4096-iteration delay after each of those
+  two writes, the remap clear right before SND, no PMU_SYS_REG1 write, and no
+  console-UART clock change.
+* Not known: what exactly the ROM does on its 26th attempt (the ROM cannot be
+  read from Linux). So "DDR self-refresh" is the best-evidenced difference,
+  **not a proven cause**. It is also required on its own grounds: the blob's
+  SRX path, which every SND warm reset takes here, assumes it.
+
+Read on the box (test 9 running, read only): DDR_PCTL STAT (0x20020008) =
+`0x00000003` (access), SCTL (0x20020004) = `0x00000002` (last command GO),
+PMU_SYS_REG2 = `0x00006aa1`. This matches the uPCTL layout the loader routine writes.
+
+### Test 10 = test 9 + patch 0016 (`restart_mode` 4, default)
+
+The vendor loader's routine (FlashBoot 0x3dc), instruction for instruction,
+copied to **SRAM 0x10086000** (above the DDR blob, which ends at 0x10083200)
+and run from there, as the loader does. That way nothing is fetched from DDR
+after it goes to sleep:
+`SCTL = 3` → 4096 loops → console marker **`S` + DDR_PCTL STAT** (want `S5` =
+low power) → wait for UART empty → `CRU_MODE_CON = 0x33330000` → 4096 loops →
+`GRF_SOC_CON0 = 0x10000000` → `GLB_SRST_SND = 0xeca8` → spin. Before that, still
+in C: a dry run of the SRAM copy on SRAM dummy registers (checked: the dummy
+MODE_CON/SND slots must read 33330000/0000eca8), one read of every real target
+register (TLB), and console drain. CPUs 1–3 still powered off first.
+No PMU_SYS_REG1 write, no UART clock change (loader parity). Modes 0–3 unchanged.
+
+New log lines: at boot `kiui-rst: test-10: restart_mode 4, DDR_PCTL STAT 00000003,
+PMU_SYS_REG2 00006aa1, SRAM routine area …`. At reboot, after P0–P3 and A0–A1,
+which now include `DDR_PCTL STAT … PMU_SYS_REG2 …`:
+```
+kiui-rst: G1 mode 4 = vendor loader reset routine, copied to SRAM 10086000 (152 bytes)
+kiui-rst: G2 dry run in SRAM done: dummy SND slot 0000eca8 (want 0000eca8), dummy MODE_CON slot 33330000 (want 33330000)
+kiui-rst: G3 next, from SRAM: DDR_PCTL SCTL = 3 (STAT now 00000003), 4096 loops, prints S<STAT> (want S5), ...
+kiui-rst: G4 after that: ROM frames (RK310B), possibly thousands for seconds to minutes, then 'DDR Version ... In / SRX'. ...
+S5
+<RK310B frames ...>  DDR Version 1.04 20130517 / In / SRX / DDR3 / ... / Boot ver / start_linux / Linux version 6.18.66-kiui-test10
+```
+
+| log | meaning |
+|---|---|
+| `S5`, frames, `DDR Version … In / SRX`, test 10 boots | **fixed** (the loader recipe works from Linux too) |
+| `S5`, frames keep coming for minutes | ROM still retrying; keep waiting (test 2 needed 7,423) |
+| `S5`, ≤ a few dozen frames, then silence | same failure as test 9 with DDR asleep → DDR state is not the cause; next suspect from this list: PLL/CRU state left by Linux. **No blind retries** |
+| `S` + other digit (e.g. `S3`) | DDR did not reach low power; reset still sent; read the rest |
+| nothing after G4, no `S` | hung inside the SRAM routine before the marker (SRAM execution or DDR_PCTL access) |
+| `S5` and nothing at all after it | hung between the PLL write and the reset (the case test 9 was suspected of) |
+| `G0 mode 4 not possible` | falls back to the test-9 sequence |
+
+### Build and checks (test 10)
+
+| check | result |
+|---|---|
+| patch stack | 0011 → 0015 → 0016 on the pristine `clk-rk3188.c`: rc 0, byte-identical to `src/` |
+| compile (W=1) / box build | 0 warnings; build 20:06:46–20:07:23 (incremental), 0 config mismatches |
+| config test 9 → 10 | only `LOCALVERSION` |
+| `rk3188_sram_reset` | `c02d4b20`, 152 bytes, 8-byte aligned, position independent (no literal pool) |
+| zImage | 6,396,288 B, sha256 `5568934506011d1e7fb61ed5bac19d877ace04f011aa3fc11cd838690dc2a664` |
+| DTBs | identical to test 9's |
+| **`out/test10/plan-b/boot-planB-uart2.img`** | sha256 **`bb5bcbb3640794169cad79d4d7bc63015a902fd88cdd111585f36b278eecd4ad`**, Rockchip id **`61853c1b26685bf29e0549bc675c894018f8d6be`**, verify-android OK |
+| `…-uart0/1/3.img` | `8ae7d6c9…6798`, `bac7c3f3…48ed`, `f92442ee…50dc` |
+| tests | `bash tests/run-all.sh`: ALL CHECKS PASSED, 183 tests, 3 skipped; `tests/test_test10.py` new; test-9 checks that pinned the current build relaxed to ≥ 9 |
+
+### Decisions made without asking (follow-up)
+1. Mode 4 is an exact copy of the loader's routine (order, delays, 0x33330000)
+   rather than test 9 plus a self-refresh step: that is the only SND warm reset
+   with a logged recovery. The one addition is the `S<STAT>` marker, written before
+   the PLL write so it stays readable.
+2. Executed from SRAM (as the loader does) rather than from an I-cache line: no
+   cache or TLB assumptions about DDR after SCTL = 3.
+3. Default changed to 4; 0–3 kept for no-flash comparisons.

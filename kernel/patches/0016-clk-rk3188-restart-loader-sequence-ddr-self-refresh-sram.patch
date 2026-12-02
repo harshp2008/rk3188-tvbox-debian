@@ -1,0 +1,204 @@
+--- a/drivers/clk/rockchip/clk-rk3188.c
++++ b/drivers/clk/rockchip/clk-rk3188.c
+@@ -15,6 +15,7 @@
+ #include <linux/of_address.h>
+ #include <linux/printk.h>
+ #include <linux/reboot.h>
++#include <asm/fncpy.h>
+ #include <dt-bindings/clock/rk3188-cru-common.h>
+ #include "clk.h"
+ 
+@@ -789,10 +790,10 @@
+ static void __iomem *rk3188_cru_base;
+ static void __iomem *rk3188_grf_base;
+ static void __iomem *rk3188_pmu_base;
+-static int restart_mode = 1;
++static int restart_mode = 4;	/* test 10: the vendor loader's own reset */
+ module_param(restart_mode, int, 0644);
+ MODULE_PARM_DESC(restart_mode,
+-		 "KIUI-3188 test: 1 vendor (default), 0 mainline, 2 PLLs slow + FST, 3 remap clear + PLLs slow + FST");
++		 "KIUI-3188 test: 4 vendor loader's reset from SRAM: DDR self-refresh first (default), 1 vendor kernel, 0 mainline, 2 PLLs slow + FST, 3 remap clear + PLLs slow + FST");
+ 
+ /*
+  * KIUI-3188 local patch (test 9): what the vendor reboot did BEFORE
+@@ -839,6 +840,13 @@
+ static int kiui_uart_nr = -1;		/* 0..3, for its CLKSEL mux */
+ static void __iomem *kiui_sram;
+ static bool kiui_atomic;		/* in the restart callback: one CPU, IRQs off */
++static void __iomem *kiui_pctl;		/* test 10: DDR_PCTL (uPCTL) */
++static void __iomem *kiui_sram_exec;	/* test 10: SRAM for the reset routine */
++#define RK3188_PCTL_BASE	0x20020000
++#define RK3188_PCTL_SCTL	0x04
++#define RK3188_PCTL_STAT	0x08
++#define RK3188_PMU_SYS_REG2	0x48
++#define RK3188_SRAM_RST		0x10086000	/* routine; dummy targets at +0x800 */
+ 
+ static void kiui_uart_putc(char c)
+ {
+@@ -919,6 +927,139 @@
+ 		 rk3188_rd(rk3188_cru_base, RK2928_MODE_CON), sel26,
+ 		 sel26 & BIT(8) ? "GPLL" : "DPLL",
+ 		 rk3188_rd(kiui_sram, 0), rk3188_rd(kiui_sram, 4));
++	kiui_log("%s: DDR_PCTL STAT %08x (3 = access, 5 = low power), PMU_SYS_REG2 %08x (DDR blob: != 0 -> SRX after reset)",
++		 tag, rk3188_rd(kiui_pctl, RK3188_PCTL_STAT),
++		 rk3188_rd(rk3188_pmu_base, RK3188_PMU_SYS_REG2));
++}
++
++/*
++ * KIUI-3188 local patch (test 10): restart_mode 4 = the vendor LOADER's own
++ * soft reset (RK3188Loader(L)_V1.28, FlashBoot offset 0x3dc, run by the
++ * loader from SRAM), the one warm reset this box is logged to come back
++ * from by itself (data/serial-test2-planB-uart2.log: 7,423 ROM "RK310B"
++ * frames, then "DDR Version ... In / SRX", no power cut):
++ *   DDR_PCTL SCTL (0x20020004) = 3 (SLEEP: DDR into self-refresh)
++ *   ~4096-iteration delay
++ *   CRU_MODE_CON = 0x33330000 (APLL, DPLL, CPLL, GPLL slow)
++ *   ~4096-iteration delay
++ *   GRF_SOC_CON0 = 0x10000000 (remap clear)
++ *   CRU_GLB_SRST_SND = 0xeca8, then spin.
++ * Why it matters: the DDR-init blob (FlashData) takes its "SRX" path - DDR
++ * assumed in self-refresh, controller restored from the config it saved in
++ * PMU_SYS_REG2 - whenever PMU_SYS_REG2 != 0, i.e. after every reset that
++ * keeps the PMU. The vendor kernel and test 9 reset with DDR active and,
++ * here, DDR clocked from GPLL (~6 MHz once GPLL is slow). Test 9 (vendor
++ * kernel sequence): 25 ROM frames, then silence until a power cut.
++ * Copied to SRAM 0x10086000 (above the 0x10080800-0x10083200 DDR blob and
++ * the SMP trampoline) and run there, so nothing is fetched from DDR after
++ * SCTL = 3. One marker after the first delay: 'S' + DDR_PCTL STAT (expect
++ * "S5", low power), printed before the PLLs go slow.
++ */
++struct rk3188_sram_rst_args {
++	u32 sctl, stat, thr, lsr, cru, grf_con0, dry;	/* VAs; dry: return, don't spin */
++};
++
++void rk3188_sram_reset(struct rk3188_sram_rst_args *a);
++extern char rk3188_sram_reset_end[];
++asm("	.pushsection .text, \"ax\"\n"
++"	.arm\n"
++"	.balign	8\n"
++"	.global	rk3188_sram_reset\n"
++"	.type	rk3188_sram_reset, %function\n"
++"rk3188_sram_reset:\n"
++"	push	{r4-r10, lr}\n"
++"	ldm	r0, {r4-r10}\n"		/* last DDR access: the args */
++"	dsb	sy\n"
++"	isb\n"
++"	mov	r1, #3\n"
++"	str	r1, [r4]\n"			/* DDR_PCTL SCTL = SLEEP */
++"	dsb	sy\n"
++"	mov	r1, #4096\n"
++"1:	subs	r1, r1, #1\n"
++"	bne	1b\n"
++"	ldr	r2, [r5]\n"			/* DDR_PCTL STAT */
++"	and	r2, r2, #7\n"
++"	add	r2, r2, #0x30\n"
++"	mov	r1, #0x53\n"			/* 'S' */
++"	str	r1, [r6]\n"
++"	str	r2, [r6]\n"
++"	mov	r3, #0x100000\n"
++"2:	ldr	r1, [r7]\n"			/* wait for LSR.TEMT (bounded) */
++"	tst	r1, #0x40\n"
++"	bne	3f\n"
++"	subs	r3, r3, #1\n"
++"	bne	2b\n"
++"3:	movw	r1, #0\n"
++"	movt	r1, #0x3333\n"
++"	str	r1, [r8, #0x40]\n"		/* CRU_MODE_CON = 0x33330000 */
++"	dsb	sy\n"
++"	mov	r1, #4096\n"
++"4:	subs	r1, r1, #1\n"
++"	bne	4b\n"
++"	mov	r1, #0x10000000\n"
++"	str	r1, [r9]\n"			/* GRF_SOC_CON0: remap clear */
++"	movw	r1, #0xeca8\n"
++"	str	r1, [r8, #0x104]\n"		/* CRU_GLB_SRST_SND */
++"	dsb	sy\n"
++"	cmp	r10, #0\n"
++"	popne	{r4-r10, pc}\n"
++"5:	b	5b\n"
++"	nop\n"
++"	.global	rk3188_sram_reset_end\n"
++"rk3188_sram_reset_end:\n"
++"	.size	rk3188_sram_reset, . - rk3188_sram_reset\n"
++"	.popsection\n");
++
++static void rk3188_loader_reset(void)
++{
++	size_t len = rk3188_sram_reset_end - (char *)rk3188_sram_reset;
++	struct rk3188_sram_rst_args a;
++	void (*fn)(struct rk3188_sram_rst_args *);
++	void __iomem *dummy;
++	u32 v;
++
++	if (!kiui_sram_exec || !kiui_pctl || !rk3188_grf_base || !kiui_uart) {
++		kiui_log("G0 mode 4 not possible (SRAM %p PCTL %p GRF %p UART %p): falling back to mode 1",
++			 kiui_sram_exec, kiui_pctl, rk3188_grf_base, kiui_uart);
++		return;
++	}
++	fn = fncpy(kiui_sram_exec, &rk3188_sram_reset, len);
++	dummy = kiui_sram_exec + 0x800;
++	memset_io(dummy, 0, 0x200);
++	writel_relaxed(0x40, dummy + 0x10);		/* dummy LSR: TEMT set */
++	kiui_log("G1 mode 4 = vendor loader reset routine, copied to SRAM %08x (%zu bytes)",
++		 RK3188_SRAM_RST, len);
++
++	/* dry run on SRAM dummies: SRAM code path and its TLB entry warm */
++	a = (struct rk3188_sram_rst_args){
++		.sctl = (u32)dummy, .stat = (u32)dummy + 4, .thr = (u32)dummy + 8,
++		.lsr = (u32)dummy + 0x10, .cru = (u32)dummy + 0x20,
++		.grf_con0 = (u32)dummy + 0x180, .dry = 1 };
++	fn(&a);
++	v = readl_relaxed(dummy + 0x20 + 0x104);
++	kiui_log("G2 dry run in SRAM done: dummy SND slot %08x (want 0000eca8), dummy MODE_CON slot %08x (want 33330000)",
++		 v, readl_relaxed(dummy + 0x20 + 0x40));
++
++	kiui_log("G3 next, from SRAM: DDR_PCTL SCTL = 3 (STAT now %08x), 4096 loops, prints S<STAT> (want S5), CRU_MODE_CON = 33330000, 4096 loops, GRF_SOC_CON0 = 10000000, GLB_SRST_SND = eca8.",
++		 readl_relaxed(kiui_pctl + RK3188_PCTL_STAT));
++	kiui_log("G4 after that: ROM frames (RK310B), possibly thousands for seconds to minutes, then 'DDR Version ... In / SRX'. Do not cut power while they keep coming.");
++	{	/* drain the console; touch every real target once (TLB) */
++		unsigned int n = 100000;
++
++		while (!(readl_relaxed(kiui_uart + 0x14) & BIT(6)) && --n)
++			cpu_relax();
++	}
++	readl_relaxed(kiui_pctl + RK3188_PCTL_SCTL);
++	readl_relaxed(rk3188_cru_base + RK2928_MODE_CON);
++	readl_relaxed(rk3188_grf_base + RK3188_GRF_SOC_CON0);
++	a = (struct rk3188_sram_rst_args){
++		.sctl = (u32)kiui_pctl + RK3188_PCTL_SCTL,
++		.stat = (u32)kiui_pctl + RK3188_PCTL_STAT,
++		.thr = (u32)kiui_uart, .lsr = (u32)kiui_uart + 0x14,
++		.cru = (u32)rk3188_cru_base,
++		.grf_con0 = (u32)rk3188_grf_base + RK3188_GRF_SOC_CON0,
++		.dry = 0 };
++	fn(&a);			/* does not return */
+ }
+ 
+ /* restart-prepare: process context, after device_shutdown() */
+@@ -1004,6 +1145,14 @@
+ 		 mode, READ_ONCE(restart_cpus_off), smp_processor_id());
+ 	kiui_log_state("A1 before");
+ 
++	if (mode == 4) {
++		rk3188_loader_reset();		/* returns only if impossible */
++		mode = 1;
++		remap = slow = true;
++		rst_reg = rk3188_cru_base + RK2928_GLB_SRST_SND;
++		rst_val = 0xeca8;
++	}
++
+ 	if (mode == 1 && rk3188_pmu_base) {
+ 		kiui_log("B1 write PMU_SYS_REG1 (PMU+0x44) = 00000006 (vendor: BOOT_MODE_REBOOT)");
+ 		writel_relaxed(6, rk3188_pmu_base + RK3188_PMU_SYS_REG1);
+@@ -1068,6 +1217,11 @@
+ 		}
+ 	}
+ 	kiui_sram = ioremap(RK3188_SRAM_BASE, 0x10);
++	kiui_pctl = ioremap(RK3188_PCTL_BASE, 0x100);
++	kiui_sram_exec = __arm_ioremap_exec(RK3188_SRAM_RST, 0x1000, false);
++	pr_info("kiui-rst: test-10: restart_mode %d, DDR_PCTL STAT %08x, PMU_SYS_REG2 %08x, SRAM routine area %p\n",
++		READ_ONCE(restart_mode), kiui_pctl ? readl_relaxed(kiui_pctl + RK3188_PCTL_STAT) : 0,
++		rk3188_rd(rk3188_pmu_base, RK3188_PMU_SYS_REG2), kiui_sram_exec);
+ 
+ 	h = register_sys_off_handler(SYS_OFF_MODE_RESTART_PREPARE, SYS_OFF_PRIO_DEFAULT,
+ 				     rk3188_restart_cpus_off, NULL);

@@ -55,7 +55,8 @@ def removed(p):
 class TestPatch0015(unittest.TestCase):
     def test_order_and_count(self):
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
-        self.assertEqual([n[:4] for n in names], ["%04d" % i for i in range(1, 16)])
+        # 0001-0015 as in test 9 (test_test10.py pins the current stack)
+        self.assertEqual([n[:4] for n in names][:15], ["%04d" % i for i in range(1, 16)])
 
     def test_only_the_rk3188_clock_driver(self):
         p = patch("0015-")
@@ -137,12 +138,13 @@ class TestConfig(unittest.TestCase):
 class TestVersions(unittest.TestCase):
     def test_os_release(self):
         o = read("initramfs", "os-release")
-        self.assertIn('VERSION="test9', o)
+        # test 9 or later (test_test10.py pins the current one)
+        self.assertGreaterEqual(int(re.search(r'VERSION="test(\d+)', o).group(1)), 9)
         self.assertIn("CPUs 1-3 powered off first", o)
 
     def test_fragment(self):
         f = read("kernel", "rk3188-kiui.config")
-        self.assertIn('CONFIG_LOCALVERSION="-kiui-test9"', f)
+        self.assertGreaterEqual(int(re.search(r'CONFIG_LOCALVERSION="-kiui-test(\d+)"', f).group(1)), 9)
         self.assertIn("CONFIG_HOTPLUG_CPU=y", f)
 
 

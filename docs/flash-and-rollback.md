@@ -1,6 +1,37 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 9 — current image (built 2026-12-02, NOT yet tried on the box)
+## Test 10 — current image (built 2026-12-02, NOT yet tried on the box)
+
+| | |
+|---|---|
+| file to flash | `out/test10/plan-b/boot-planB-uart2.img` (console on uart2, the CN1 header) |
+| sha256 | `bb5bcbb3640794169cad79d4d7bc63015a902fd88cdd111585f36b278eecd4ad` |
+| Rockchip id (header id field) | `61853c1b26685bf29e0549bc675c894018f8d6be` |
+| kernel | `6.18.66-kiui-test10`, zImage 6,396,288 B + DTB (byte-identical to test 9's); image 16,777,216 B. Test 9 + patch 0016: `restart_mode` 4 (default) = the vendor loader's reset routine run from SRAM (DDR self-refresh, all PLLs slow, remap clear, SND) |
+| where | `boot` partition: **offset 0x8000, size 0x8000** sectors (512 B) |
+| rollback (softer) | `out/test9/plan-b/boot-planB-uart2.img`, sha256 `14af83b8514ac3b852110651b287ebdc04eb019a5c584ca86b2d9578afe20cdf` (what the box runs now: `uname -r` = `6.18.66-kiui-test9`) |
+| rollback (vendor) | `out/plan-b/ORIGINAL-boot.img`, sha256 `c43cb88a832ed3d0e0623c1388eefbce7d52610f0f2df5aa2688d74f1b8ab856` |
+
+The serial recorder (`cat /dev/ttyUSB0`, writing
+`data/serial-test10-test9kernel-uart2.log`) was still running at 20:09. For
+test 10 stop it (Ctrl-C) and start a new file so each test has its own log:
+```bash
+stty -F /dev/ttyUSB0 115200 raw -echo
+cat /dev/ttyUSB0 | tee data/serial-test11-test10kernel-uart2.log
+```
+
+Steps as for test 7 below, with these names: check with
+`python3 tools/rkimg.py verify-android out/test10/plan-b/boot-planB-uart2.img`
+(must print `rockchip id 61853c1b…d6be`); read back the current `boot` to
+`build/pre-test10-boot.img`, which must be the test-9 image `14af83b8…0cdf`;
+write `out/test10/plan-b/boot-planB-uart2.img`; read back to
+`build/rb-test10-after.img`, which must be `bb5bcbb3…d4ad`; `rkflashtool b`.
+After boot: `dmesg | grep kiui-rst` must print `test-10: restart_mode 4, DDR_PCTL STAT 00000003, PMU_SYS_REG2 00006aa1, …`.
+Then the reboot test: `docs/test7-plan.md`, "Test 10". Rollback: test 9 as
+above (read-back `14af83b8…0cdf`); without reflashing, test-9 reboot
+behaviour is `echo 1 > /sys/module/clk_rk3188/parameters/restart_mode`.
+
+## Test 9 (built 2026-12-02; runs on the box now)
 
 | | |
 |---|---|
