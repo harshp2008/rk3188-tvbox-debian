@@ -10,9 +10,9 @@ key not read (agent socket only); nothing pushed.
 
 | | |
 |---|---|
-| Date / time | 2026-12-02, session 1 ≈ 11:58 – 12:25 IST; session 2 ≈ 12:40 – 13:05 IST |
-| Prompts | CC-eth-tx-underflow (session 1), CC-eth-tx-underflow-continue (session 2, effort medium) |
-| Commits | `14b43f6` (patches, DT, images, tests), `f6d9ffa` (docs), then the commit adding the box results and this update |
+| Date / time | 2026-12-02, session 1 ≈ 11:58 – 12:25 IST; session 2 ≈ 12:40 – 13:05 IST; session 3 (check C) ≈ 13:10 – 13:20 IST |
+| Prompts | CC-eth-tx-underflow (session 1), CC-eth-tx-underflow-continue (session 2), CC-eth-tx-underflow-checkC (session 3); effort medium for 2 and 3 |
+| Commits | `14b43f6` (patches, DT, images, tests), `f6d9ffa` (docs), `b65079d` (checks baseline/A/B), then the check-C commit. Revert point for all test-7 work stays **`b0d0b5a`**; the box-check commits only add data, docs and `tools/box-tx-check.sh` |
 | Prompt | CC-eth-tx-underflow; Opus 5.5 (claude-opus-5-5), effort high |
 | Start commit / **revert point** | **`b0d0b5a`** — `git reset --hard b0d0b5a`, then reverse 0013, 0012 in `src/` (`patch -p1 -R`) and rebuild test 6 |
 | Inputs | user's test-6 box report (in the prompt), vendor `data/images/kernel.img` (unpacked/disassembled in the scratchpad only), kernel 6.18.66 |
@@ -95,6 +95,41 @@ Other counters in every run: LTCL/DEFR/DROP/CRLS 0, RX errors 0, the only
 error is UFLO. PERI was set back to 0x4 after B (read back 0x4); MTU back to
 1500; `/dev/shm/up.bin` removed; the box was not rebooted.
 
+### Check C and variants (session 3, 13:12–13:14 IST, box still on test 6, uptime 1 h 20)
+
+Saved "before" (`C-qos-before.txt`): MSCH +0x14 0x3f, DMAC 0, CPU0 0x8,
+CPU1R 0xF, CPU1W 0xF, PERI 0x4 (mode 3), the same as in session 2. Each
+setting was written with devmem over USB and read back (`*-qos-written.txt`);
+the variants start from the loader values. Afterwards all six registers
+were written back and read back identical to "before" (`C-qos-restored.txt`);
+`/dev/shm/up.bin` removed; no new TX timeout (dmesg count still 1, from run A).
+
+| run | QoS CPU0 / CPU1R / CPU1W / DMAC / PERI / MSCH | box TX 20 MB | `tx_bd_uflo` Δ | `tx_ok_gt1280` Δ | UFLO share |
+|---|---|---|---|---|---|
+| baseline | 8 / F / F / 0 / 4 / 3f (loader) | 78.2 s, 0.26 MB/s | 1303 | 14457 | 8.27 % |
+| A2 (MTU 1266) | loader | 50.0 s, 0.40 MB/s | 1328 (1280-B frames) | 0 (17374 ok ≤ 1280) | 7.10 % |
+| B | 8 / F / F / 0 / **A** / 3f | 90.8 s, 0.22 MB/s | 1657 | 14431 | 10.30 % |
+| **C (vendor)** | **0 / 0 / 0 / 0 / A / 3f** | **9.1 s, 2.19 MB/s** | **0** | 14461 | **0.00 %** |
+| **C2 (repeat)** | same | **15.7 s, 1.27 MB/s** | **0** | 14548 | **0.00 %** |
+| V1 | **0 / 0 / 0** / 0 / 4 / 3f | 30.9 s, 0.65 MB/s | 106 | 14663 | 0.72 % |
+| V2 | 8 / F / F / 0 / **F** / 3f | 21.5 s, 0.93 MB/s | 144 | 14697 | 0.97 % |
+
+All runs: box RX 20 MB in 1.9–2.1 s (about 10 MB/s), sha256 OK both ways,
+LTCL/DEFR/DROP/CRLS 0, no TX timeout. The C/C2 TX time (9–16 s) is probably
+limited by ssh encryption on the box's CPU and the laptop's Wi-Fi, not by the
+EMAC (not measured separately).
+
+**What this proves:** the TX underflow comes from the CPU AXI QoS priorities
+the loader leaves. What matters is PERI's priority *relative* to the CPU
+ports: PERI below the CPU read port (B: A vs F) gives 10 %; PERI level with
+it or the CPU ports lowered alone (V2, V1) gives under 1 %; PERI clearly above
+all CPU ports (C, the vendor kernel's values) gives 0 of 29,009 full-size
+frames in two runs. Test 7's default (`vendor-qos` on: `qos_peri` 0xa,
+`qos_cpu` 0, `msch_readlatency` 0x3f; DMAC 0) is exactly C.
+**Not proven:** that the CPU side loses nothing noticeable at priority 0 (the
+vendor kernel ran that way; not measured here), and the behaviour under heavy
+USB-stick traffic (also on PERI), and over transfers longer than 20 MB.
+
 **Run A: a TX hang, not UFLO.** During A the box stopped transmitting: TX BDs
 in flight rose 118 → 123 with no completions, R_STATUS 0, RX still working,
 the laptop's ARP to the box failed. The ring reached 127, the netdev
@@ -112,6 +147,7 @@ unknown; the test-5 watchdog is what saved it.
   frame length (8.27 % at 1514 B vs 7.10 % at 1280 B; ratio 1.16, length
   ratio 1.18): consistent with stall events that hit any frame on the wire,
   not with a FIFO-size threshold. An MTU workaround does not help.
+* (Session 3: check C settled the bus-priority question, see the table above.)
 * **Bus priority: PERI alone at the vendor value does not help** (10.30 % vs
   8.27 %, not better; one run each, so the difference itself is not
   significant). This weakens the bus-priority hypothesis but does NOT kill
@@ -129,11 +165,12 @@ unknown; the test-5 watchdog is what saved it.
 - [x] Session 2: README / flash-and-rollback (rollback to test 6) / kernel-config test-7 sections (`f6d9ffa`).
 - [x] Session 2: QEMU debian scenario PASS (33/33).
 - [x] Session 2: box baseline, A (MTU 1266, twice), B (PERI 0xa) on test 6; numbers above.
+- [x] Session 3: check C (full vendor QoS) twice: 0 UFLO; V1 (CPU 0, PERI 4) 0.72 %, V2 (PERI F, CPU loader) 0.97 %; registers restored. Test-7 defaults already = C: no rebuild.
 
 ### To do
-- [ ] Check C on test 6 (no reflash): the full vendor set, CPU0/CPU1R/CPU1W priority 0 + PERI 0xa, one 20 MB box-TX run. Needs your OK (writes the CPU QoS registers; a reboot reverts).
-- [ ] Then flash test 7 and run docs/test7-plan.md (order changed: `tx-retry`, `tx-sram` first).
-- [ ] Unproven: QoS (full vendor set) as the cause; EMAC DMA access to SRAM; meaning of msch +0x14; the cause of the run-A TX hang.
+- [ ] Harsh: flash test 7 as built (defaults = check C) and run docs/test7-plan.md (order revised in session 3).
+- [ ] Later: move the QoS setting out of the EMAC glue (it is SoC-wide: a boot-time QoS init or a DT-driven driver) once test 7 confirms it.
+- [ ] Unproven: CPU-side cost of CPU priority 0; behaviour with heavy USB traffic and long transfers; EMAC DMA access to SRAM (`tx-sram`, now only a curiosity); meaning of msch +0x14; the cause of the run-A TX hang.
 
 ### Bugs
 1. dcg blocked objdump with a variable path and a Python `shutil.rmtree`; redone with literal paths / a fresh `mkdtemp` dir, nothing deleted.
@@ -143,6 +180,7 @@ unknown; the test-5 watchdog is what saved it.
 5. Early in the session I misread the user's reg_ctrl hex as "ENFL clear"; corrected after converting the decimal.
 6. Session 2: the prompt's check downloads *to* the box (box RX); the fault is box TX. Kept as asked and added the box→laptop pull to every run.
 7. Session 2: run A hung the box's TX (watchdog restart at 3819 s); repeated once as A2 to get the TX numbers.
+9. Session 3: no new bugs. The MSCH write (0x3f, the vendor value) changed nothing: the loader had already set 0x3f. The guard could not analyse a long inline Python script; it was run from a file instead.
 8. Session 2 note: test-plan claim "frames ≤ 1280 B never failed" (session 1, from the test-6 report) was wrong; corrected above and in docs/test7-plan.md.
 
 ## Decisions without asking

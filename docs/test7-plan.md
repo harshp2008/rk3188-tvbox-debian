@@ -20,21 +20,21 @@ New `ethtool -S end0` lines: `tx_uflo_retried tx_uflo_lost tx_uflo_alone tx_retr
 tx_sram_frames tx_sram_fallback tx_err_len_min tx_err_len_max tx_ok_len_max`
 and `qos_peri_prio qos_peri_mode … msch_readlatency …_at_probe`.
 
-## 0. Before flashing (on test 6) — DONE 2026-12-02 except check C
+## 0. Before flashing (on test 6) — DONE 2026-12-02
 
-Results (details: the experiment record): box TX loses 8.27 % of 1514-B
-frames to UFLO (0.26 MB/s); MTU 1266 → 7.10 % of 1280-B frames (the size
-idea is dead, MTU is no workaround; one run hung TX until the watchdog);
-PERI priority 0xa alone → 10.30 % (no help). The loader leaves CPU1R/CPU1W
-at priority 0xF, CPU0 0x8, PERI 0x4.
+Box TX of 20 MB over Ethernet, UFLO share of full-size frames (details and
+raw files: the experiment record, `data/box-test6-prechecks/`):
 
-Still open, no reflash, reverted by a reboot — **check C, the full vendor set**:
-```bash
-for a in 0x1012a008 0x1012a088 0x1012a108; do devmem $a 32 0; done
-devmem 0x1012c008 32 0xa
-```
-then one run of `tools/box-tx-check.sh C-vendor-qos data/box-test6-prechecks`
-from the laptop (it needs the http.server and `/dev/shm/up.bin`, see its header).
+| setting | UFLO | 20 MB box TX |
+|---|---|---|
+| loader QoS (CPU0 8, CPU1R/W F, PERI 4) | 8.27 % | 78 s |
+| MTU 1266 | 7.10 % (1280-B frames) | 50 s |
+| PERI A only | 10.30 % | 91 s |
+| **vendor set: CPU 0, PERI A (= test-7 default)** | **0 % (twice)** | **9–16 s** |
+| CPU 0, PERI 4 | 0.72 % | 31 s |
+| PERI F, CPU loader | 0.97 % | 22 s |
+
+Cause found: the CPU AXI QoS priorities. Test 7 sets the vendor values by default.
 
 ## 1. Test 7 boot
 
@@ -50,16 +50,15 @@ after over the USB link; prints the UFLO share). What matters is the box
 **TX** line and `tx_bd_uflo` / `tx_err_*` deltas, plus `tx_err_len_min`,
 `tx_uflo_alone`, `tx_uflo_retried`, `tx_uflo_lost`.
 
-## 3. Variants, in this order (changed after the test-6 checks)
+## 3. Runs on test 7, in this order (revised after check C)
 
-| run | commands | what it decides |
+| run | commands | expectation |
 |---|---|---|
-| A (as booted: `vendor-qos` on = CPU 0, PERI 0xa) | – | if check C was not run: the full vendor QoS set. UFLO ≪ 8 % → bus priority is the cause |
-| E | `ethtool --set-priv-flags end0 tx-retry on` | the practical fix: transfer at near wire speed even if UFLO remains; `tx_uflo_lost` ≈ 0 |
-| F | `ethtool --set-priv-flags end0 tx-sram on` (tx-retry off) | UFLO → 0: DDR read latency is the cause; unchanged: AHB/PERI side or the MAC. If traffic stops, switch it off |
-| B | `ethtool --set-priv-flags end0 vendor-qos off` | only if A helped: UFLO must come back (causality) |
-| C | `echo 15 > /sys/module/emac_rockchip/parameters/qos_peri`, then vendor-qos off → on | only if A helped: does more PERI priority help more |
-| G | `echo 200 > /sys/module/arc_emac/parameters/pollrate; ip link set end0 down; ip link set end0 up` | vendor poll rate; low expectation |
+| A (as booted) | – | `dmesg` shows `now PERI a CPU0 0 msch 3f`; 20 MB box TX: `tx_bd_uflo` Δ 0 |
+| A-big | box TX of a 200 MB file (or A three times), and once while copying a big file on the USB stick | `tx_bd_uflo` Δ 0 also over long runs and with USB traffic on PERI |
+| B (causality) | `ethtool --set-priv-flags end0 vendor-qos off` | UFLO back near 8 %; then switch it on again |
+| E (only if UFLO > 0 in A) | `ethtool --set-priv-flags end0 tx-retry on` | `tx_uflo_lost` about 0 |
+| F (optional) | `ethtool --set-priv-flags end0 tx-sram on` | curiosity: can the EMAC read SRAM; switch it off if traffic stops |
 
 Several flags at once: `ethtool --set-priv-flags end0 vendor-qos on tx-retry on`.
 Send back: the serial log, `dmesg`, `diag qos`, and the before/after files per run.
