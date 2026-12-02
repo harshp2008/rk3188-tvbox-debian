@@ -11,6 +11,7 @@
 #   diag usb        USB only
 #   diag sys        clocks, GPIOs, regulators, pinmux only
 #   diag boot       reboot path: remap bit, PMU boot flags, PLL modes (test 6)
+#   diag qos        CPU AXI bus QoS priorities + memory scheduler (test 7)
 #
 # Test 6: also runs from Debian (PATH=/run/rk3188/bin:$PATH diag ...; init
 # copies the kit there). The Ethernet interface is eth0 in the initramfs and
@@ -30,6 +31,7 @@ PMU=0x20004000
 GPIO0=0x2000a000
 GPIO3=0x20080000
 EMAC=0x10204000
+AXI=0x10128000
 HOST=0x101c0000
 OTG=0x10180000
 DBG=${DIAG_DEBUGFS:-/sys/kernel/debug}
@@ -296,14 +298,32 @@ boot() {
 	catf /sys/module/clk_rk3188/parameters/restart_mode | sed 's/^/  restart_mode /'
 }
 
+# test 7: the vendor kernel's rk30_map_io() writes these (DMAC/CPU 0,
+# PERI 0xa, scheduler +0x14 = 0x3f); mainline leaves the loader's values.
+# Only always-on QoS blocks are read (GPU/LCDC/VPU ones can be powered off).
+qos() {
+	sect "CPU AXI BUS: QoS priority (+0x8), mode (+0xc) of the always-on masters; scheduler (read only, test 7)"
+	show MSCH_0x14 $((AXI + 0x14)) "memory scheduler +0x14 (vendor writes 0x3f)"
+	for m in DMAC:0x1000 CPU0:0x2000 CPU1R:0x2080 CPU1W:0x2100 PERI:0x4000; do
+		n=${m%%:*}; o=${m#*:}
+		show "QOS_${n}_PRIO" $((AXI + o + 0x8)) "vendor: $([ "$n" = PERI ] && echo 0xa || echo 0)"
+		show "QOS_${n}_MODE" $((AXI + o + 0xc)) ""
+	done
+	for p in qos_peri qos_cpu msch_readlatency; do
+		catf /sys/module/emac_rockchip/parameters/$p | sed "s/^/  $p /"
+	done
+	catf /sys/module/arc_emac/parameters/pollrate | sed 's/^/  pollrate /'
+}
+
 head_info
 case "${1:-all}" in
 	eth) eth ;;
 	usb) usb ;;
 	sys) sys ;;
 	boot) boot ;;
-	all) eth; usb; sys; boot ;;
-	*) echo "usage: diag [eth|usb|sys|boot|all]"; exit 2 ;;
+	qos) qos ;;
+	all) eth; usb; sys; boot; qos ;;
+	*) echo "usage: diag [eth|usb|sys|boot|qos|all]"; exit 2 ;;
 esac
 echo
 echo "===== diag done (read only; nothing was changed)"

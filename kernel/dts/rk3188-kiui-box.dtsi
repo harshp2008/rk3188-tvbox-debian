@@ -143,6 +143,32 @@
 		regulator-min-microvolt = <5000000>;
 		regulator-max-microvolt = <5000000>;
 	};
+
+	/*
+	 * TEST 7: the CPU AXI bus (memory scheduler at +0, QoS generators of
+	 * DMAC +0x1000, CPU0 +0x2000, CPU1R +0x2080, CPU1W +0x2100, PERI
+	 * +0x4000). VERIFIED FROM VENDOR: 3.0.36 static map 0xfeb28000 ->
+	 * 0x10128000 (32 KiB); rk30_map_io() writes the QoS priorities and
+	 * the scheduler's +0x14 there. Ends below rk3xxx.dtsi's qos_gpu
+	 * (0x1012d000), so no overlap. Used by the EMAC glue only
+	 * ("vendor-qos" private flag, emac_rockchip.c).
+	 */
+	cpu_axi_bus: syscon@10128000 {
+		compatible = "kiui,rk3188-cpu-axi-bus", "syscon";
+		reg = <0x10128000 0x5000>;
+	};
+};
+
+/*
+ * TEST 7: 24 KiB of the 32 KiB on-chip SRAM as a gen_pool for the EMAC's
+ * "tx-sram" experiment (16 TX slots of 1536 bytes; off by default). The
+ * SMP trampoline keeps 0x0-0x50 (rk3188.dtsi); 0x7000-0x8000 stays free.
+ */
+&sram {
+	emac_tx_sram: emac-tx-sram@1000 {
+		reg = <0x1000 0x6000>;
+		pool;
+	};
 };
 
 /* No cpufreq for the first test: drop the OPP tables so nothing can scale. */
@@ -182,6 +208,9 @@
 	local-mac-address = [02 00 00 00 00 de];	/* VERIFIED: vendor read it from the IDB */
 	assigned-clocks = <&cru SCLK_MAC>;
 	assigned-clock-parents = <&ext_rmii>;
+	/* TEST 7: vendor AXI QoS ("vendor-qos") and SRAM TX ("tx-sram") */
+	kiui,cpu-axi-bus = <&cpu_axi_bus>;
+	kiui,tx-sram = <&emac_tx_sram>;
 	status = "okay";
 
 	mdio {

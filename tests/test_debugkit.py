@@ -29,9 +29,13 @@ ARM_GCC = os.path.join(ROOT, "toolchain", "arm-gnu-toolchain-14.3.rel1-x86_64-ar
 T3 = os.path.join(ROOT, "out", "test3")
 
 # register windows diag may read (base, size): GRF, CRU, GPIO0, GPIO3, EMAC, dwc2 host, dwc2 otg,
-# and since test 6 the PMU boot-flag registers (diag boot)
+# and since test 6 the PMU boot-flag registers (diag boot); since test 7 (diag qos) the memory
+# scheduler +0x14 and priority/mode (+0x8, +0xc) of the always-on QoS blocks DMAC, CPU0, CPU1R,
+# CPU1W, PERI only (never GPU/VPU/LCDC: their power domains may be off)
 ALLOWED = [(0x20008000, 0x200), (0x20000000, 0x200), (0x2000A000, 0x100), (0x20080000, 0x100),
-           (0x10204000, 0x3C), (0x101C0000, 0x1000), (0x10180000, 0x1000), (0x20004040, 0x10)]
+           (0x10204000, 0x3C), (0x101C0000, 0x1000), (0x10180000, 0x1000), (0x20004040, 0x10),
+           (0x10128014, 4), (0x10129008, 8), (0x1012A008, 8), (0x1012A088, 8), (0x1012A108, 8),
+           (0x1012C008, 8)]
 FORBIDDEN = {0x101C0020, 0x10180020,          # dwc2 GRXSTSP: FIFO pop
              0x10204014, 0x10204018}          # EMAC RXERR/MISS: counters the driver accumulates
 

@@ -1,0 +1,546 @@
+--- a/drivers/net/ethernet/arc/emac.h
++++ b/drivers/net/ethernet/arc/emac.h
+@@ -104,9 +104,21 @@
+ struct buffer_state {
+ 	struct sk_buff *skb;
+ 	DEFINE_DMA_UNMAP_ADDR(addr);
+-	DEFINE_DMA_UNMAP_LEN(len);
++	DEFINE_DMA_UNMAP_LEN(len);	/* KIUI test 7: 0 = SRAM copy, not mapped */
++	/* KIUI-3188 local patch (test 7), TX only */
++	u8 retries;			/* UFLO re-sends of this frame so far */
++	u8 in_flight;			/* TX BDs the EMAC held when this was posted */
+ };
+ 
++/*
++ * KIUI-3188 local patch (test 7): on-chip SRAM TX slots (private flag
++ * "tx-sram") and UFLO re-sends (private flag "tx-retry"), see emac_main.c.
++ * The slot count must divide TX_BD_NUM so that BD i always uses slot
++ * i % slots and at most slots - 1 frames are in flight.
++ */
++#define ARC_EMAC_SRAM_SLOTS	16
++#define ARC_EMAC_TX_RETRIES	3
++
+ struct arc_emac_mdio_bus_data {
+ 	struct gpio_desc *reset_gpio;
+ 	int msec;
+@@ -197,6 +209,28 @@
+ 	u32 tx_last_err_info;
+ 	u32 tx_last_big_info;		/* last completed frame >= 1000 B */
+ 
++	/*
++	 * KIUI-3188 local patch (test 7): the box showed ~6 % of the
++	 * full-size TX frames ending in UFLO (TX FIFO underflow). Where
++	 * exactly the size limit is, whether it needs other frames in flight,
++	 * and two experiments: re-send on UFLO, and send from on-chip SRAM
++	 * (no DDR access by the EMAC's DMA).
++	 */
++	bool tx_retry;			/* ethtool priv flag "tx-retry" */
++	bool tx_sram;			/* ethtool priv flag "tx-sram" */
++	void *tx_sram_va;		/* ARC_EMAC_SRAM_SLOTS * EMAC_BUFFER_SIZE */
++	dma_addr_t tx_sram_pa;
++	unsigned long tx_uflo_retried;	/* re-sent after UFLO */
++	unsigned long tx_uflo_lost;	/* UFLO and not re-sent */
++	unsigned long tx_uflo_alone;	/* UFLO on a frame posted to an idle ring */
++	unsigned long tx_retry_ok;	/* re-sent frame then completed fine */
++	unsigned long tx_sram_frames;
++	unsigned long tx_sram_fallback;	/* tx-sram on, but no free slot */
++	unsigned int tx_err_len_min;	/* shortest frame that failed */
++	unsigned int tx_err_len_max;
++	unsigned int tx_ok_len_max;	/* longest frame that completed fine */
++	unsigned int pollrate_default;	/* hclk in MHz (upstream value) */
++
+ 	unsigned int n_glue_stats;
+ 	const char (*glue_stat_names)[ETH_GSTRING_LEN];
+ 	void (*get_glue_stats)(struct arc_emac_priv *priv, u64 *data);
+--- a/drivers/net/ethernet/arc/emac_main.c
++++ b/drivers/net/ethernet/arc/emac_main.c
+@@ -12,6 +12,7 @@
+ 
+ #include <linux/crc32.h>
+ #include <linux/etherdevice.h>
++#include <linux/genalloc.h>
+ #include <linux/interrupt.h>
+ #include <linux/io.h>
+ #include <linux/module.h>
+@@ -26,6 +27,15 @@
+ 
+ static void arc_emac_restart(struct net_device *ndev);
+ 
++/*
++ * KIUI-3188 local patch (test 7): R_POLLRATE as a run-time knob (applied
++ * at the next "ip link set <if> up"). Upstream writes hclk / 1 MHz (127 on
++ * the box, "1 ms"); the RK3188 vendor kernel wrote 200. 0 = upstream.
++ */
++static unsigned int pollrate;
++module_param(pollrate, uint, 0644);
++MODULE_PARM_DESC(pollrate, "R_POLLRATE written at open (0 = hclk in MHz)");
++
+ /**
+  * arc_emac_tx_avail - Return the number of available slots in the tx ring.
+  * @priv: Pointer to ARC EMAC private data structure.
+@@ -37,6 +47,23 @@
+ 	return (priv->txbd_dirty + TX_BD_NUM - priv->txbd_curr - 1) % TX_BD_NUM;
+ }
+ 
++/*
++ * KIUI-3188 local patch (test 7): with "tx-sram" on, at most
++ * ARC_EMAC_SRAM_SLOTS - 1 frames may be in flight (one SRAM slot each);
++ * the queue is stopped and woken on this, not on the ring alone.
++ */
++static inline int arc_emac_tx_room(struct arc_emac_priv *priv)
++{
++	int avail = arc_emac_tx_avail(priv);
++
++	if (READ_ONCE(priv->tx_sram) && priv->tx_sram_va) {
++		int in_flight = TX_BD_NUM - 1 - avail;
++
++		avail = min(avail, ARC_EMAC_SRAM_SLOTS - 1 - in_flight);
++	}
++	return max(avail, 0);
++}
++
+ /**
+  * arc_emac_adjust_link - Adjust the PHY link duplex.
+  * @ndev:	Pointer to the net_device structure.
+@@ -144,11 +171,23 @@
+ 	"reg_enable",
+ 	"reg_status",
+ 	"reg_pollrate",
++	/* test 7: UFLO re-sends, SRAM experiment, failing frame lengths */
++	"tx_uflo_retried",
++	"tx_uflo_lost",
++	"tx_uflo_alone",
++	"tx_retry_ok",
++	"tx_sram_frames",
++	"tx_sram_fallback",
++	"tx_err_len_min",
++	"tx_err_len_max",
++	"tx_ok_len_max",
+ };
+ 
+ /* test 6: core private flags; the glue's flags follow them */
+ static const char arc_emac_flag_names[][ETH_GSTRING_LEN] = {
+ 	"tx-bounce",
++	"tx-retry",	/* test 7 */
++	"tx-sram",	/* test 7 */
+ };
+ 
+ static int arc_emac_get_sset_count(struct net_device *ndev, int sset)
+@@ -218,6 +257,15 @@
+ 	data[n++] = arc_reg_get(priv, R_ENABLE);
+ 	data[n++] = arc_reg_get(priv, R_STATUS);
+ 	data[n++] = arc_reg_get(priv, R_POLLRATE);
++	data[n++] = priv->tx_uflo_retried;
++	data[n++] = priv->tx_uflo_lost;
++	data[n++] = priv->tx_uflo_alone;
++	data[n++] = priv->tx_retry_ok;
++	data[n++] = priv->tx_sram_frames;
++	data[n++] = priv->tx_sram_fallback;
++	data[n++] = priv->tx_err_len_min;
++	data[n++] = priv->tx_err_len_max;
++	data[n++] = priv->tx_ok_len_max;
+ 
+ 	if (priv->n_glue_stats && priv->get_glue_stats)
+ 		priv->get_glue_stats(priv, data + n);
+@@ -228,25 +276,75 @@
+ 	struct arc_emac_priv *priv = netdev_priv(ndev);
+ 	u32 flags = priv->tx_bounce ? BIT(0) : 0;
+ 
++	if (priv->tx_retry)
++		flags |= BIT(1);
++	if (priv->tx_sram)
++		flags |= BIT(2);
+ 	if (priv->n_glue_flags && priv->get_glue_flags)
+ 		flags |= priv->get_glue_flags(priv) << ARRAY_SIZE(arc_emac_flag_names);
+ 	return flags;
+ }
+ 
++/*
++ * KIUI-3188 local patch (test 7): SRAM TX slots for "tx-sram", taken from
++ * the mmio-sram partition the DT names in "kiui,tx-sram" (the RK3188's
++ * 32 KiB on-chip SRAM at 0x10080000). Allocated on first use, never freed
++ * while the device exists; the slots are only written by arc_emac_tx().
++ * UNPROVEN that the EMAC's AHB master can read this SRAM: if it cannot,
++ * frames go out wrong or not at all, and switching the flag off again (plus
++ * the TX watchdog) recovers.
++ */
++static int arc_emac_sram_get(struct arc_emac_priv *priv)
++{
++	size_t size = ARC_EMAC_SRAM_SLOTS * EMAC_BUFFER_SIZE;
++	struct gen_pool *pool;
++
++	if (priv->tx_sram_va)
++		return 0;
++	pool = of_gen_pool_get(priv->dev->of_node, "kiui,tx-sram", 0);
++	if (!pool)
++		return -ENODEV;
++	priv->tx_sram_va = gen_pool_dma_alloc(pool, size, &priv->tx_sram_pa);
++	if (!priv->tx_sram_va)
++		return -ENOMEM;
++	dev_info(priv->dev, "tx-sram: %u slots of %u bytes at %pad\n",
++		 ARC_EMAC_SRAM_SLOTS, EMAC_BUFFER_SIZE, &priv->tx_sram_pa);
++	return 0;
++}
++
+ static int arc_emac_set_priv_flags(struct net_device *ndev, u32 flags)
+ {
+ 	struct arc_emac_priv *priv = netdev_priv(ndev);
+ 	u32 glue = flags >> ARRAY_SIZE(arc_emac_flag_names);
+ 	int err = 0;
+ 
++	if (flags & BIT(2)) {
++		err = arc_emac_sram_get(priv);
++		if (err) {
++			netdev_err(ndev, "tx-sram: no SRAM for TX (%d)\n", err);
++			return err;
++		}
++	}
+ 	if (priv->n_glue_flags && priv->set_glue_flags)
+ 		err = priv->set_glue_flags(priv, glue);
+ 	if (err)
+ 		return err;
+ 	WRITE_ONCE(priv->tx_bounce, !!(flags & BIT(0)));
+-	netdev_info(ndev, "private flags now %#x (tx-bounce %s)\n",
++	WRITE_ONCE(priv->tx_retry, !!(flags & BIT(1)));
++	/*
++	 * tx-sram is read by arc_emac_tx() and by arc_emac_tx_room() under
++	 * the TX lock: change it under that lock too, so that one xmit sees
++	 * one value. Frames already in flight keep their buffers (an SRAM
++	 * copy is told apart by its unmap length 0).
++	 */
++	netif_tx_lock_bh(ndev);
++	WRITE_ONCE(priv->tx_sram, !!(flags & BIT(2)));
++	netif_tx_unlock_bh(ndev);
++	netdev_info(ndev, "private flags now %#x (tx-bounce %s, tx-retry %s, tx-sram %s)\n",
+ 		    arc_emac_get_priv_flags(ndev),
+-		    priv->tx_bounce ? "on" : "off");
++		    priv->tx_bounce ? "on" : "off",
++		    priv->tx_retry ? "on" : "off",
++		    priv->tx_sram ? "on" : "off");
+ 	return 0;
+ }
+ 
+@@ -278,6 +376,82 @@
+ 
+ #define FIRST_OR_LAST_MASK	(FIRST_MASK | LAST_MASK)
+ 
++/*
++ * KIUI-3188 local patch (test 7): hand one frame to the EMAC at txbd_curr.
++ * Used by arc_emac_tx() and by the UFLO re-send in arc_emac_tx_clean().
++ * The caller holds the TX lock (ndo_start_xmit does) and has checked that
++ * the ring has a free BD. With "tx-sram" on, the frame is copied into the
++ * SRAM slot of this BD (no DMA mapping: unmap length 0) while fewer than
++ * ARC_EMAC_SRAM_SLOTS - 1 frames are in flight; otherwise it is mapped
++ * from DDR as upstream does. Returns false if the frame was dropped.
++ */
++static bool arc_emac_post(struct net_device *ndev, struct sk_buff *skb,
++			  unsigned int retries)
++{
++	struct arc_emac_priv *priv = netdev_priv(ndev);
++	unsigned int i = priv->txbd_curr;
++	struct buffer_state *tx_buff = &priv->tx_buff[i];
++	unsigned int len = max_t(unsigned int, ETH_ZLEN, skb->len);
++	unsigned int in_flight = TX_BD_NUM - 1 - arc_emac_tx_avail(priv);
++	struct device *dev = ndev->dev.parent;
++	dma_addr_t addr;
++
++	if (unlikely(READ_ONCE(priv->tx_sram)) && priv->tx_sram_va) {
++		if (in_flight < ARC_EMAC_SRAM_SLOTS - 1) {
++			unsigned int off = (i % ARC_EMAC_SRAM_SLOTS) *
++					   EMAC_BUFFER_SIZE;
++
++			/* skb_padto() made skb->data at least len bytes long */
++			memcpy(priv->tx_sram_va + off, skb->data, len);
++			addr = priv->tx_sram_pa + off;
++			dma_unmap_len_set(tx_buff, len, 0);
++			priv->tx_sram_frames++;
++			goto post;
++		}
++		priv->tx_sram_fallback++;
++	}
++
++	addr = dma_map_single(dev, (void *)skb->data, len, DMA_TO_DEVICE);
++
++	if (unlikely(dma_mapping_error(dev, addr))) {
++		ndev->stats.tx_dropped++;
++		ndev->stats.tx_errors++;
++		dev_kfree_skb_any(skb);
++		return false;
++	}
++	dma_unmap_len_set(tx_buff, len, len);
++post:
++	dma_unmap_addr_set(tx_buff, addr, addr);
++	tx_buff->retries = retries;
++	tx_buff->in_flight = min(in_flight, 255U);
++
++	priv->txbd[i].data = cpu_to_le32(addr);
++
++	/* Make sure pointer to data buffer (and an SRAM copy) is set */
++	wmb();
++
++	skb_tx_timestamp(skb);
++
++	priv->txbd[i].info = cpu_to_le32(FOR_EMAC | FIRST_OR_LAST_MASK | len);
++
++	/* Make sure info word is set */
++	wmb();
++
++	tx_buff->skb = skb;
++
++	/* Increment index to point to the next BD */
++	priv->txbd_curr = (i + 1) % TX_BD_NUM;
++	return true;
++}
++
++/* only frames that came from DDR were mapped (test 7: SRAM copies were not) */
++static void arc_emac_tx_unmap(struct device *dev, struct buffer_state *tx_buff)
++{
++	if (dma_unmap_len(tx_buff, len))
++		dma_unmap_single(dev, dma_unmap_addr(tx_buff, addr),
++				 dma_unmap_len(tx_buff, len), DMA_TO_DEVICE);
++}
++
+ /**
+  * arc_emac_tx_clean - clears processed by EMAC Tx BDs.
+  * @ndev:	Pointer to the network device.
+@@ -287,15 +461,20 @@
+ 	struct arc_emac_priv *priv = netdev_priv(ndev);
+ 	struct net_device_stats *stats = &ndev->stats;
+ 	struct device *dev = ndev->dev.parent;
++	struct sk_buff_head resend;
++	struct sk_buff *skb;
+ 	unsigned int i;
+ 
++	__skb_queue_head_init(&resend);
++
+ 	for (i = 0; i < TX_BD_NUM; i++) {
+ 		unsigned int *txbd_dirty = &priv->txbd_dirty;
+ 		struct arc_emac_bd *txbd = &priv->txbd[*txbd_dirty];
+ 		struct buffer_state *tx_buff = &priv->tx_buff[*txbd_dirty];
+-		struct sk_buff *skb = tx_buff->skb;
+ 		unsigned int info = le32_to_cpu(txbd->info);
++		bool resent = false;
+ 
++		skb = tx_buff->skb;
+ 		if ((info & FOR_EMAC) || !txbd->data || !skb)
+ 			break;
+ 
+@@ -320,18 +499,54 @@
+ 			if (bad) {
+ 				priv->tx_err_len[b]++;
+ 				priv->tx_last_err_info = info;
++				/* test 7: where the size limit is */
++				if (!priv->tx_err_len_min || flen < priv->tx_err_len_min)
++					priv->tx_err_len_min = flen;
++				priv->tx_err_len_max = max(priv->tx_err_len_max, flen);
++				/* test 7: underflow with nothing queued before it */
++				if ((info & UFLO) && !tx_buff->in_flight)
++					priv->tx_uflo_alone++;
+ 			} else {
+ 				priv->tx_ok_len[b]++;
++				priv->tx_ok_len_max = max(priv->tx_ok_len_max, flen);
++				if (tx_buff->retries)
++					priv->tx_retry_ok++;
+ 			}
+ 			if (flen >= 1000)
+ 				priv->tx_last_big_info = info;
+ 			if (bad || flen >= 1000)
+-				netdev_dbg(ndev, "tx done bd %u len %u buf %08x info %08x\n",
++				netdev_dbg(ndev, "tx done bd %u len %u buf %08x info %08x in-flight %u retries %u\n",
+ 					   *txbd_dirty, flen,
+-					   (u32)dma_unmap_addr(tx_buff, addr), info);
++					   (u32)dma_unmap_addr(tx_buff, addr), info,
++					   tx_buff->in_flight, tx_buff->retries);
++		}
++
++		arc_emac_tx_unmap(dev, tx_buff);
++
++		/*
++		 * KIUI-3188 local patch (test 7), private flag "tx-retry": a
++		 * frame that ended in UFLO only (the EMAC's TX FIFO ran dry,
++		 * nothing wrong with the frame) is posted again, at most
++		 * ARC_EMAC_TX_RETRIES times, behind the frames already queued
++		 * (so it can arrive out of order). Re-posted below, under the
++		 * TX lock, after this loop.
++		 */
++		if (unlikely(info & UFLO)) {
++			stats->tx_fifo_errors++;
++			if (READ_ONCE(priv->tx_retry) &&
++			    !(info & (DROP | DEFR | LTCL)) &&
++			    tx_buff->retries < ARC_EMAC_TX_RETRIES) {
++				skb->cb[0] = tx_buff->retries + 1;
++				__skb_queue_tail(&resend, skb);
++				resent = true;
++			} else {
++				priv->tx_uflo_lost++;
++			}
+ 		}
+ 
+-		if (unlikely(info & (DROP | DEFR | LTCL | UFLO))) {
++		if (resent) {
++			/* neither an error nor a packet yet */
++		} else if (unlikely(info & (DROP | DEFR | LTCL | UFLO))) {
+ 			stats->tx_errors++;
+ 			stats->tx_dropped++;
+ 
+@@ -340,19 +555,14 @@
+ 
+ 			if (info & LTCL)
+ 				stats->collisions++;
+-
+-			if (info & UFLO)
+-				stats->tx_fifo_errors++;
+ 		} else if (likely(info & FIRST_OR_LAST_MASK)) {
+ 			stats->tx_packets++;
+ 			stats->tx_bytes += skb->len;
+ 		}
+ 
+-		dma_unmap_single(dev, dma_unmap_addr(tx_buff, addr),
+-				 dma_unmap_len(tx_buff, len), DMA_TO_DEVICE);
+-
+ 		/* return the sk_buff to system */
+-		dev_consume_skb_irq(skb);
++		if (!resent)
++			dev_consume_skb_irq(skb);
+ 
+ 		txbd->data = 0;
+ 		txbd->info = 0;
+@@ -361,12 +571,38 @@
+ 		*txbd_dirty = (*txbd_dirty + 1) % TX_BD_NUM;
+ 	}
+ 
++	/*
++	 * test 7: re-send under the TX lock (arc_emac_tx() on another CPU
++	 * also writes txbd_curr). This runs in the NAPI poll (softirq).
++	 */
++	if (unlikely(!skb_queue_empty(&resend))) {
++		netif_tx_lock(ndev);
++		while ((skb = __skb_dequeue(&resend))) {
++			unsigned int retries = skb->cb[0];
++
++			if (!netif_running(ndev) || !arc_emac_tx_avail(priv)) {
++				stats->tx_errors++;
++				stats->tx_dropped++;
++				dev_kfree_skb_any(skb);
++				priv->tx_uflo_lost++;
++			} else if (arc_emac_post(ndev, skb, retries)) {
++				priv->tx_uflo_retried++;
++			} else {
++				/* arc_emac_post() dropped and counted it */
++				priv->tx_uflo_lost++;
++			}
++		}
++		if (!arc_emac_tx_room(priv))
++			netif_stop_queue(ndev);
++		netif_tx_unlock(ndev);
++	}
++
+ 	/* Ensure that txbd_dirty is visible to tx() before checking
+ 	 * for queue stopped.
+ 	 */
+ 	smp_mb();
+ 
+-	if (netif_queue_stopped(ndev) && arc_emac_tx_avail(priv))
++	if (netif_queue_stopped(ndev) && arc_emac_tx_room(priv))
+ 		netif_wake_queue(ndev);
+ 
+ 	/*
+@@ -726,6 +962,9 @@
+ 	arc_reg_set(priv, R_RX_RING, (unsigned int)priv->rxbd_dma);
+ 	arc_reg_set(priv, R_TX_RING, (unsigned int)priv->txbd_dma);
+ 
++	/* KIUI-3188 local patch (test 7): run-time poll rate, see above */
++	arc_reg_set(priv, R_POLLRATE, pollrate ?: priv->pollrate_default);
++
+ 	/* Enable interrupts */
+ 	arc_reg_set(priv, R_ENABLE, RXINT_MASK | TXINT_MASK | ERR_MASK);
+ 
+@@ -802,10 +1041,7 @@
+ 		struct buffer_state *tx_buff = &priv->tx_buff[i];
+ 
+ 		if (tx_buff->skb) {
+-			dma_unmap_single(dev,
+-					 dma_unmap_addr(tx_buff, addr),
+-					 dma_unmap_len(tx_buff, len),
+-					 DMA_TO_DEVICE);
++			arc_emac_tx_unmap(dev, tx_buff);
+ 
+ 			/* return the sk_buff to system */
+ 			dev_kfree_skb_irq(tx_buff->skb);
+@@ -924,11 +1160,7 @@
+ static netdev_tx_t arc_emac_tx(struct sk_buff *skb, struct net_device *ndev)
+ {
+ 	struct arc_emac_priv *priv = netdev_priv(ndev);
+-	unsigned int len, *txbd_curr = &priv->txbd_curr;
+-	struct net_device_stats *stats = &ndev->stats;
+-	__le32 *info = &priv->txbd[*txbd_curr].info;
+-	struct device *dev = ndev->dev.parent;
+-	dma_addr_t addr;
++	unsigned int len;
+ 
+ 	if (skb_padto(skb, ETH_ZLEN))
+ 		return NETDEV_TX_OK;
+@@ -967,33 +1199,12 @@
+ 	if (((unsigned long)skb->data & 1023) + len > 1024)
+ 		priv->tx_cross_1k++;
+ 
+-	addr = dma_map_single(dev, (void *)skb->data, len, DMA_TO_DEVICE);
+-
+-	if (unlikely(dma_mapping_error(dev, addr))) {
+-		stats->tx_dropped++;
+-		stats->tx_errors++;
+-		dev_kfree_skb_any(skb);
++	/*
++	 * KIUI-3188 local patch (test 7): mapping (or the SRAM copy) and the
++	 * BD write moved into arc_emac_post(), shared with the UFLO re-send.
++	 */
++	if (!arc_emac_post(ndev, skb, 0))
+ 		return NETDEV_TX_OK;
+-	}
+-	dma_unmap_addr_set(&priv->tx_buff[*txbd_curr], addr, addr);
+-	dma_unmap_len_set(&priv->tx_buff[*txbd_curr], len, len);
+-
+-	priv->txbd[*txbd_curr].data = cpu_to_le32(addr);
+-
+-	/* Make sure pointer to data buffer is set */
+-	wmb();
+-
+-	skb_tx_timestamp(skb);
+-
+-	*info = cpu_to_le32(FOR_EMAC | FIRST_OR_LAST_MASK | len);
+-
+-	/* Make sure info word is set */
+-	wmb();
+-
+-	priv->tx_buff[*txbd_curr].skb = skb;
+-
+-	/* Increment index to point to the next BD */
+-	*txbd_curr = (*txbd_curr + 1) % TX_BD_NUM;
+ 
+ 	/* Ensure that tx_clean() sees the new txbd_curr before
+ 	 * checking the queue status. This prevents an unneeded wake
+@@ -1001,11 +1212,12 @@
+ 	 */
+ 	smp_mb();
+ 
+-	if (!arc_emac_tx_avail(priv)) {
++	/* test 7: arc_emac_tx_room() also counts the tx-sram slots */
++	if (!arc_emac_tx_room(priv)) {
+ 		netif_stop_queue(ndev);
+ 		/* Refresh tx_dirty */
+ 		smp_mb();
+-		if (arc_emac_tx_avail(priv))
++		if (arc_emac_tx_room(priv))
+ 			netif_start_queue(ndev);
+ 	}
+ 
+@@ -1281,7 +1493,8 @@
+ 	dev_info(dev, "ARC EMAC detected with id: 0x%x\n", id);
+ 
+ 	/* Set poll rate so that it polls every 1 ms */
+-	arc_reg_set(priv, R_POLLRATE, clock_frequency / 1000000);
++	priv->pollrate_default = clock_frequency / 1000000;
++	arc_reg_set(priv, R_POLLRATE, pollrate ?: priv->pollrate_default);
+ 
+ 	/*
+ 	 * Put the device into a known quiescent state before requesting

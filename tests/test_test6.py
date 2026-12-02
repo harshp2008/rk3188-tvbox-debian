@@ -74,8 +74,9 @@ class TestConfig(unittest.TestCase):
 
 class TestPatches(unittest.TestCase):
     def test_order_and_count(self):
+        # test 6 = 0001..0011; later tests add patches after them (test_test7.py)
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
-        self.assertEqual([n[:4] for n in names], ["%04d" % i for i in range(1, 12)])
+        self.assertEqual([n[:4] for n in names][:11], ["%04d" % i for i in range(1, 12)])
 
     def test_0007_dwc2_fifo(self):
         p = patch("0007-")
@@ -243,7 +244,9 @@ class TestInitramfs(unittest.TestCase):
         self.assertIn("PMU=0x20004000", d)
 
     def test_os_release(self):
-        self.assertIn('VERSION="test6', read("initramfs", "os-release"))
+        # test 6 or a later build (test_test7.py pins the current one)
+        m = re.search(r'VERSION="test(\d+)', read("initramfs", "os-release"))
+        self.assertGreaterEqual(int(m.group(1)), 6)
 
 
 @unittest.skipUnless(os.path.isdir(T6), "out/test6 not built yet")
@@ -288,8 +291,11 @@ class TestToolsNeverFlash(unittest.TestCase):
             self.assertNotRegex(code, r"rkflashtool|\badb\b|\bsudo\b|\bdd\b", t)
 
     def test_qemu_tag(self):
-        self.assertIn('TAG = "kiui-test6"', read("tools", "qemu-smoke.py"))
-        self.assertIn('CONFIG_LOCALVERSION="-kiui-test6-qemu"', read("kernel", "qemu-virt.config"))
+        # test 6 or a later build (test_test7.py pins the current one)
+        m = re.search(r'TAG = "kiui-test(\d+)"', read("tools", "qemu-smoke.py"))
+        self.assertGreaterEqual(int(m.group(1)), 6)
+        m = re.search(r'CONFIG_LOCALVERSION="-kiui-test(\d+)-qemu"', read("kernel", "qemu-virt.config"))
+        self.assertGreaterEqual(int(m.group(1)), 6)
 
 
 if __name__ == "__main__":

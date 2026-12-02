@@ -1,0 +1,253 @@
+--- a/drivers/net/ethernet/arc/emac_rockchip.c
++++ b/drivers/net/ethernet/arc/emac_rockchip.c
+@@ -28,6 +28,57 @@
+ 	u32 grf_io_bits;
+ };
+ 
++/*
++ * KIUI-3188 local patch (test 7): the RK3188 vendor kernel (3.0.36,
++ * rk30_map_io() disassembled from the box's kernel.img; static map
++ * 0xfeb28000 -> 0x10128000, 32 KiB) programs the CPU AXI bus right after
++ * mapping it, before anything else runs:
++ *   QoS priority (+0x8) of DMAC (0x1000), CPU0 (0x2000), CPU1R (0x2080),
++ *   CPU1W (0x2100) = 0, PERI (0x4000) = 0xa (2 | 2 << 2), GPU (0x5000) = 9,
++ *   LCDC0 (0x7000) = LCDC1 (0x7180) = 0xf; memory scheduler + 0x14 = 0x3f.
++ * The same QoS block layout is in mainline's rk3xxx.dtsi ("rockchip,
++ * rk3066-qos" at 0x1012d000 GPU, 0x1012f000 LCDC0, ...: priority +0x8,
++ * mode +0xc, bandwidth +0x10, saturation +0x14), but mainline only saves
++ * and restores those around power-domain switches and never sets a
++ * priority; PERI (the master behind the EMAC, USB, SD/eMMC DMA) is not
++ * described at all. So under mainline the EMAC's TX DMA competes for DDR
++ * at whatever priority the loader left. The box test showed ~6 % of the
++ * full-size TX frames ending in TX FIFO underflow (UFLO): the DMA did not
++ * deliver the frame's data in time. ASSUMED cause: DDR/NoC latency for
++ * the PERI port; this sets the vendor values (always-on domains only: the
++ * GPU/LCDC QoS registers sit in power domains mainline may switch off,
++ * and accessing them then can hang the bus) and lets the box switch it:
++ *   ethtool --set-priv-flags end0 vendor-qos off|on
++ * ("off" restores the values read at probe). The two values are module
++ * parameters (applied the next time the flag goes on; -1 = leave alone).
++ */
++#define RK3188_MSCH_READLATENCY	0x0014
++#define RK3188_QOS_PRIORITY	0x8
++#define RK3188_QOS_MODE		0xc
++#define RK3188_QOS_BANDWIDTH	0x10
++#define RK3188_QOS_SATURATION	0x14
++/* QoS generators whose priority the vendor sets, in always-on domains */
++static const unsigned int rk3188_qos_base[] = {
++	0x1000,	/* DMAC */
++	0x2000,	/* CPU0 */
++	0x2080,	/* CPU1R */
++	0x2100,	/* CPU1W */
++	0x4000,	/* PERI: EMAC, USB, SD/eMMC, NAND */
++};
++#define ARRAY_SIZE_QOS_PRIO	5
++static_assert(ARRAY_SIZE(rk3188_qos_base) == ARRAY_SIZE_QOS_PRIO);
++#define RK3188_QOS_PERI		4	/* index into rk3188_qos_base */
++
++static int qos_peri = 0xa;
++module_param(qos_peri, int, 0644);
++MODULE_PARM_DESC(qos_peri, "PERI QoS priority with vendor-qos on (vendor 0xa = 2|2<<2, max 0xf; -1 = leave)");
++static int qos_cpu;
++module_param(qos_cpu, int, 0644);
++MODULE_PARM_DESC(qos_cpu, "DMAC/CPU0/CPU1R/CPU1W QoS priority with vendor-qos on (vendor 0; -1 = leave)");
++static int msch_readlatency = 0x3f;
++module_param(msch_readlatency, int, 0644);
++MODULE_PARM_DESC(msch_readlatency, "memory scheduler +0x14 with vendor-qos on (vendor 0x3f; -1 = leave)");
++
+ struct rockchip_priv_data {
+ 	struct arc_emac_priv emac;
+ 	struct regmap *grf;
+@@ -38,6 +89,11 @@
+ 	/* KIUI-3188 local patch (test 6) */
+ 	u32 grf_io_at_probe;
+ 	bool vendor_io;
++	/* KIUI-3188 local patch (test 7): CPU AXI bus QoS, see below */
++	struct regmap *axi;
++	u32 qos_at_probe[ARRAY_SIZE_QOS_PRIO];
++	u32 msch_rl_at_probe;
++	bool vendor_qos;
+ };
+ 
+ /*
+@@ -68,8 +124,46 @@
+ 	return err;
+ }
+ 
++/* test 7: vendor CPU AXI QoS on (module parameter values) or as at probe */
++static int emac_rockchip_apply_vendor_qos(struct rockchip_priv_data *emac,
++					  bool on)
++{
++	unsigned int i;
++	int v, err = 0;
++
++	if (!emac->axi)
++		return on ? -EOPNOTSUPP : 0;
++	for (i = 0; i < ARRAY_SIZE(rk3188_qos_base); i++) {
++		v = i == RK3188_QOS_PERI ? qos_peri : qos_cpu;
++		if (!on)
++			v = emac->qos_at_probe[i];
++		if (v < 0)
++			continue;
++		err |= regmap_write(emac->axi, rk3188_qos_base[i] +
++				    RK3188_QOS_PRIORITY, v & 0xf);
++	}
++	v = on ? msch_readlatency : emac->msch_rl_at_probe;
++	if (v >= 0)
++		err |= regmap_write(emac->axi, RK3188_MSCH_READLATENCY, v);
++	if (err)
++		return -EIO;
++	emac->vendor_qos = on;
++	return 0;
++}
++
++static u32 emac_rockchip_axi_read(struct rockchip_priv_data *emac,
++				  unsigned int reg)
++{
++	u32 v = 0;
++
++	if (emac->axi)
++		regmap_read(emac->axi, reg, &v);
++	return v;
++}
++
+ static const char emac_rockchip_flag_names[][ETH_GSTRING_LEN] = {
+ 	"vendor-io-con3",
++	"vendor-qos",	/* test 7 */
+ };
+ 
+ static u32 emac_rockchip_get_flags(struct arc_emac_priv *priv)
+@@ -77,24 +171,39 @@
+ 	struct rockchip_priv_data *emac =
+ 		container_of(priv, struct rockchip_priv_data, emac);
+ 
+-	return emac->vendor_io ? BIT(0) : 0;
++	return (emac->vendor_io ? BIT(0) : 0) | (emac->vendor_qos ? BIT(1) : 0);
+ }
+ 
+ static int emac_rockchip_set_flags(struct arc_emac_priv *priv, u32 flags)
+ {
+ 	struct rockchip_priv_data *emac =
+ 		container_of(priv, struct rockchip_priv_data, emac);
+-	bool on = flags & BIT(0);
++	bool on = flags & BIT(0), qos = flags & BIT(1);
+ 	u32 before = 0, after = 0;
+-	int err;
++	int err = 0;
+ 
+-	if (on == emac->vendor_io)
+-		return 0;
+-	regmap_read(emac->grf, emac->soc_data->grf_io_offset, &before);
+-	err = emac_rockchip_apply_vendor_io(emac, on);
+-	regmap_read(emac->grf, emac->soc_data->grf_io_offset, &after);
+-	netdev_info(priv->ndev, "GRF_IO_CON3 %08x -> %08x (vendor setting %s)%s\n",
+-		    before, after, on ? "on" : "off", err ? " FAILED" : "");
++	if (on != emac->vendor_io) {
++		regmap_read(emac->grf, emac->soc_data->grf_io_offset, &before);
++		err = emac_rockchip_apply_vendor_io(emac, on);
++		regmap_read(emac->grf, emac->soc_data->grf_io_offset, &after);
++		netdev_info(priv->ndev, "GRF_IO_CON3 %08x -> %08x (vendor setting %s)%s\n",
++			    before, after, on ? "on" : "off", err ? " FAILED" : "");
++		if (err)
++			return err;
++	}
++	if (qos != emac->vendor_qos) {
++		before = emac_rockchip_axi_read(emac, rk3188_qos_base[RK3188_QOS_PERI] +
++						RK3188_QOS_PRIORITY);
++		err = emac_rockchip_apply_vendor_qos(emac, qos);
++		netdev_info(priv->ndev, "AXI QoS %s: PERI priority %x -> %x, CPU0 %x, msch +0x14 %x%s\n",
++			    qos ? "vendor" : "as at probe", before,
++			    emac_rockchip_axi_read(emac, rk3188_qos_base[RK3188_QOS_PERI] +
++						   RK3188_QOS_PRIORITY),
++			    emac_rockchip_axi_read(emac, rk3188_qos_base[1] +
++						   RK3188_QOS_PRIORITY),
++			    emac_rockchip_axi_read(emac, RK3188_MSCH_READLATENCY),
++			    err ? " FAILED" : "");
++	}
+ 	return err;
+ }
+ 
+@@ -105,6 +214,19 @@
+ 	"macref_hz",
+ 	"macref_parent_ext_rmii",
+ 	"hclk_hz",
++	/* test 7: CPU AXI bus QoS (live, 0 without the DT syscon) */
++	"qos_peri_prio",
++	"qos_peri_mode",
++	"qos_peri_bandwidth",
++	"qos_peri_saturation",
++	"qos_dmac_prio",
++	"qos_cpu0_prio",
++	"qos_cpu1r_prio",
++	"qos_cpu1w_prio",
++	"msch_readlatency",
++	"qos_peri_prio_at_probe",
++	"qos_cpu0_prio_at_probe",
++	"msch_readlatency_at_probe",
+ };
+ 
+ static void emac_rockchip_get_stats(struct arc_emac_priv *priv, u64 *data)
+@@ -124,6 +246,20 @@
+ 	data[3] = clk_get_rate(emac->refclk);
+ 	data[4] = parent && !strcmp(__clk_get_name(parent), "ext_rmii");
+ 	data[5] = clk_get_rate(priv->clk);
++	/* test 7 */
++	v = rk3188_qos_base[RK3188_QOS_PERI];
++	data[6] = emac_rockchip_axi_read(emac, v + RK3188_QOS_PRIORITY);
++	data[7] = emac_rockchip_axi_read(emac, v + RK3188_QOS_MODE);
++	data[8] = emac_rockchip_axi_read(emac, v + RK3188_QOS_BANDWIDTH);
++	data[9] = emac_rockchip_axi_read(emac, v + RK3188_QOS_SATURATION);
++	data[10] = emac_rockchip_axi_read(emac, rk3188_qos_base[0] + RK3188_QOS_PRIORITY);
++	data[11] = emac_rockchip_axi_read(emac, rk3188_qos_base[1] + RK3188_QOS_PRIORITY);
++	data[12] = emac_rockchip_axi_read(emac, rk3188_qos_base[2] + RK3188_QOS_PRIORITY);
++	data[13] = emac_rockchip_axi_read(emac, rk3188_qos_base[3] + RK3188_QOS_PRIORITY);
++	data[14] = emac_rockchip_axi_read(emac, RK3188_MSCH_READLATENCY);
++	data[15] = emac->qos_at_probe[RK3188_QOS_PERI];
++	data[16] = emac->qos_at_probe[1];
++	data[17] = emac->msch_rl_at_probe;
+ }
+ 
+ static void emac_rockchip_set_mac_speed(void *priv, unsigned int speed)
+@@ -297,6 +433,42 @@
+ 			 priv->grf_io_at_probe, after, err ? " FAILED" : "");
+ 		err = 0;
+ 	}
++	/*
++	 * KIUI-3188 local patch (test 7): vendor CPU AXI QoS, only when the
++	 * DT gives the bus as a syscon ("kiui,cpu-axi-bus"); never fatal.
++	 */
++	priv->axi = syscon_regmap_lookup_by_phandle_optional(dev->of_node,
++							     "kiui,cpu-axi-bus");
++	if (IS_ERR(priv->axi)) {
++		dev_warn(dev, "kiui,cpu-axi-bus: %ld, no QoS setting\n",
++			 PTR_ERR(priv->axi));
++		priv->axi = NULL;
++	}
++	if (priv->axi) {
++		unsigned int i;
++
++		for (i = 0; i < ARRAY_SIZE(rk3188_qos_base); i++)
++			regmap_read(priv->axi, rk3188_qos_base[i] +
++				    RK3188_QOS_PRIORITY, &priv->qos_at_probe[i]);
++		regmap_read(priv->axi, RK3188_MSCH_READLATENCY,
++			    &priv->msch_rl_at_probe);
++		err = emac_rockchip_apply_vendor_qos(priv, true);
++		dev_info(dev, "AXI QoS at probe: PERI %x (id %08x mode %x) DMAC %x CPU0 %x CPU1R %x CPU1W %x msch +0x14 %x; now PERI %x CPU0 %x msch %x%s\n",
++			 priv->qos_at_probe[RK3188_QOS_PERI],
++			 emac_rockchip_axi_read(priv, rk3188_qos_base[RK3188_QOS_PERI]),
++			 emac_rockchip_axi_read(priv, rk3188_qos_base[RK3188_QOS_PERI] +
++						RK3188_QOS_MODE),
++			 priv->qos_at_probe[0], priv->qos_at_probe[1],
++			 priv->qos_at_probe[2], priv->qos_at_probe[3],
++			 priv->msch_rl_at_probe,
++			 emac_rockchip_axi_read(priv, rk3188_qos_base[RK3188_QOS_PERI] +
++						RK3188_QOS_PRIORITY),
++			 emac_rockchip_axi_read(priv, rk3188_qos_base[1] +
++						RK3188_QOS_PRIORITY),
++			 emac_rockchip_axi_read(priv, RK3188_MSCH_READLATENCY),
++			 err ? " FAILED" : "");
++		err = 0;
++	}
+ 	priv->emac.n_glue_stats = ARRAY_SIZE(emac_rockchip_stat_names);
+ 	priv->emac.glue_stat_names = emac_rockchip_stat_names;
+ 	priv->emac.get_glue_stats = emac_rockchip_get_stats;

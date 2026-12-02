@@ -30,7 +30,7 @@ Scenarios
   (test 6) noroot/debian also check: kuser helpers present (kuser-check),
           the run-time knobs /sys/module/{dwc2,clk_rk3188}/parameters exist,
           and in Debian the debug kit in /run/rk3188/bin
---tag = the expected kernel release tag (default kiui-test6).
+--tag = the expected kernel release tag (default kiui-test7).
 Exit code 0 = every check passed. The whole console goes to --log.
 """
 import argparse
@@ -154,7 +154,7 @@ def shell_ready(c):
     c.expect(r"# $", 30)
 
 
-TAG = "kiui-test6"
+TAG = "kiui-test7"
 
 
 def kernel_checks(c, chk):
@@ -186,6 +186,15 @@ def test6_kernel_checks(c, chk, kuser):
     lines = out.splitlines()
     chk("restart_mode = 1 (vendor) and rk_host_fifo empty (reset values)",
         rc == 0 and lines[:3] == ["1", "", "end"], out.replace("\n", " | "))
+    if TAG not in ("kiui-test4", "kiui-test5", "kiui-test6"):
+        # test 7: EMAC knobs exist (built in; no EMAC in QEMU, so no device)
+        out, rc = c.run("cat /sys/module/emac_rockchip/parameters/qos_peri "
+                        "/sys/module/emac_rockchip/parameters/qos_cpu "
+                        "/sys/module/emac_rockchip/parameters/msch_readlatency "
+                        "/sys/module/arc_emac/parameters/pollrate; echo end")
+        lines = out.splitlines()
+        chk("test-7 EMAC parameters: qos_peri 10, qos_cpu 0, msch_readlatency 63, pollrate 0",
+            rc == 0 and lines[:5] == ["10", "0", "63", "0", "end"], out.replace("\n", " | "))
 
 
 def scenario_noroot(c, chk):
