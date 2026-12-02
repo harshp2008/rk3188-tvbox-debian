@@ -47,3 +47,31 @@ No bus error: hclk_emmc is on (`clk_ignore_unused`).
 
 test 9; test 10; live core resets released; live CPUs powered; live eMMC pulse.
 FST (live mode 0): endless frames, Mask ROM on USB, no boot.
+
+## Test 11 built (≈ 23:35 IST, not flashed)
+
+Patch 0017 (clk-rk3188): in the restart-prepare handler, after `device_shutdown()` and before the
+CPUs go offline, the loader's eMMC de-init:
+1. M0: dump the controller registers.
+2. M1: enable the card clock if it is off.
+3. M2: CMD0 with arg `0xF0F0F0F0` (start + use_hold + send_initialization + wait_prvdata), wait up to 100 ms for command-done.
+4. M3: CTYPE = 0 (1-bit), BLKSIZ = BYTCNT = 512, INTMASK = 0.
+5. M4: PWREN + RST_n low 5 ms.
+6. M5: back high, 1 ms.
+
+Then, unchanged: CPUs 1–3 off, the loader SRAM reset (mode 4). Switch
+`restart_emmc_reset` (default 1). Config: only `-kiui-test11`.
+
+| check | result |
+|---|---|
+| compile W=1 / build 23:33–23:36 | 0 warnings, 0 config mismatches |
+| zImage | 6,397,768 B, sha256 `955565f46afa7f7764b13edd4bc48e78d9ae69a2b414dc541a7565ce230e66eb` |
+| **`out/test11/plan-b/boot-planB-uart2.img`** | sha256 **`443838baa83b9856ef3da352ff115225506a748ef1910877bdee578885391b79`**, Rockchip id **`5a84611ffd0934cc8d2cddf460fd3b6506d48ceb`** |
+| uart0/1/3 | `afdc5ad0…d619`, `54d3e56f…cd35`, `6c52654a…960e` |
+| tests | ALL CHECKS PASSED, 193 tests, 4 skipped; new `tests/test_test11.py` |
+
+Expected on `reboot`: P0, then M0 (CTYPE 00010000), **M2 with `CD 1`**, M3
+(CTYPE 00000000), M4, M5, P1–P3, A, G1–G4, `S5`, then ROM frames. **More than
+24** (ideally ending in `DDR Version … SRX` and a boot) means the eMMC state was
+the cause. If M2 shows `start taken NO` or `CD 0`, the command did not reach the
+card; send the log.

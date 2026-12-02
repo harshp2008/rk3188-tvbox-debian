@@ -1,0 +1,131 @@
+--- a/drivers/clk/rockchip/clk-rk3188.c
++++ b/drivers/clk/rockchip/clk-rk3188.c
+@@ -1063,12 +1063,117 @@
+ }
+ 
+ /* restart-prepare: process context, after device_shutdown() */
++/*
++ * KIUI-3188 local patch (test 11): de-initialise the eMMC before the reset,
++ * as the vendor loader does before its own (RK3188Loader(L)_V1.28 FlashBoot
++ * 0xe148 -> 0x10298 + 0xde5c, disassembled): CMD0 with argument 0xF0F0F0F0
++ * (GO_PRE_IDLE_STATE: full device reset), controller back to a 1-bit bus,
++ * 512-byte blocks, interrupts masked, then PWREN (+0x04) and RST_n (+0x78)
++ * low for 5 ms and high again. Linux never uses the eMMC (node disabled), so
++ * the card stays as the loader's boot path left it (CTYPE 0x10000: 8-bit),
++ * and after every warm reset so far the boot ROM failed to load the IDB from
++ * it. The loader's partition switch (op 14) is not copied: GO_PRE_IDLE
++ * resets the partition access anyway.
++ * dw_mmc registers: CTRL 0x00, PWREN 0x04, CLKENA 0x10, CTYPE 0x18,
++ * BLKSIZ 0x1c, BYTCNT 0x20, INTMASK 0x24, CMDARG 0x28, CMD 0x2c,
++ * RINTSTS 0x44, STATUS 0x48, RST_n 0x78.
++ */
++#define RK3188_EMMC_BASE	0x1021c000
++#define DWMMC_CMD_START		BIT(31)
++#define DWMMC_CMD_USE_HOLD	BIT(29)
++#define DWMMC_CMD_UPD_CLK	BIT(21)
++#define DWMMC_CMD_INIT		BIT(15)
++#define DWMMC_CMD_PRV_DAT_WAIT	BIT(13)
++#define DWMMC_INT_CD		BIT(2)
++#define DWMMC_INT_HLE		BIT(12)
++
++static int restart_emmc_reset = 1;
++module_param(restart_emmc_reset, int, 0644);
++MODULE_PARM_DESC(restart_emmc_reset,
++		 "KIUI-3188 test 11: 1 = eMMC CMD0 0xF0F0F0F0 + 1-bit + RST_n/PWREN pulse before a reboot, as the vendor loader does (default), 0 = leave the eMMC alone");
++
++static void __iomem *kiui_emmc;
++
++/* start a command, wait until the controller has taken it; returns 0 or -1 */
++static int kiui_emmc_cmd(u32 cmd, u32 arg)
++{
++	unsigned int n = 100000;
++
++	writel(arg, kiui_emmc + 0x28);
++	writel(DWMMC_CMD_START | DWMMC_CMD_USE_HOLD | cmd, kiui_emmc + 0x2c);
++	while ((readl(kiui_emmc + 0x2c) & DWMMC_CMD_START) && --n)
++		udelay(1);
++	return n ? 0 : -1;
++}
++
++static void rk3188_emmc_deinit(void)
++{
++	u32 st, ints = 0;
++	int ret, n;
++
++	if (!kiui_emmc) {
++		kiui_log("M0 eMMC controller not mapped: skipped");
++		return;
++	}
++	kiui_log("M0 eMMC before: CTRL %08x PWREN %08x CLKENA %08x CTYPE %08x STATUS %08x RINTSTS %08x RST_n %08x",
++		 readl(kiui_emmc + 0x00), readl(kiui_emmc + 0x04), readl(kiui_emmc + 0x10),
++		 readl(kiui_emmc + 0x18), readl(kiui_emmc + 0x48), readl(kiui_emmc + 0x44),
++		 readl(kiui_emmc + 0x78));
++	if (!READ_ONCE(restart_emmc_reset)) {
++		kiui_log("M1 restart_emmc_reset=0: eMMC left alone");
++		return;
++	}
++
++	/* card clock must run for the 80 init clocks + CMD0 */
++	if (!(readl(kiui_emmc + 0x10) & 1)) {
++		writel(1, kiui_emmc + 0x10);
++		ret = kiui_emmc_cmd(DWMMC_CMD_UPD_CLK | DWMMC_CMD_PRV_DAT_WAIT, 0);
++		kiui_log("M1 card clock was off: CLKENA = 1, update-clock command -> %d", ret);
++	}
++
++	writel(0xffffffff, kiui_emmc + 0x44);			/* clear RINTSTS */
++	ret = kiui_emmc_cmd(DWMMC_CMD_INIT | DWMMC_CMD_PRV_DAT_WAIT | 0 /* CMD0 */,
++			    0xf0f0f0f0);
++	for (n = 0; n < 100; n++) {			/* up to 100 ms for CD */
++		ints = readl(kiui_emmc + 0x44);
++		if (ints & (DWMMC_INT_CD | DWMMC_INT_HLE))
++			break;
++		mdelay(1);
++	}
++	st = readl(kiui_emmc + 0x48);
++	kiui_log("M2 CMD0 arg f0f0f0f0 (GO_PRE_IDLE): start taken %s, RINTSTS %08x (CD %d, HLE %d) after %d ms, STATUS %08x",
++		 ret ? "NO (timeout)" : "yes", ints, !!(ints & DWMMC_INT_CD),
++		 !!(ints & DWMMC_INT_HLE), n, st);
++	writel(0xffffffff, kiui_emmc + 0x44);
++
++	writel(0, kiui_emmc + 0x18);				/* CTYPE: 1-bit */
++	writel(512, kiui_emmc + 0x1c);				/* BLKSIZ */
++	writel(512, kiui_emmc + 0x20);				/* BYTCNT */
++	writel(0, kiui_emmc + 0x24);				/* INTMASK */
++	kiui_log("M3 CTYPE %08x BLKSIZ %u BYTCNT %u INTMASK %08x",
++		 readl(kiui_emmc + 0x18), readl(kiui_emmc + 0x1c),
++		 readl(kiui_emmc + 0x20), readl(kiui_emmc + 0x24));
++
++	writel(0, kiui_emmc + 0x04);				/* PWREN */
++	writel(0, kiui_emmc + 0x78);				/* RST_n */
++	mdelay(5);
++	kiui_log("M4 PWREN/RST_n low 5 ms (read %08x/%08x)",
++		 readl(kiui_emmc + 0x04), readl(kiui_emmc + 0x78));
++	writel(1, kiui_emmc + 0x04);
++	writel(1, kiui_emmc + 0x78);
++	mdelay(1);
++	kiui_log("M5 eMMC after: PWREN %08x RST_n %08x CTYPE %08x STATUS %08x",
++		 readl(kiui_emmc + 0x04), readl(kiui_emmc + 0x78),
++		 readl(kiui_emmc + 0x18), readl(kiui_emmc + 0x48));
++}
++
+ static int rk3188_restart_cpus_off(struct sys_off_data *data)
+ {
+ 	unsigned int cpu;
+ 	int ret;
+ 
+ 	kiui_log_state("P0 restart-prepare");
++	rk3188_emmc_deinit();
+ 	if (!READ_ONCE(restart_cpus_off)) {
+ 		kiui_log("P1 restart_cpus_off=0: CPUs 1-3 stay powered (mainline behaviour)");
+ 		return NOTIFY_DONE;
+@@ -1218,6 +1323,10 @@
+ 	}
+ 	kiui_sram = ioremap(RK3188_SRAM_BASE, 0x10);
+ 	kiui_pctl = ioremap(RK3188_PCTL_BASE, 0x100);
++	kiui_emmc = ioremap(RK3188_EMMC_BASE, 0x100);
++	pr_info("kiui-rst: test-11: eMMC de-init before reboot %s, eMMC controller %p (CTYPE %08x)\n",
++		READ_ONCE(restart_emmc_reset) ? "on" : "off", kiui_emmc,
++		kiui_emmc ? readl(kiui_emmc + 0x18) : 0);
+ 	kiui_sram_exec = __arm_ioremap_exec(RK3188_SRAM_RST, 0x1000, false);
+ 	pr_info("kiui-rst: test-10: restart_mode %d, DDR_PCTL STAT %08x, PMU_SYS_REG2 %08x, SRAM routine area %p\n",
+ 		READ_ONCE(restart_mode), kiui_pctl ? readl_relaxed(kiui_pctl + RK3188_PCTL_STAT) : 0,

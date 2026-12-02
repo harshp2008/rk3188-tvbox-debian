@@ -1,6 +1,28 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 10 — current image (built 2026-12-02, NOT yet tried on the box)
+## Test 11 — current image (built 2026-12-02, NOT yet tried on the box)
+
+| | |
+|---|---|
+| file to flash | `out/test11/plan-b/boot-planB-uart2.img` (console on uart2, the CN1 header) |
+| sha256 | `443838baa83b9856ef3da352ff115225506a748ef1910877bdee578885391b79` |
+| Rockchip id (header id field) | `5a84611ffd0934cc8d2cddf460fd3b6506d48ceb` |
+| kernel | `6.18.66-kiui-test11`, zImage 6,397,768 B + DTB (unchanged); image 16,777,216 B. Test 10 + patch 0017: before a reboot, eMMC de-init as the vendor loader does (CMD0 `0xF0F0F0F0`, 1-bit bus, RST_n/PWREN low 5 ms); switch `restart_emmc_reset` (default 1) |
+| where | `boot` partition: **offset 0x8000, size 0x8000** sectors (512 B) |
+| rollback (softer) | `out/test10/plan-b/boot-planB-uart2.img`, sha256 `bb5bcbb3640794169cad79d4d7bc63015a902fd88cdd111585f36b278eecd4ad` (what the box runs now) |
+| rollback (vendor) | `out/plan-b/ORIGINAL-boot.img`, sha256 `c43cb88a832ed3d0e0623c1388eefbce7d52610f0f2df5aa2688d74f1b8ab856` |
+
+Recorder: the one started for test 15 (`cat /dev/ttyUSB0 >> data/serial-test15-test10kernel-uart2.log`)
+is still running. For test 11 stop it and start
+`cat /dev/ttyUSB0 >> data/serial-test16-test11kernel-uart2.log`.
+
+Steps as for test 7 below: `verify-android` must print `rockchip id 5a84611f…8ceb`;
+read back `boot` to `build/pre-test11-boot.img` (must be test 10 `bb5bcbb3…d4ad`);
+write; read back to `build/rb-test11-after.img` (must be `443838ba…1b79`); `rkflashtool b`.
+After boot: `dmesg | grep kiui-rst` must show `test-11: eMMC de-init before reboot on, eMMC controller … (CTYPE 00010000)`.
+Rollback: test 10 as above; without reflashing: `echo 0 >> /sys/module/clk_rk3188/parameters/restart_emmc_reset`.
+
+## Test 10 (built 2026-12-02; runs on the box now)
 
 | | |
 |---|---|

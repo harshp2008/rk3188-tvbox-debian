@@ -287,3 +287,11 @@ On test 10, no flash: eMMC controller regs readable; the loader left
 alone is not enough. Next: CMD0 0xF0F0F0F0 (pre-idle) and a 1-bit bus as the
 loader does, best as a kernel change (test 11). Details:
 `experiments/2026-12-02_2330_reboot-live-emmc-pulse-test.md`.
+
+## Test 11: eMMC de-init before reboot (built 2026-12-02, NOT flashed)
+
+Test 10 + patch 0017: before the reset, CMD0 `0xF0F0F0F0` + 1-bit bus +
+RST_n/PWREN pulse, as the vendor loader does before its own reset. Flash:
+`docs/flash-and-rollback.md`, test-11 section. On `reboot`, check M2 shows `CD 1`,
+then count ROM frames after `S5` (more than 24 = progress). Switch:
+`restart_emmc_reset`.

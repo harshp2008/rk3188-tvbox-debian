@@ -36,7 +36,8 @@ def routine(text):
 class TestPatch0016(unittest.TestCase):
     def test_order_and_count(self):
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
-        self.assertEqual([n[:4] for n in names], ["%04d" % i for i in range(1, 17)])
+        # 0001-0016 as in test 10 (test_test11.py pins the current stack)
+        self.assertEqual([n[:4] for n in names][:16], ["%04d" % i for i in range(1, 17)])
 
     def test_only_the_rk3188_clock_driver(self):
         p = patch("0016-")
@@ -126,11 +127,12 @@ class TestConfig(unittest.TestCase):
 class TestVersions(unittest.TestCase):
     def test_os_release(self):
         o = read("initramfs", "os-release")
-        self.assertIn('VERSION="test10', o)
+        self.assertGreaterEqual(int(re.search(r'VERSION="test(\d+)', o).group(1)), 10)
         self.assertIn("vendor loader reset from SRAM (DDR self-refresh first)", o)
 
     def test_fragment(self):
-        self.assertIn('CONFIG_LOCALVERSION="-kiui-test10"', read("kernel", "rk3188-kiui.config"))
+        f = read("kernel", "rk3188-kiui.config")
+        self.assertGreaterEqual(int(re.search(r'CONFIG_LOCALVERSION="-kiui-test(\d+)"', f).group(1)), 10)
 
 
 @unittest.skipUnless(os.path.exists(VMLINUX), "kernel not built")
