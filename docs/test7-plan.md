@@ -485,3 +485,9 @@ failed guard would change nothing; the backup is `backups/emmc-2026-12-03`):
    `emmcroot`: only `cat /sys/class/block/mmcblk1p10/ro` = 0; no write in this test.
 5. Plain `systemctl reboot` back by itself (1 ROM frame; M2 `CD 0` expected, see the experiment), then
    `systemctl reboot --reboot-argument=loader` → 2207:310b, `rkflashtool b`.
+
+2026-12-03: test 16 flashed (read-back before `cc11811d…85cb`, after `a1bc6498…0d99`), boots, Debian running.
+Partitions p1–p10 exactly as the vendor table, p10 `emmcroot` 5783552 + 9357312 sectors, the only `ro` 0;
+discard/write-zeroes 0; boot hash via p3 and whole disk `a1bc6498…0d99`; plain reboot (1 ROM frame, M2
+`CD 0`) and `reboot loader` PASS. The write-refusal test is **pending**: the laptop's command guard blocks
+`dd` to a block device. Details: `experiments/2026-12-04_0000_emmc-test16-on-box.md`.

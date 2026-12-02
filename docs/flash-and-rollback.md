@@ -1,6 +1,6 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 16 = eMMC migration test 3 — current image (built 2026-12-03, NOT yet tried on the box)
+## Test 16 = eMMC migration test 3 — current image (built 2026-12-03; runs on the box: partitions OK, reboots OK)
 
 | | |
 |---|---|
