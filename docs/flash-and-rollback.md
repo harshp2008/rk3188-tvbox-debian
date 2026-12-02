@@ -1,6 +1,25 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 14 = eMMC migration test 1 — current image (built 2026-12-03, NOT yet tried on the box)
+## Test 15 = eMMC migration test 2 — current image (built 2026-12-03, NOT yet tried on the box)
+
+| | |
+|---|---|
+| file to flash | `out/test15/plan-b/boot-planB-uart2.img` (console on uart2, the CN1 header) |
+| sha256 | `cc11811d6a35857db60642859324c25d33d007660286fea6242a616d581985cb` |
+| Rockchip id (header id field) | `67328d022b0a2823a44551e71d0273c875ec8fc9` |
+| kernel | `6.18.66-kiui-test15`, zImage 6,391,544 B + DTB (byte-identical to test 14). Test 14 + patch 0022: eMMC CMD1 switches `mmc_core.kiui_cmd1_arg` (default fixed `0x40300000`; `0x40ff8000` = vendor loader; `0` = mainline echo), `kiui_cmd1_timeout_ms` (1000), `kiui_cmd1_period_us` (1000), `kiui_cmd1_log` (1), and `dw_mmc.kiui_no_lowpwr` (0); non-removable hosts only. 0020 (read-only) and 0017/0021 (reboot de-init) unchanged. Config = test 14 + name |
+| where | `boot` partition: **offset 0x8000, size 0x8000** sectors (512 B) |
+| rollback (softer) | `out/test14/plan-b/boot-planB-uart2.img`, sha256 `41a1e2365511ce444f3a2638b9bf77ebe3206932f45401531a32ae3ae0d5613f` (what the box runs now) |
+| rollback (before that) | test 13 `out/test13/plan-b/boot-planB-uart2.img`, sha256 `146880a5252e5bf424db66415985c50051a64b8d85d227b1682914ec91889bf3` |
+| rollback (vendor) | `out/plan-b/ORIGINAL-boot.img`, sha256 `c43cb88a832ed3d0e0623c1388eefbce7d52610f0f2df5aa2688d74f1b8ab856` |
+
+Steps as for test 14: `verify-android` → `rockchip id 67328d02…8fc9`; loader mode with
+`systemctl reboot --reboot-argument=loader`; read back `boot` to `build/pre-test15-boot.img`
+(must be test 14 `41a1e236…613f`); write; read back to `build/rb-test15-after.img` (must be
+`cc11811d…85cb`); new recorder `data/serial-test18-test15kernel-uart2.log`; `rkflashtool b`.
+After boot: `docs/test7-plan.md`, "Test 15".
+
+## Test 14 = eMMC migration test 1 (built 2026-12-03; runs on the box: boots, reboots, eMMC CMD1 stall)
 
 | | |
 |---|---|

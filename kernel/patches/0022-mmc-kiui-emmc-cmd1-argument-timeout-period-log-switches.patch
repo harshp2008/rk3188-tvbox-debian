@@ -1,0 +1,210 @@
+--- a/drivers/mmc/core/mmc_ops.c
++++ b/drivers/mmc/core/mmc_ops.c
+@@ -9,6 +9,8 @@
+ #include <linux/export.h>
+ #include <linux/types.h>
+ #include <linux/scatterlist.h>
++#include <linux/moduleparam.h>
++#include <linux/delay.h>
+ 
+ #include <linux/mmc/host.h>
+ #include <linux/mmc/card.h>
+@@ -64,8 +66,113 @@
+ 	struct mmc_host *host;
+ 	u32 ocr;
+ 	struct mmc_command *cmd;
++	bool kiui;		/* KIUI-3188: log this CMD1 poll */
++	unsigned int n;
++	u32 last;
++	unsigned long start;
+ };
+ 
++/*
++ * KIUI-3188 local patch (test 15): the internal eMMC never left CMD1
++ * power-up busy under 6.18 (test 14: every response 0x40ff8080 for 1 s).
++ * The vendor loader (FlashBoot 0x11954, disassembled) sends dw_mmc command
++ * word 0x2041 (CMD1, R3) with the FIXED argument 0x40ff8000 (sector mode,
++ * 2.7-3.6 V, no 1.8 V bit) up to 4000 times back to back, and accepts
++ * 0xc0ff8080. Mainline echoes the card's whole OCR (0x40ff8080, incl. the
++ * 1.8 V bit 7) with growing gaps. Only for NON-REMOVABLE hosts (the eMMC;
++ * the SD slot stays mainline), all switches read at each CMD1 sequence, so
++ * they apply on the next driver unbind/bind without a reboot:
++ *  kiui_cmd1_arg        0 = mainline (CMD1 arg 0, then echo resp | BIT(30));
++ *                       else this fixed argument for every CMD1 of both the
++ *                       query and the init phase (default 0x40300000 =
++ *                       sector mode + 3.2-3.4 V; loader: 0x40ff8000)
++ *  kiui_cmd1_timeout_ms busy timeout per CMD1 sequence (default 1000 = mainline)
++ *  kiui_cmd1_period_us  gap between polls with a fixed argument (default
++ *                       1000; 0 = back to back like the loader)
++ *  kiui_cmd1_log        0 off, 1 first/changed/final response (default),
++ *                       2 every response
++ */
++static unsigned int kiui_cmd1_arg = 0x40300000;
++module_param(kiui_cmd1_arg, uint, 0644);
++MODULE_PARM_DESC(kiui_cmd1_arg, "KIUI-3188: eMMC CMD1 argument; 0 = mainline echo of the card's OCR, else fixed (default 0x40300000; vendor loader 0x40ff8000)");
++static unsigned int kiui_cmd1_timeout_ms = 1000;
++module_param(kiui_cmd1_timeout_ms, uint, 0644);
++MODULE_PARM_DESC(kiui_cmd1_timeout_ms, "KIUI-3188: eMMC CMD1 busy timeout in ms (default 1000 = mainline)");
++static unsigned int kiui_cmd1_period_us = 1000;
++module_param(kiui_cmd1_period_us, uint, 0644);
++MODULE_PARM_DESC(kiui_cmd1_period_us, "KIUI-3188: gap between CMD1 polls with a fixed argument, us (default 1000, 0 = back to back)");
++static unsigned int kiui_cmd1_log = 1;
++module_param(kiui_cmd1_log, uint, 0644);
++MODULE_PARM_DESC(kiui_cmd1_log, "KIUI-3188: eMMC CMD1 log: 0 off, 1 first/changed/final (default), 2 every response");
++
++static bool kiui_cmd1_host(struct mmc_host *host)
++{
++	return !mmc_host_is_spi(host) && (host->caps & MMC_CAP_NONREMOVABLE);
++}
++
++/* one CMD1 response: log it if asked; returns true when the card is ready */
++static bool kiui_cmd1_note(struct mmc_host *host, unsigned int *n, u32 *last,
++			   unsigned long start, u32 arg, u32 resp)
++{
++	unsigned int log = READ_ONCE(kiui_cmd1_log);
++	bool ready = resp & MMC_CARD_BUSY;
++
++	(*n)++;
++	if (log >= 2 || (log && (*n == 1 || resp != *last || ready)))
++		pr_info("%s: kiui-cmd1: #%u arg %08x resp %08x%s (%u ms)\n",
++			mmc_hostname(host), *n, arg, resp, ready ? " READY" : " busy",
++			jiffies_to_msecs(jiffies - start));
++	*last = resp;
++	return ready;
++}
++
++static int kiui_send_op_cond(struct mmc_host *host, u32 ocr, u32 *rocr, u32 arg)
++{
++	struct mmc_command cmd = {};
++	unsigned int tmo = READ_ONCE(kiui_cmd1_timeout_ms) ?: 1000;
++	unsigned int period = READ_ONCE(kiui_cmd1_period_us);
++	unsigned long start = jiffies, end = start + msecs_to_jiffies(tmo) + 1;
++	unsigned int n = 0;
++	u32 last = 0;
++	bool expired;
++	int err;
++
++	pr_info("%s: kiui-cmd1: %s phase: fixed arg %08x (core asked %08x), timeout %u ms, period %u us\n",
++		mmc_hostname(host), ocr ? "init" : "query", arg, ocr, tmo, period);
++	cmd.opcode = MMC_SEND_OP_COND;
++	cmd.flags = MMC_RSP_R3 | MMC_CMD_BCR;
++	for (;;) {
++		expired = time_after(jiffies, end);
++		cmd.arg = arg;
++		err = mmc_wait_for_cmd(host, &cmd, 0);
++		if (err) {
++			pr_info("%s: kiui-cmd1: #%u arg %08x error %d (%u ms)\n",
++				mmc_hostname(host), n + 1, arg, err,
++				jiffies_to_msecs(jiffies - start));
++			return err;
++		}
++		if (kiui_cmd1_note(host, &n, &last, start, arg, cmd.resp[0]))
++			break;
++		if (expired) {
++			pr_err("%s: kiui-cmd1: still busy after %u CMD1 in %u ms, last resp %08x (arg %08x)\n",
++			       mmc_hostname(host), n, jiffies_to_msecs(jiffies - start),
++			       last, arg);
++			return -ETIMEDOUT;
++		}
++		if (period >= 20)
++			usleep_range(period, period + period / 4);
++		else if (period)
++			udelay(period);
++		else
++			cond_resched();
++	}
++	pr_info("%s: kiui-cmd1: ready after %u CMD1 in %u ms, OCR %08x\n",
++		mmc_hostname(host), n, jiffies_to_msecs(jiffies - start), cmd.resp[0]);
++	if (rocr)
++		*rocr = cmd.resp[0];
++	return 0;
++}
++
+ int __mmc_send_status(struct mmc_card *card, u32 *status, unsigned int retries)
+ {
+ 	int err;
+@@ -198,8 +305,15 @@
+ 	int err = 0;
+ 
+ 	err = mmc_wait_for_cmd(host, cmd, 0);
+-	if (err)
++	if (err) {
++		if (data->kiui)
++			pr_info("%s: kiui-cmd1: #%u arg %08x error %d (mainline path)\n",
++				mmc_hostname(host), data->n + 1, cmd->arg, err);
+ 		return err;
++	}
++	if (data->kiui)
++		kiui_cmd1_note(host, &data->n, &data->last, data->start,
++			       cmd->arg, cmd->resp[0]);
+ 
+ 	if (mmc_host_is_spi(host)) {
+ 		if (!(cmd->resp[0] & R1_SPI_IDLE)) {
+@@ -235,16 +349,32 @@
+ 	struct mmc_op_cond_busy_data cb_data = {
+ 		.host = host,
+ 		.ocr = ocr,
+-		.cmd = &cmd
++		.cmd = &cmd,
++		.kiui = kiui_cmd1_host(host),
++		.start = jiffies,
+ 	};
++	unsigned int tmo = MMC_OP_COND_TIMEOUT_MS;
++
++	if (cb_data.kiui) {
++		u32 arg = READ_ONCE(kiui_cmd1_arg);
++
++		if (arg)
++			return kiui_send_op_cond(host, ocr, rocr, arg);
++		tmo = READ_ONCE(kiui_cmd1_timeout_ms) ?: MMC_OP_COND_TIMEOUT_MS;
++		pr_info("%s: kiui-cmd1: %s phase: mainline argument (%08x, then echo), timeout %u ms\n",
++			mmc_hostname(host), ocr ? "init" : "query", ocr, tmo);
++	}
+ 
+ 	cmd.opcode = MMC_SEND_OP_COND;
+ 	cmd.arg = mmc_host_is_spi(host) ? 0 : ocr;
+ 	cmd.flags = MMC_RSP_SPI_R1 | MMC_RSP_R3 | MMC_CMD_BCR;
+ 
+-	err = __mmc_poll_for_busy(host, MMC_OP_COND_PERIOD_US,
+-				  MMC_OP_COND_TIMEOUT_MS,
++	err = __mmc_poll_for_busy(host, MMC_OP_COND_PERIOD_US, tmo,
+ 				  &__mmc_send_op_cond_cb, &cb_data);
++	if (cb_data.kiui)
++		pr_info("%s: kiui-cmd1: mainline path %s after %u CMD1 in %u ms, last resp %08x\n",
++			mmc_hostname(host), err ? "FAILED" : "ready", cb_data.n,
++			jiffies_to_msecs(jiffies - cb_data.start), cb_data.last);
+ 	if (err)
+ 		return err;
+ 
+--- a/drivers/mmc/host/dw_mmc.c
++++ b/drivers/mmc/host/dw_mmc.c
+@@ -54,6 +54,18 @@
+ #define DW_MCI_FREQ_MAX	200000000	/* unit: HZ */
+ #define DW_MCI_FREQ_MIN	100000		/* unit: HZ */
+ 
++/*
++ * KIUI-3188 local patch (test 15): dw_mmc stops the card clock between
++ * commands (CLKENA low-power bit) for every non-SDIO slot. The vendor loader
++ * polls CMD1 back to back, so the eMMC sees a running clock while it powers
++ * up. 1 = keep the card clock running on NON-REMOVABLE slots (the eMMC);
++ * 0 = mainline (default). Read whenever the bus clock is set up, i.e. on the
++ * next driver unbind/bind.
++ */
++static bool kiui_no_lowpwr;
++module_param(kiui_no_lowpwr, bool, 0644);
++MODULE_PARM_DESC(kiui_no_lowpwr, "KIUI-3188: 1 = no card-clock low-power gating on non-removable slots (eMMC), 0 = mainline (default)");
++
+ #define IDMAC_INT_CLR		(SDMMC_IDMAC_INT_AI | SDMMC_IDMAC_INT_NI | \
+ 				 SDMMC_IDMAC_INT_CES | SDMMC_IDMAC_INT_DU | \
+ 				 SDMMC_IDMAC_INT_FBE | SDMMC_IDMAC_INT_RI | \
+@@ -1263,7 +1275,9 @@
+ 
+ 		/* enable clock; only low power if no SDIO */
+ 		clk_en_a = SDMMC_CLKEN_ENABLE << slot->id;
+-		if (!test_bit(DW_MMC_CARD_NO_LOW_PWR, &slot->flags))
++		if (!test_bit(DW_MMC_CARD_NO_LOW_PWR, &slot->flags) &&
++		    !(READ_ONCE(kiui_no_lowpwr) &&
++		      (slot->mmc->caps & MMC_CAP_NONREMOVABLE)))
+ 			clk_en_a |= SDMMC_CLKEN_LOW_PWR << slot->id;
+ 		mci_writel(host, CLKENA, clk_en_a);
+ 

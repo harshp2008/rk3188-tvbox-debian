@@ -406,3 +406,39 @@ the CMD1 power-up poll timing out, not DAT0. 6.18 echoes the full OCR including 
 (`0x40ff8080`); the vendor kernel narrowed it to 3.3 V (`0x40300000`). Test 15 candidate:
 CMD1 with the 3.3 V window (+ longer timeout), not a pin-mux change. A manual CMD1 probe that
 would confirm it was not run. Details: `experiments/2026-12-03_2015_emmc-init-diagnosis.md`.
+
+## Test 15 = eMMC migration test 2: CMD1 switches (built 2026-12-03, NOT flashed)
+
+Test 14 + patch 0022 (non-removable hosts only; SD slot unchanged; 0020 read-only guard and the
+0017/0021 reboot de-init unchanged). Vendor loader, disassembled (FlashBoot `0x11954`): eMMC
+CMD1 = dw_mmc command word `0x2041` with the **fixed** arg `0x40ff8000`, up to 4000 polls back
+to back, accepts `0xc0ff8080`. Image `out/test15/plan-b/boot-planB-uart2.img`, sha256
+`cc11811d6a35857db60642859324c25d33d007660286fea6242a616d581985cb`, id `67328d02…8fc9`.
+
+| switch (`/sys/module/…/parameters/`) | default | meaning |
+|---|---|---|
+| `mmc_core/kiui_cmd1_arg` | `0x40300000` | fixed CMD1 arg for every CMD1 (query and init phase); `0x40ff8000` = loader; `0` = mainline (arg 0, then echo of the response, = test 14) |
+| `mmc_core/kiui_cmd1_timeout_ms` | 1000 | busy timeout per CMD1 sequence (both paths) |
+| `mmc_core/kiui_cmd1_period_us` | 1000 | gap between fixed-arg polls; `0` = back to back like the loader |
+| `mmc_core/kiui_cmd1_log` | 1 | `kiui-cmd1:` lines: 1 = first/changed/ready response + summary, 2 = every response |
+| `dw_mmc/kiui_no_lowpwr` | N | Y = card clock keeps running between commands (eMMC slot only) |
+
+Each switch is read at the next CMD1 sequence / clock set-up, so a change is tried with
+`echo 1021c000.mmc >> /sys/bus/platform/drivers/dwmmc_rockchip/unbind`, then `… /bind`
+(no reboot, no flash).
+
+After boot, read-only:
+1. `dmesg | grep -E 'kiui-cmd1|mmc1|mmcblk1'`: `query phase: fixed arg 40300000 …`, the
+   responses, **`ready after N CMD1 in M ms, OCR c0ff8080`** (or similar), the init phase, then
+   `mmcblk1: mmc1:0001 <name> 7.22 GiB (ro)`.
+2. `cat /sys/block/mmcblk1/size` = **15140864**, `/sys/block/mmcblk1/ro` = 1.
+3. `dd if=/dev/mmcblk1 bs=512 skip=$((0xa000)) count=$((0x8000)) status=none | sha256sum`
+   = **`cc11811d…85cb`** (the test-15 image itself).
+4. Then the rest of the test-14 list (misc zero, ext_csd, loader-area dump, `df -h /`) and
+   both reboots (`M0g`, `M2`, 1 ROM frame; `reboot loader` → 2207:310b).
+
+If it still stalls, without a flash, one change per unbind/bind, in this order:
+(a) `kiui_cmd1_arg=0x40ff8000` (exactly the loader's argument); (b) + `kiui_cmd1_period_us=0`
+(back to back); (c) + `dw_mmc.kiui_no_lowpwr=1` (clock running); (d) + `kiui_cmd1_timeout_ms=5000`;
+(e) `kiui_cmd1_arg=0` to reproduce the test-14 baseline. If none gets bit 31: the loader's other
+step not copied yet, the RST_n/PWREN pulse right before init (`emmc_hw_reset`), needs a new patch.
