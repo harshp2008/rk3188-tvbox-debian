@@ -449,3 +449,11 @@ works read-only**: CMD1 arg `0x40300000` → ready after 3 CMD1 (40–80 ms, OCR
 `_bk/system.img`); plain reboot PASS (1 ROM frame; M2 still `CD 0`); `reboot loader` PASS. EXT_CSD:
 eMMC 4.41, no write protection, RST_n enabled, no wear info. Sector 0 is empty. Root uses 627 MiB.
 Details: `experiments/2026-12-03_2205_emmc-test15-on-box.md`.
+
+### 2026-12-03: full eMMC backup (read-only)
+
+Whole card (15,140,864 sectors) imaged to `backups/emmc-2026-12-03/emmc-full-15140864s.img`
+(git-ignored), sha256 `b1f20ad0…debd8`; a second read hashed on the box matches. Cross-check:
+misc, boot (test 15), recovery, backup, kpanic, system match; kernel differs as expected (test-1
+image, `b170663e…`). Cuts of loader area, cache, userdata, user saved with hashes. Restore note:
+`docs/emmc-backup-and-restore.md`. Details: `experiments/2026-12-03_2230_emmc-full-backup.md`.
