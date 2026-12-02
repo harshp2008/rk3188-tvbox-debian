@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive qemu-system-arm -M virt through the test-4/test-5 initramfs and report.
+"""Drive qemu-system-arm -M virt through the test-4/5/6 initramfs and report.
 
 Smoke test only (there is no RK3188 machine in QEMU): the kernel is the
 QEMU build of tools/qemu-smoke.sh (same source, patches, fragment and
@@ -27,7 +27,10 @@ Scenarios
   fsckstop --disk = small ext4 "rootfs" with the root inode cleared: e2fsck -p
           must give up (exit 4) and init must NOT mount it; e2fsck in the
           rescue shell must run without LD_LIBRARY_PATH
---tag = the expected kernel release tag (default kiui-test5).
+  (test 6) noroot/debian also check: kuser helpers present (kuser-check),
+          the run-time knobs /sys/module/{dwc2,clk_rk3188}/parameters exist,
+          and in Debian the debug kit in /run/rk3188/bin
+--tag = the expected kernel release tag (default kiui-test6).
 Exit code 0 = every check passed. The whole console goes to --log.
 """
 import argparse
@@ -151,7 +154,7 @@ def shell_ready(c):
     c.expect(r"# $", 30)
 
 
-TAG = "kiui-test5"
+TAG = "kiui-test6"
 
 
 def kernel_checks(c, chk):
@@ -168,6 +171,21 @@ def kernel_checks(c, chk):
     chk("netfilter + conntrack sysctls", rc == 0 and out.strip().splitlines()[-1].isdigit(), out.replace("\n", " "))
     out, rc = c.run("cat /proc/sys/net/core/default_qdisc; ls /sys/fs/bpf 2>&1 | head -n 1; grep -c . /proc/keys")
     chk("qdisc/keys present", rc == 0, out.replace("\n", " "))
+    if TAG not in ("kiui-test4", "kiui-test5"):
+        test6_kernel_checks(c, chk, "kuser-check")
+
+
+def test6_kernel_checks(c, chk, kuser):
+    out, rc = c.run(kuser)
+    chk("kuser helpers (CONFIG_KUSER_HELPERS=y): " + kuser,
+        rc == 0 and "cmpxchg ok" in out and out.rstrip().endswith("- OK"), out)
+    out, rc = c.run("dmesg | grep -c 'KUSER_HELPERS disabled'")
+    chk("no 'KUSER_HELPERS disabled' in dmesg", out.strip().splitlines()[-1] == "0", out)
+    out, rc = c.run("cat /sys/module/clk_rk3188/parameters/restart_mode "
+                    "/sys/module/dwc2/parameters/rk_host_fifo; echo end")
+    lines = out.splitlines()
+    chk("restart_mode = 1 (vendor) and rk_host_fifo empty (reset values)",
+        rc == 0 and lines[:3] == ["1", "", "end"], out.replace("\n", " | "))
 
 
 def scenario_noroot(c, chk):
@@ -242,6 +260,11 @@ def debian_checks(c, chk):
           "\n".join("      " + l for l in out.splitlines()), flush=True)
     out, rc = c.run("findmnt -no OPTIONS /; systemd-analyze 2>/dev/null | head -n 1")
     chk("root remounted rw by systemd", out.startswith("rw"), out.replace("\n", " | "))
+    if TAG not in ("kiui-test4", "kiui-test5"):
+        out, _ = c.run("ls /run/rk3188/bin | xargs")
+        chk("debug kit handed to Debian in /run/rk3188/bin",
+            {"busybox", "devmem", "diag", "mii", "kuser-check"} <= set(out.split()), out)
+        test6_kernel_checks(c, chk, "/run/rk3188/bin/kuser-check")
     if TAG != "kiui-test4":
         out, _ = c.run("systemctl show -p ConditionResult --value systemd-fsck-root.service; "
                        "cat /run/systemd/system/systemd-fsck-root.service.d/10-rk3188-initramfs.conf | grep Condition")

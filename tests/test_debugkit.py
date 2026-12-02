@@ -28,9 +28,10 @@ ARM_GCC = os.path.join(ROOT, "toolchain", "arm-gnu-toolchain-14.3.rel1-x86_64-ar
                        "bin", "arm-none-linux-gnueabihf-gcc")
 T3 = os.path.join(ROOT, "out", "test3")
 
-# register windows diag may read (base, size): GRF, CRU, GPIO0, GPIO3, EMAC, dwc2 host, dwc2 otg
+# register windows diag may read (base, size): GRF, CRU, GPIO0, GPIO3, EMAC, dwc2 host, dwc2 otg,
+# and since test 6 the PMU boot-flag registers (diag boot)
 ALLOWED = [(0x20008000, 0x200), (0x20000000, 0x200), (0x2000A000, 0x100), (0x20080000, 0x100),
-           (0x10204000, 0x3C), (0x101C0000, 0x1000), (0x10180000, 0x1000)]
+           (0x10204000, 0x3C), (0x101C0000, 0x1000), (0x10180000, 0x1000), (0x20004040, 0x10)]
 FORBIDDEN = {0x101C0020, 0x10180020,          # dwc2 GRXSTSP: FIFO pop
              0x10204014, 0x10204018}          # EMAC RXERR/MISS: counters the driver accumulates
 
@@ -116,7 +117,7 @@ class TestDiagReadOnly(unittest.TestCase):
         calls = re.findall(r"(?:^|[;&|(])\s*(devmem\b[^\n|;)]*)", c, re.M)
         self.assertEqual([x.strip() for x in calls], ['devmem "$a" 32 2>/dev/null'])
         # mii only as "dump"
-        self.assertEqual(re.findall(r"^\s*mii .*$", c, re.M), ["\t\tmii -i eth0 dump 2>&1 | sed 's/^/  /'"])
+        self.assertEqual(re.findall(r"^\s*mii .*$", c, re.M), ["\t\tmii -i \"$ETH\" dump 2>&1 | sed 's/^/  /'"])
         # no output redirection into files (only 2>/dev/null, 2>&1, >&2)
         # ('>>' only as a shift inside $(( )), '>]' only inside a grep bracket expression)
         self.assertEqual(re.findall(r"(?<![2&>])>(?![>&\]]|\s*/dev/null)", c), [])
@@ -154,13 +155,15 @@ class TestDiagReadOnly(unittest.TestCase):
             os.makedirs(os.path.join(dbg, "101c0000.usb"))
             with open(os.path.join(dbg, "101c0000.usb", "params"), "w") as f:
                 f.write("power_down : 0\n")
-            env = dict(os.environ, PATH=bindir + ":/usr/bin:/bin", DIAG_SYSFS=sysfs, DIAG_DEBUGFS=dbg)
+            env = dict(os.environ, PATH=bindir + ":/usr/bin:/bin", DIAG_SYSFS=sysfs, DIAG_DEBUGFS=dbg,
+                       DIAG_IF="eth0")
             r = subprocess.run(["dash", DIAG], capture_output=True, text=True, env=env, timeout=60)
             self.assertEqual(r.returncode, 0, r.stderr)
             out = r.stdout
             for sec in ("ETHERNET: PHY registers", "ETHERNET: GRF", "ETHERNET: CRU", "ETHERNET: ARC EMAC",
                         "USB: GRF PHY control", "USB: dwc2 HOST controller 101c0000", "LINESTATE=",
-                        "USB: dwc2 OTG controller", "power_down : 0", "diag done (read only"):
+                        "USB: dwc2 OTG controller", "power_down : 0", "BOOT/REBOOT", "PMU_SYS_REG0",
+                        "diag done (read only"):
                 self.assertIn(sec, out, sec)
             self.assertIn("C4=f2 C5=f3 C6=f2", out)   # stub value 0xAEAA = the expected test-2/3 mux
             self.assertNotIn("= ERR", out)
@@ -190,7 +193,7 @@ class TestDiagReadOnly(unittest.TestCase):
                     f.write("#!/bin/sh\necho \"%s $*\" >> %s\n%s\n" % (name, log, body))
                 os.chmod(p, 0o755)
             env = dict(os.environ, PATH=bindir + ":/usr/bin:/bin", DIAG_SYSFS=os.path.join(d, "nosys"),
-                       DIAG_DEBUGFS=os.path.join(d, "nodebug"))
+                       DIAG_DEBUGFS=os.path.join(d, "nodebug"), DIAG_IF="eth0")
             r = subprocess.run(["dash", DIAG], capture_output=True, text=True, env=env, timeout=60)
             self.assertEqual(r.returncode, 0, r.stderr)
             self.assertIn("emac driver not bound: registers skipped", r.stdout)

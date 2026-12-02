@@ -266,13 +266,17 @@ class TestTest4Images(unittest.TestCase):
             self.skipTest("toolchain or kernel source missing")
         import tempfile
         with tempfile.TemporaryDirectory(dir=os.path.join(ROOT, "build")) as d:
-            old = os.path.join(d, "old")
-            os.mkdir(old)
-            for f in ("rk3188-kiui-box.dtsi", "rk3188-kiui-box-uart2.dts"):
-                src = subprocess.run(["git", "-C", ROOT, "show", "fb7878f:kernel/dts/" + f],
-                                     capture_output=True, check=True).stdout
-                with open(os.path.join(old, f), "wb") as fh:
-                    fh.write(src)
+            # test 3 (fb7878f) against test 4 as committed (TEST4_COMMIT; the
+            # working tree has moved on: test 6 changed the DT again)
+            dirs = {}
+            for tag, rev in (("old", "fb7878f"), ("new", TEST4_COMMIT)):
+                dirs[tag] = os.path.join(d, tag)
+                os.mkdir(dirs[tag])
+                for f in ("rk3188-kiui-box.dtsi", "rk3188-kiui-box-uart2.dts"):
+                    src = subprocess.run(["git", "-C", ROOT, "show", "%s:kernel/dts/%s" % (rev, f)],
+                                         capture_output=True, check=True).stdout
+                    with open(os.path.join(dirs[tag], f), "wb") as fh:
+                        fh.write(src)
 
             def cpp(dtsdir):
                 r = subprocess.run([gcc, "-E", "-P", "-nostdinc", "-undef", "-D__DTS__", "-x",
@@ -283,8 +287,8 @@ class TestTest4Images(unittest.TestCase):
                                     os.path.join(dtsdir, "rk3188-kiui-box-uart2.dts")],
                                    capture_output=True, text=True, check=True).stdout
                 return [l.strip() for l in r.splitlines() if l.strip()]
-            a = cpp(old)
-            b = cpp(os.path.join(ROOT, "kernel", "dts"))
+            a = cpp(dirs["old"])
+            b = cpp(dirs["new"])
         import difflib
         delta = [l for l in difflib.ndiff(a, b) if l[:1] in "+-"]
         self.assertEqual(delta, ["+ phy-supply = <&vcca_33>;"])

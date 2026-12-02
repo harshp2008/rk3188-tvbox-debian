@@ -101,8 +101,9 @@ class TestPatches(unittest.TestCase):
         self.assertIn("+\t\tarc_reg_set(priv, R_STATUS, TXPL_MASK);", p)
 
     def test_patch_order_and_count(self):
+        # test 5 = 0001..0006; later tests add patches after them (test_test6.py)
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
-        self.assertEqual([n[:4] for n in names], ["0001", "0002", "0003", "0004", "0005", "0006"])
+        self.assertEqual([n[:4] for n in names][:6], ["0001", "0002", "0003", "0004", "0005", "0006"])
 
 
 class TestInit(unittest.TestCase):
