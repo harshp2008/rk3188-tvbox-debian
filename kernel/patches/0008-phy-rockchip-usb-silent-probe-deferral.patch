@@ -1,0 +1,21 @@
+--- a/drivers/phy/rockchip/phy-rockchip-usb.c
++++ b/drivers/phy/rockchip/phy-rockchip-usb.c
+@@ -320,8 +320,16 @@
+ 
+ 	rk_phy->phy = devm_phy_create(base->dev, child, &ops);
+ 	if (IS_ERR(rk_phy->phy)) {
+-		dev_err(base->dev, "failed to create PHY\n");
+-		return PTR_ERR(rk_phy->phy);
++		/*
++		 * KIUI-3188 local patch: phy-supply on the host PHY (test 4,
++		 * probe order after the ACT8846) makes phy_create() return
++		 * -EPROBE_DEFER once at ~0.31 s, which printed "failed to
++		 * create PHY" on every boot although the retry succeeds.
++		 * Deferral is now silent (reason in debugfs devices_deferred);
++		 * real errors are still printed.
++		 */
++		return dev_err_probe(base->dev, PTR_ERR(rk_phy->phy),
++				     "failed to create PHY\n");
+ 	}
+ 	phy_set_drvdata(rk_phy->phy, rk_phy);
+ 
