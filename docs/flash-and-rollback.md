@@ -1,6 +1,30 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 7 — current image (built 2026-12-02, NOT yet tried on the box)
+## Test 8 — current image (built 2026-12-02, NOT yet tried on the box)
+
+| | |
+|---|---|
+| file to flash | `out/test8/plan-b/boot-planB-uart2.img` (console on uart2, the CN1 header) |
+| sha256 | `00a21dea7b86ae6846b8c6906110b6e474bb0532efe9e92d09fe6a007929c755` |
+| Rockchip id (header id field) | `390a4db8af879cd0de443767325b83f231a8d40e` |
+| kernel | `6.18.66-kiui-test8`, zImage 6,386,504 B + DTB 24,585 B (= test 7 + `kiui,rmii-tx-offset = <5>` on the PHY node; patch 0014); image 16,777,216 B |
+| where | `boot` partition: **offset 0x8000, size 0x8000** sectors (512 B) |
+| rollback (softer) | `out/test7/plan-b/boot-planB-uart2.img`, sha256 `8f3a5a032a38c440703a8e799ea09ee885ebbb0a23ab892003ce7ac384789b01` (what the box runs now) |
+| rollback (vendor) | `out/plan-b/ORIGINAL-boot.img`, sha256 `c43cb88a832ed3d0e0623c1388eefbce7d52610f0f2df5aa2688d74f1b8ab856` |
+
+The steps are the test-7 ones below with these names: check with
+`python3 tools/rkimg.py verify-android out/test8/plan-b/boot-planB-uart2.img`
+(must print `rockchip id 390a4db8…d40e`); read back the current `boot` to
+`build/pre-test8-boot.img`, which must be the test-7 image `8f3a5a03…9b01`;
+write `out/test8/plan-b/boot-planB-uart2.img`; read back to
+`build/rb-test8-after.img`, which must be `00a21dea…c755`; `rkflashtool b`.
+Save the serial log as `data/serial-test9-test8kernel-uart2.log`.
+After boot: `dmesg | grep RMSR` must print `RMSR 0ffa -> 05fa (RMII tx offset 5, rx offset 15)`.
+Rollback: test 7 as above (read-back `8f3a5a03…9b01`). Live override
+without reflashing, both directions: `/root/rmii/mii -i end0 pw 7 16 0x0ffa`
+(test-7 behaviour) or `0x05fa`. See `docs/test7-plan.md`, "Test 8".
+
+## Test 7 (built 2026-12-02; runs on the box now)
 
 | | |
 |---|---|

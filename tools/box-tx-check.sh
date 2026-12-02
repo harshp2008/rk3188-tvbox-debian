@@ -12,9 +12,9 @@ set -u
 NAME=$1; OUT=$2
 export SSH_AUTH_SOCK=/run/user/1000/keyring/ssh
 USB="ssh -o BatchMode=yes -o ConnectTimeout=8 root@192.168.7.2"
-WANT=313fff73163f86cfabe1ea4bcb3866da9eaf593062ee1a1e111a7703471e7a85
+WANT=${WANT:-313fff73163f86cfabe1ea4bcb3866da9eaf593062ee1a1e111a7703471e7a85}
 mkdir -p "$OUT"
-snap() { timeout 30 $USB "ip link show end0 | head -1; ethtool -S end0" 2>/dev/null > "$OUT/$NAME-ethtool-$1.txt"; }
+snap() { timeout 30 $USB "ip link show end0 | head -1; ethtool -S end0; grep -A1 ^Tcp: /proc/net/snmp" 2>/dev/null > "$OUT/$NAME-ethtool-$1.txt"; }
 
 snap before
 echo "== $NAME: box downloads (box RX), $(date +%T)"

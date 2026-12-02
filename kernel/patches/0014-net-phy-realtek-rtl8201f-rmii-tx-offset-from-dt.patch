@@ -1,0 +1,84 @@
+--- a/drivers/net/phy/realtek/realtek_main.c
++++ b/drivers/net/phy/realtek/realtek_main.c
+@@ -7,6 +7,7 @@
+  *
+  * Copyright (c) 2004 Freescale Semiconductor, Inc.
+  */
++#include <linux/bitfield.h>
+ #include <linux/bitops.h>
+ #include <linux/of.h>
+ #include <linux/phy.h>
+@@ -324,6 +325,65 @@
+ 	return err;
+ }
+ 
++/*
++ * KIUI-3188 local patch (test 8): RTL8201F RMII TX sampling offset.
++ * Page 7 register 16 (RMSR) bits 11:8 = Rg_rmii_tx_offset, "Adjust RMII TX
++ * interface timing", 2 ns resolution (datasheet Rev 1.4, table 26 and table
++ * 53 note 1); the reset value 0xf comes from eFuse and a soft reset (BMCR
++ * bit 15) puts it back, so it is written here, in config_init, which phylib
++ * runs on every PHY (re)initialisation.
++ * On the KIUI-3188 box (RK3188 EMAC, PHY drives the 50 MHz REF_CLK into
++ * RMII_CLKIN) the default 0xf samples the MAC's TXD near a data edge: about
++ * 9-12 % of full-size frames reach the wire with a bad FCS (PHY loopback
++ * 70 %), while 0x4..0x7 give ~0.01 % (box test 2026-12-02,
++ * docs/experiments/2026-12-02_1555_eth-rmii-tx-timing.md).
++ * Device tree, on the PHY node (absent = leave the PHY's own value):
++ *   kiui,rmii-tx-offset = <5>;	(0..15)
++ *   kiui,rmii-rx-offset = <N>;	(0..15, bits 7:4; not needed on the box)
++ */
++#define RTL8201F_RMSR_PAGE		0x7
++#define RTL8201F_RMSR			0x10
++#define RTL8201F_RMSR_TX_OFFSET		GENMASK(11, 8)
++#define RTL8201F_RMSR_RX_OFFSET		GENMASK(7, 4)
++
++static int rtl8201f_config_init(struct phy_device *phydev)
++{
++	struct device_node *np = phydev->mdio.dev.of_node;
++	u16 mask = 0, set = 0;
++	int old, ret;
++	u32 v;
++
++	if (!np)
++		return 0;
++	if (!of_property_read_u32(np, "kiui,rmii-tx-offset", &v)) {
++		if (v > 15)
++			return -EINVAL;
++		mask |= RTL8201F_RMSR_TX_OFFSET;
++		set |= FIELD_PREP(RTL8201F_RMSR_TX_OFFSET, v);
++	}
++	if (!of_property_read_u32(np, "kiui,rmii-rx-offset", &v)) {
++		if (v > 15)
++			return -EINVAL;
++		mask |= RTL8201F_RMSR_RX_OFFSET;
++		set |= FIELD_PREP(RTL8201F_RMSR_RX_OFFSET, v);
++	}
++	if (!mask)
++		return 0;
++
++	old = phy_read_paged(phydev, RTL8201F_RMSR_PAGE, RTL8201F_RMSR);
++	if (old < 0)
++		return old;
++	ret = phy_modify_paged(phydev, RTL8201F_RMSR_PAGE, RTL8201F_RMSR,
++			       mask, set);
++	if (ret < 0)
++		return ret;
++	phydev_info(phydev, "RMSR %04x -> %04x (RMII tx offset %lu, rx offset %lu)\n",
++		    old, (old & ~mask) | set,
++		    FIELD_GET(RTL8201F_RMSR_TX_OFFSET, (old & ~mask) | set),
++		    FIELD_GET(RTL8201F_RMSR_RX_OFFSET, (old & ~mask) | set));
++	return 0;
++}
++
+ static int rtl8211b_config_intr(struct phy_device *phydev)
+ {
+ 	int err;
+@@ -1747,6 +1807,7 @@
+ 	}, {
+ 		PHY_ID_MATCH_EXACT(0x001cc816),
+ 		.name		= "RTL8201F Fast Ethernet",
++		.config_init	= rtl8201f_config_init,
+ 		.config_intr	= &rtl8201_config_intr,
+ 		.handle_interrupt = rtl8201_handle_interrupt,
+ 		.suspend	= genphy_suspend,

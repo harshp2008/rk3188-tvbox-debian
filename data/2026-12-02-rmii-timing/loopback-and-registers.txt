@@ -1,0 +1,68 @@
+RMII timing investigation, 2026-12-02 (box: 6.18.66-kiui-test7, uptime ~0.5-1.2 h)
+Copied from the session's terminal output. Tools: tools/box-rmii-loop.sh + .py,
+build/debugkit/mii, build/busybox-obj/busybox (devmem), all in /root/rmii on the box.
+
+== Registers as found (read only)
+GRF_SOC_CON1   0x200080a4 = 0x00001006  (emac_mode 0 = RMII, emac_speed 1 = 100M, bit 12 rki2c)
+GRF_GPIO3C_IOMUX 0x20008098 = 0x0000AEAA (C0..C4 func 2 RMII, C5 func 3 = rmii_clkin, C6/C7 func 2)
+GRF_GPIO3D_IOMUX 0x2000809c = 0x0000000A (D0 mii_md, D1 mii_mdclk)
+GRF_IO_CON0..4 0x200080f4.. = 0x0018 0xC001 0x1056 0xC90F 0x0012
+  IO_CON3 bits 3:0 = 0xf: drive_strength_ctrl_24 (3:2) and _23 (1:0), "gpio3 and sdio",
+  both 12 mA (TRM reset 0xC904: 4 mA / 2 mA). Same as the vendor kernel (|= 0x000f000f).
+CRU_CLKSEL21   0x20000098 = 0x00000B10  (bit 4 = 1: sclk_macref from ext_rmii)
+CRU 0x200000d8 = 0x00000820
+PHY page 0: BMCR 0x3100, BMSR 0x786d, ANAR 0x01e1, ANLPAR 0xc1e1, reg 24 (PSMR) 0x8310
+PHY page 7: r16 RMSR 0x0ffa (clkdir 0 = TXC is OUTPUT, tx_offset 0xf, rx_offset 0xf, RMII 1,
+            CRS_DV, rxdsel 1), r17 0x0000, r18 0x7720, r19 0xc030, r20 0x30d5,
+            r24 0x0000 (SSC ENABLED), r25..30 0
+PHY page 4 r16 = 0x7377
+ip -s -s link end0: RX crc 0, frame 0, fifo 0 (box RX path clean)
+
+== PHY digital loopback (BMCR 0x6100, forced 100/Full), frames = SIZE bytes + FCS,
+   dst = own MAC, ethertype 0x88b5, random payload; "lost" = not returned intact;
+   every loss was counted by rx_crc except where tx_bd_uflo is named
+-- default (RMSR 0x0ffa), 2000 frames each, 2000 pps
+size   64 lost   32 (1.600 %)  rx_crc +28
+size  128 lost  211 (10.550 %) rx_crc +208
+size  256 lost  592 (29.600 %) rx_crc +587
+size  512 lost  502 (25.100 %) rx_crc +499
+size  768 lost  655 (32.750 %) rx_crc +651
+size 1024 lost 1274 (63.700 %) rx_crc +1274
+size 1280 lost 1431 (71.550 %) rx_crc +1432
+size 1514 lost 1407 (70.350 %) rx_crc +1406
+-- default vs SSC off (p7 r24 = 1), 3000 frames each
+default: 128 19.8 %, 512 46.3 %, 1514 68.9 %
+SSC off: 128 21.3 %, 512 47.8 %, 1514 72.0 %     -> SSC: no effect
+-- TX offset sweep (RMSR bits 11:8), RX offset f, 1500 frames each, 3000 pps
+tx f: 256 14.1 %   1514 74.1 %
+tx e: 256  0 %     1514  2.3 %
+tx d: 256 20.1 %   1514 65.8 %
+tx c: 256  0 %     1514  2.5 %
+tx b: 256 21.7 %   1514 68.9 %
+tx a: 256  0 %     1514  1.3 %
+tx 9: 256 100 %    1514 100 %
+tx 8: 256 100 %    1514 100 %
+tx 7: 256  0 %     1514  1.4 %
+tx 6: 256  0 %     1514  1.0 %
+tx 5: 256  0 %     1514  1.5 %
+tx 4: 256  0 %     1514  2.4 %
+tx 3: 256 16.8 %   1514 66.3 %
+tx 2: 256 100 %    1514 100 %
+tx 1: 256 100 %    1514 100 %
+tx 0: 256 100 %    1514 100 %
+-- RX offset sweep with TX offset 6, 1500 frames each
+rx f..6: 256 0 %, 1514 0.3-2.9 % (no trend); rx 5, 4, 2, 1, 0: 100 %; rx 3: 0 % / 0.5 %
+-- 10000 frames, 1514 B (64 B: 0 lost for every good value)
+tx 4 2.72 %, 5 1.11 %, 6 3.06 %, 7 1.02 %, a 0.92 %, c 2.23 %, e 1.04 %; f 70.17 % (64 B 5.71 %)
+-- residual at a good offset = TX underflow, not RMII corruption (tx 0xa, 10000 x 1514 B)
+3000 pps                         lost 119  tx_bd_uflo +118
+3000 pps, SSC off                lost  82  tx_bd_uflo  +82
+1000 pps                         lost  80  tx_bd_uflo  +80
+IO_CON3 3:2 = 8 mA               lost 338  tx_bd_uflo +338
+IO_CON3 3:2 = 4 mA               lost 140  tx_bd_uflo +139
+IO_CON3 1:0 = 8 mA               lost  92  tx_bd_uflo  +92
+IO_CON3 1:0 = 4 mA               lost 101  tx_bd_uflo +101
+(every GRF / PHY value restored after each run; final: RMSR 0x0ffa, r24 0, IO_CON3 0xC90F)
+
+== Soft reset check: RMSR 0x05fa, then BMCR 0x8000 -> RMSR reads 0x0ffa again
+   (the value must be re-written after any PHY reset: config_init, patch 0014)

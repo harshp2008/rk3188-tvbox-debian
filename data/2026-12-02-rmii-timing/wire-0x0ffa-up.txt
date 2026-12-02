@@ -1,0 +1,1 @@
+up bytes 20971520 seconds 50.6 MB/s 0.41 ssh-rc 0 sha256-ok True

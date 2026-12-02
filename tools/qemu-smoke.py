@@ -30,7 +30,7 @@ Scenarios
   (test 6) noroot/debian also check: kuser helpers present (kuser-check),
           the run-time knobs /sys/module/{dwc2,clk_rk3188}/parameters exist,
           and in Debian the debug kit in /run/rk3188/bin
---tag = the expected kernel release tag (default kiui-test7).
+--tag = the expected kernel release tag (default kiui-test8).
 Exit code 0 = every check passed. The whole console goes to --log.
 """
 import argparse
@@ -154,7 +154,7 @@ def shell_ready(c):
     c.expect(r"# $", 30)
 
 
-TAG = "kiui-test7"
+TAG = "kiui-test8"
 
 
 def kernel_checks(c, chk):

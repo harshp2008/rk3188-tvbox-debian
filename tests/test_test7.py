@@ -71,8 +71,9 @@ class TestConfig(unittest.TestCase):
 
 class TestPatches(unittest.TestCase):
     def test_order_and_count(self):
+        # test 7 = 0001..0013; later tests add patches after them (test_test8.py)
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
-        self.assertEqual([n[:4] for n in names], ["%04d" % i for i in range(1, 14)])
+        self.assertEqual([n[:4] for n in names][:13], ["%04d" % i for i in range(1, 14)])
 
     def test_0012_core(self):
         p = patch("0012-")
@@ -273,13 +274,18 @@ class TestInitramfs(unittest.TestCase):
         self.assertEqual(r.returncode, 0)
 
     def test_os_release(self):
+        # test 7 or a later build (test_test8.py pins the current one)
         o = read("initramfs", "os-release")
-        self.assertIn('VERSION="test7', o)
+        m = re.search(r'VERSION="test(\d+)', o)
+        self.assertGreaterEqual(int(m.group(1)), 7)
         self.assertIn("docs/test7-plan.md", o)
 
     def test_qemu_tag(self):
-        self.assertIn('TAG = "kiui-test7"', read("tools", "qemu-smoke.py"))
-        self.assertIn('CONFIG_LOCALVERSION="-kiui-test7-qemu"', read("kernel", "qemu-virt.config"))
+        # test 7 or a later build (test_test8.py pins the current one)
+        m = re.search(r'TAG = "kiui-test(\d+)"', read("tools", "qemu-smoke.py"))
+        self.assertGreaterEqual(int(m.group(1)), 7)
+        m = re.search(r'CONFIG_LOCALVERSION="-kiui-test(\d+)-qemu"', read("kernel", "qemu-virt.config"))
+        self.assertGreaterEqual(int(m.group(1)), 7)
         self.assertIn('lines[:5] == ["10", "0", "63", "0", "end"]', read("tools", "qemu-smoke.py"))
 
 

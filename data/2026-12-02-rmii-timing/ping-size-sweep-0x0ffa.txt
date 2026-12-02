@@ -1,0 +1,7 @@
+12015 packets transmitted, 11909 received, 0.882231% packet loss, time 24999ms
+10939 packets transmitted, 10561 received, 3.45553% packet loss, time 24999ms
+10088 packets transmitted, 9499 received, 5.83862% packet loss, time 24999ms
+5212 packets transmitted, 4803 received, 7.84728% packet loss, time 24999ms
+5179 packets transmitted, 4690 received, 9.44198% packet loss, time 24993ms
+5156 packets transmitted, 4545 received, 11.8503% packet loss, time 24989ms
+3622 packets transmitted, 3218 received, 11.1541% packet loss, time 24993ms

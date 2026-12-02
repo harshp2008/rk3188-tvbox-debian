@@ -1,0 +1,2 @@
+page 7 reg 16 (0x10): old 0x0ffa -> new 0x0afa
+page 7 reg 16 (0x10) now reads 0x0afa

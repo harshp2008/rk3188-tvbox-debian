@@ -95,3 +95,48 @@ the qdisc never backs up, so `pollrate` and the TX interrupt are not the limit.
 Details: experiments/2026-12-02_1320_test7-box-validation.md, last section.
 Optional: `pollrate` 200 confirmation run (commands there). The next real target
 remains the ~9 % post-MAC loss of large frames.
+
+### 2026-12-02: the post-MAC loss = RMII TX sampling point in the PHY (CC-eth-phy-timing)
+
+Record: `experiments/2026-12-02_1555_eth-rmii-tx-timing.md`; data
+`data/2026-12-02-rmii-timing/`. Nothing flashed; every register restored.
+
+* **Cause:** the RTL8201F samples the SoC's TXD at a bad point with its eFuse
+  default RMII TX offset (page 7 reg 16 bits 11:8 = 0xf). In PHY loopback
+  (no wire, router or Wi-Fi) 70 % of 1514-B frames come back with a bad CRC.
+* **Live fix, verified on the wire:** `mii pw 7 16 0x05fa` (offset 5; 0x4-0x7
+  all work): 20 MB box TX 48.7 s → 2.9-4.0 s, TCP retransmits 9-11 % → 0.01 %,
+  ping 1400 B 11.2 % → 0.008 %.
+* Not the cause: pad drive strength (GRF_IO_CON3 = two "gpio3 and sdio" drive
+  fields, already 12 mA; 4/8 mA no different), SSC on REF_CLK, the RX offset.
+  The RK3188 has no MAC clock-delay or slew bit.
+* Loss vs size at the default: constant ~1e-4 per byte (random bit errors, no
+  length threshold).
+* A PHY soft reset restores 0xf → the fix is in the PHY driver (test 8).
+
+## Test 8 (built 2026-12-02, NOT flashed)
+
+`out/test8/plan-b/boot-planB-uart2.img` (sha256 `00a21dea…c755`), kernel
+`6.18.66-kiui-test8` = test 7 + patch 0014 (RTL8201F `config_init` writes
+RMSR bits 11:8 from DT `kiui,rmii-tx-offset`) + `kiui,rmii-tx-offset = <5>`
+on `ethernet-phy@0`. Flash: `docs/flash-and-rollback.md`, test-8 section.
+
+Before flashing, nothing is needed (the fix can be tried on test 7 at once,
+from the box's root shell, lost again at reboot or PHY reset):
+```bash
+/root/rmii/mii -i end0 pw 7 16 0x05fa
+```
+
+After test 8 boots:
+1. `dmesg | grep RMSR` → `RMSR 0ffa -> 05fa (RMII tx offset 5, rx offset 15)`.
+2. `tools/box-tx-check.sh t8-A data/box-test8-runs` (with `WANT=<sha256 of the
+   box's /dev/shm/up.bin>` and the laptop's http.server): box TX ≥ 5 MB/s,
+   TCP retransmits ≈ 0 (`tools/box-tx-phy-check.sh t8-A data/box-test8-runs 0x05fa`
+   also prints them), `tx_bd_uflo` Δ small.
+3. Watch `tx_bd_uflo` on a 200 MB send: with TCP ~13× faster the rare TX
+   underflow may show more often; then `ethtool --set-priv-flags end0 tx-retry on`.
+4. Loss check without the wire: `/root/rmii/box-rmii-loop.sh 10000 64,1514 3000`
+   (needs `/root/rmii/busybox`, `mii`, `box-rmii-loop.py` there; Ethernet is down
+   for ~10 s): lost ≈ `tx_bd_uflo` Δ, 64 B 0 lost.
+Rollback: test 7 image, or live `mii pw 7 16 0x0ffa`.
+

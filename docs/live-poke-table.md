@@ -93,10 +93,10 @@ Reboot between the Ethernet and USB series if anything looks odd.
 | E1 | no link | PHY regs 0–6, page 7 | — | (read only) | BMCR 0x3100 or 0x1000 type, BMSR link=down | VERIFIED FROM SOURCE (mii.h) |
 | E2 | no link | PHY reg 0 BMCR | 0x0c00 (PDOWN, ISOLATE) | 0x1200 (aneg on + restart) | PDOWN or ISOLATE set? | VERIFIED FROM SOURCE (IEEE 802.3 bits); state ASSUMED |
 | E3 | no link | PHY reg 0 BMCR | 0x8000 | 0x8000 (soft reset) | — | VERIFIED FROM SOURCE |
-| E4 | no link | RTL8201F page 7 reg 16 (RMSR) | bit 3, bit 12 | RMII mode bit 3 = 1 | unknown | ASSUMED (datasheet memory) |
+| E4 | no link; **large-frame loss** | RTL8201F page 7 reg 16 (RMSR) | bit 3, bit 12; **bits 11:8 TX offset** | RMII mode bit 3 = 1; **TX offset 0x5 (`mii pw 7 16 0x05fa`)** | 0x0ffa (read on the box, test 7) | VERIFIED FROM DATASHEET Rev 1.4 + ON THE BOX 2026-12-02 (offset 0xf loses ~9 % of large frames, 0x4-0x7 ~0.01 %) |
 | E5 | no link: no 50 MHz reaches the PHY | GRF 0x20008098, CRU 0x20000098, 0x200000d8 | 0x0c00 / 0x1f11 / 0x0020 | C5 func 2, mac_src = GPLL/n, ungate | C5 func 3 (0x0000aeaa), CLKSEL21 bit4 = 1 | VERIFIED FROM VENDOR BINARY (register map) + ASSUMED (board needs it) |
 | E6 | LEDs only | RTL8201F page 7 reg 19 | LED bits | (datasheet) | 0x0000 (mainline wrote 0) | mainline write VERIFIED FROM SOURCE; vendor never writes it VERIFIED FROM VENDOR BINARY; meaning ASSUMED |
-| E7 | MAC↔PHY signal quality | GRF_IO_CON3 0x20008100 | 0x000f | 0x000f | bits 3:0 = 0 | VERIFIED FROM VENDOR BINARY (`rk30_vmac_register_set`); meaning ASSUMED |
+| E7 | MAC↔PHY signal quality | GRF_IO_CON3 0x20008100 | 0x000f | 0x000f | 0xc904 (TRM reset) | VERIFIED FROM VENDOR BINARY (`rk30_vmac_register_set`); meaning VERIFIED FROM TRM V1.3: two "gpio3 and sdio" drive-strength fields (3:2, 1:0), 00 2 / 01 4 / 10 8 / 11 12 mA. 4/8/12 mA made no difference to loss on the box (2026-12-02) |
 | E8 | MAC mode/speed | GRF_SOC_CON1 0x200080a4 | 0x0003 | 0x0002 | 0x0002 (already) | VERIFIED FROM VENDOR BINARY + SOURCE (identical) |
 | U1 | host port dead | dwc2 HPRT0 0x101c0440, GRF UOC1, PCGCTL | — | (read only) | see U1 | VERIFIED FROM SOURCE (dwc2 hw.h) |
 | U2 | hot-plug silent | sysfs usb1/power/control | — | `on` | `auto` | VERIFIED FROM SOURCE (generic dwc2 params → partial power-down) |
@@ -254,8 +254,10 @@ devmem 0x20008100 32 0x000f000f   # set bits 3:0 (mask 0x000f), others untouched
 ```
 
 VERIFIED FROM VENDOR BINARY: `rk30_vmac_register_set` does
-`GRF_IO_CON3 |= 0x000f000f`. Meaning ASSUMED: pad drive strength or IO
-voltage of the MAC pin group. It cannot light the RJ45 LEDs (that is the
+`GRF_IO_CON3 |= 0x000f000f`. Meaning VERIFIED FROM TRM V1.3 (2026-12-02):
+`drive_strength_ctrl_24` (bits 3:2) and `_23` (bits 1:0), "gpio3 and sdio"
+(= the RMII pins GPIO3_C*), 00 2 mA, 01 4 mA, 10 8 mA, 11 12 mA; reset 0xc904.
+So 0xf = both groups at 12 mA, the maximum. It cannot light the RJ45 LEDs (that is the
 PHY's copper side), but it may matter once link is up and packets fail.
 Success: after link-up, `udhcpc -i eth0 -n -q` gets a lease.
 Undo: `devmem 0x20008100 32 0x000f0000`.

@@ -232,3 +232,18 @@ against test 6: **only the name**. Two new local patches (0012, 0013, after
 | patch 0012 `net-arc-emac-uflo-resend-sram-tx-length-stats-pollrate` | one post function for xmit and re-send; private flags `tx-retry` (re-post a UFLO-only frame, max 3 times, under the TX lock) and `tx-sram` (copy TX frames into 16 SRAM slots, at most 15 in flight); counters `tx_uflo_*`, `tx_retry_ok`, `tx_sram_*`, `tx_err_len_min/max`, `tx_ok_len_max`; `arc_emac.pollrate` (0 = hclk MHz) | `tx-retry` hides the loss if the cause stays; `tx-sram` takes DDR out of the TX DMA path (if UFLO disappears, DDR/NoC latency is the cause). EMAC access to SRAM is NOT proven. |
 | patch 0013 `net-emac-rockchip-vendor-cpu-axi-qos` | at probe: QoS priority PERI = 0xa, DMAC/CPU0/CPU1R/CPU1W = 0, memory scheduler +0x14 = 0x3f (vendor values); private flag `vendor-qos` (default on; off = values read at probe); params `emac_rockchip.qos_peri`, `qos_cpu`, `msch_readlatency` (-1 = leave); live QoS registers in `ethtool -S` | vendor `rk30_map_io` writes exactly these at 0x10128000 + 0x1000/0x2000/0x2080/0x2100/0x4000 (+0x8) and +0x14; mainline never sets a QoS priority. GPU/LCDC QoS deliberately not touched (power domains). That QoS causes UFLO: NOT proven. |
 | DT | `syscon@10128000` (size 0x5000, ends at rk3xxx.dtsi's `qos_gpu`), SRAM partition `emac-tx-sram@1000` (0x6000, `pool`), `&emac { kiui,cpu-axi-bus; kiui,tx-sram; }` | used only by the two patches; no effect without them |
+
+## Test 8 additions (2026-12-02): RTL8201F RMII TX sampling offset
+
+Evidence: box test 7, live (`docs/experiments/2026-12-02_1555_eth-rmii-tx-timing.md`):
+with the PHY's eFuse default TX offset 0xf ~9-11 % of the box's large frames
+reach the wire with a bad FCS (PHY loopback 70 %); 0x4-0x7 give ~0.01 %.
+Resolved config: `kernel/config-6.18.66-kiui-test8`. Config change against
+test 7: **only the name**. One new local patch (0014).
+
+| item | change | evidence / reason |
+|---|---|---|
+| `LOCALVERSION` | `-kiui-test8` | build name |
+| patch 0014 `net-phy-realtek-rtl8201f-rmii-tx-offset-from-dt` | RTL8201F `config_init`: page 7 reg 16 (RMSR) bits 11:8 from DT `kiui,rmii-tx-offset`, bits 7:4 from `kiui,rmii-rx-offset` (0-15; absent = PHY untouched); one `RMSR old -> new` line | datasheet Rev 1.4 table 26/53 (2 ns steps); a PHY soft reset restores the eFuse 0xf, so it belongs in config_init (runs at every phylib PHY init) |
+| DT `ethernet-phy@0` | `kiui,rmii-tx-offset = <5>;` | middle of the good window 0x4-0x7 measured on the box (0x3 partial, 0x8 dead) |
+

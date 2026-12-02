@@ -1,0 +1,5 @@
+PING 192.168.1.11 (192.168.1.11) 1400(1428) bytes of data.
+
+--- 192.168.1.11 ping statistics ---
+12896 packets transmitted, 12895 received, 0.00775434% packet loss, time 59998ms
+rtt min/avg/max/mdev = 0.961/1.543/19.123/0.328 ms, pipe 2

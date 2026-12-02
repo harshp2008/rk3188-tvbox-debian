@@ -1,0 +1,16 @@
+tx_bd_uflo               2783 ->     2783  delta 0
+tx_ok_gt1280           296499 ->   310927  delta 14428
+tx_err_gt1280            2768 ->     2768  delta 0
+tx_ok_le1280             1994 ->     1997  delta 3
+tx_err_le1280              15 ->       15  delta 0
+tx_ok_le128            107113 ->   109568  delta 2455
+rx_ok_gt1280           230191 ->   244631  delta 14440
+tx_repolls             179168 ->   190880  delta 11712
+tx_timeout_restarts         0 ->        0  delta 0
+stall_restarts              1 ->        1  delta 0
+tx_bd_ltcl                  0 ->        0  delta 0
+tx_bd_defr                  0 ->        0  delta 0
+tx_bd_drop                  0 ->        0  delta 0
+tx_bd_crls                  1 ->        1  delta 0
+UFLO share of frames > 1280 B: 0.00 %
+TCP OutSegs +17052 RetransSegs +1  retrans 0.01 %

@@ -1,6 +1,13 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * KIUI-3188 Android TV box (board "RK3188_BOX V1.0", 2013) - TEST 6.
+ * KIUI-3188 Android TV box (board "RK3188_BOX V1.0", 2013) - TEST 8.
+ *
+ * Test 8 = test 7 + one DT property: kiui,rmii-tx-offset = <5> on the PHY
+ * node (patch 0014 writes it into the RTL8201F). Test 7 on the box: TX
+ * underflow gone, but ~9 % of large frames lost after the MAC; cause found
+ * live 2026-12-02: the PHY's default RMII TX sampling point.
+ *
+ * Test 7 = test 6 + the CPU AXI bus syscon and the SRAM pool (see there).
  *
  * Test 6 = test 5 + one DT change: the loader boot-flag modes of the
  * PMU reboot-mode node (see &pmu at the end). The rest of test 6 is in the
@@ -232,6 +239,17 @@
 		 * (mii_bus:phy_addr=0:00, irq=-1)": address 0, polled. */
 		phy0: ethernet-phy@0 {
 			reg = <0>;
+			/*
+			 * TEST 8 (patch 0014): RTL8201F page 7 reg 16 bits
+			 * 11:8, RMII TX sampling offset (2 ns steps). The
+			 * eFuse default 0xf loses ~9-12 % of the box's
+			 * full-size frames (bad FCS, PHY loopback 70 %);
+			 * 0x4..0x7 lose ~0.01 %, 0x3 and 0x8/0x9 fail, so
+			 * 5 is the middle of the window. VERIFIED ON THE BOX
+			 * live, 2026-12-02 (docs/experiments/
+			 * 2026-12-02_1555_eth-rmii-tx-timing.md).
+			 */
+			kiui,rmii-tx-offset = <5>;
 		};
 	};
 };
