@@ -26,7 +26,7 @@ VMLINUX = os.path.join(ROOT, "build", "kernel-obj", "vmlinux")
 class TestPatch0017(unittest.TestCase):
     def test_order_and_count(self):
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
-        self.assertEqual([n[:4] for n in names], ["%04d" % i for i in range(1, 18)])
+        self.assertEqual([n[:4] for n in names][:17], ["%04d" % i for i in range(1, 18)])
 
     def test_only_the_rk3188_clock_driver(self):
         self.assertEqual(re.findall(r"^\+\+\+ b/(\S+)", patch("0017-"), re.M),
@@ -64,11 +64,12 @@ class TestConfig(unittest.TestCase):
 class TestVersions(unittest.TestCase):
     def test_os_release(self):
         o = read("initramfs", "os-release")
-        self.assertIn('VERSION="test11', o)
+        self.assertGreaterEqual(int(re.search(r'VERSION="test(\d+)', o).group(1)), 11)
         self.assertIn("eMMC de-init (CMD0 pre-idle, 1-bit, RST_n/PWREN pulse)", o)
 
     def test_fragment(self):
-        self.assertIn('CONFIG_LOCALVERSION="-kiui-test11"', read("kernel", "rk3188-kiui.config"))
+        f = read("kernel", "rk3188-kiui.config")
+        self.assertGreaterEqual(int(re.search(r'CONFIG_LOCALVERSION="-kiui-test(\d+)"', f).group(1)), 11)
 
 
 @unittest.skipUnless(os.path.exists(VMLINUX), "kernel not built")

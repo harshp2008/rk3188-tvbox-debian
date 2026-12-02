@@ -88,3 +88,18 @@ setups stuck at 24 frames, FST looping) and which would cost a power cycle.
 Possible clean-up for a later build: keep patch 0017's eMMC de-init, make
 `restart_mode` 0 the default (mainline path), and drop or keep off the
 test-9/10 machinery (CPU hotplug offlining, SRAM routine).
+
+## Test 12 built (2026-12-03, not flashed)
+
+Patch 0018: `restart_mode` default 0 (mainline GLB_SRST_FST), `restart_cpus_off`
+default 0; the eMMC de-init (patch 0017) stays on. The test-9/10 code is kept as
+opt-in switches, not deleted (smaller diff). Config: `CONFIG_HOTPLUG_CPU` off
+again, so the test-12 config equals test 8's apart from `LOCALVERSION`.
+
+| check | result |
+|---|---|
+| compile W=1, build | 0 warnings, 0 config mismatches |
+| zImage | 6,389,472 B, sha256 `8b84cae75573d8180f5d5372b9e843e94f6dccd5b646802ecdd488f837483977` |
+| **`out/test12/plan-b/boot-planB-uart2.img`** | sha256 **`143683377a6d49eefcffb93dfff4c722215a39dade269bef84ee3578387601be`**, Rockchip id **`e07abfa3ff361d2bea5f9091e1e7a6f35f41d73c`** |
+| uart0/1/3 | `2b211bd0…eb52`, `0b07f3ee…9e8b`, `b7c0e349…77b7` |
+| tests | ALL CHECKS PASSED, 198 tests, 5 skipped; new `tests/test_test12.py`; older tests now skip lines a later patch replaces |

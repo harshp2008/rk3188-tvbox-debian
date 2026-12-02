@@ -52,6 +52,16 @@ def removed(p):
     return "\n".join(l[1:] for l in p.splitlines() if l.startswith("-") and not l.startswith("---"))
 
 
+def later_removed(n):
+    """lines that patches after 00nn replace (they are no longer in src/)"""
+    out = set()
+    for name in sorted(os.listdir(os.path.join(ROOT, "kernel", "patches"))):
+        if int(name[:4]) > n:
+            out |= {l[1:] for l in read("kernel", "patches", name).splitlines()
+                    if l.startswith("-") and not l.startswith("---")}
+    return out
+
+
 class TestPatch0015(unittest.TestCase):
     def test_order_and_count(self):
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
@@ -109,8 +119,9 @@ class TestPatch0015(unittest.TestCase):
     def test_source_matches_patch(self):
         with open(CLK) as f:
             src = f.read()
+        gone = later_removed(15)
         for line in added(patch("0015-")).splitlines():
-            if line.strip():
+            if line.strip() and line not in gone:
                 self.assertIn(line, src)
 
 
@@ -140,12 +151,12 @@ class TestVersions(unittest.TestCase):
         o = read("initramfs", "os-release")
         # test 9 or later (test_test10.py pins the current one)
         self.assertGreaterEqual(int(re.search(r'VERSION="test(\d+)', o).group(1)), 9)
-        self.assertIn("CPUs 1-3 powered off first", o)
+        # the os-release wording changes with every build after test 9
 
     def test_fragment(self):
         f = read("kernel", "rk3188-kiui.config")
         self.assertGreaterEqual(int(re.search(r'CONFIG_LOCALVERSION="-kiui-test(\d+)"', f).group(1)), 9)
-        self.assertIn("CONFIG_HOTPLUG_CPU=y", f)
+        # test 9-11 had CPU hotplug on; test 12 turns it off again (not needed)
 
 
 @unittest.skipUnless(os.path.exists(VMLINUX), "kernel not built")

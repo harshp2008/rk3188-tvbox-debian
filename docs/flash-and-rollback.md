@@ -1,6 +1,27 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 11 — current image (built 2026-12-02, NOT yet tried on the box)
+## Test 12 — current image (built 2026-12-03, NOT yet tried on the box)
+
+| | |
+|---|---|
+| file to flash | `out/test12/plan-b/boot-planB-uart2.img` (console on uart2, the CN1 header) |
+| sha256 | `143683377a6d49eefcffb93dfff4c722215a39dade269bef84ee3578387601be` |
+| Rockchip id (header id field) | `e07abfa3ff361d2bea5f9091e1e7a6f35f41d73c` |
+| kernel | `6.18.66-kiui-test12`, zImage 6,389,472 B + DTB (unchanged); image 16,777,216 B. Test 11 + patch 0018: defaults = the reduced reboot recipe (`restart_mode` 0 = mainline FST, `restart_cpus_off` 0, eMMC de-init on). Config = test 8's apart from the name (CPU hotplug off again) |
+| where | `boot` partition: **offset 0x8000, size 0x8000** sectors (512 B) |
+| rollback (softer) | `out/test11/plan-b/boot-planB-uart2.img`, sha256 `443838baa83b9856ef3da352ff115225506a748ef1910877bdee578885391b79` (what the box runs now) |
+| rollback (vendor) | `out/plan-b/ORIGINAL-boot.img`, sha256 `c43cb88a832ed3d0e0623c1388eefbce7d52610f0f2df5aa2688d74f1b8ab856` |
+
+Steps as for test 11 below: `verify-android` must print `rockchip id e07abfa3…d73c`;
+read back `boot` (must be test 11 `443838ba…1b79`); write; read back (must be
+`14368337…01be`); `rkflashtool b`. Loader mode no longer needs the power button:
+on test 11, `reboot loader` should reach the loader's rockusb mode (untested).
+After boot: `cat /sys/module/clk_rk3188/parameters/restart_mode restart_cpus_off restart_emmc_reset`
+→ `0 0 1`; a plain `reboot` must come back by itself (log: M0–M5, `E1 … CRU+0x100 = 0000fdb9`, 1 ROM frame).
+Opt-in, no flash: `restart_mode` 1–4 as before; `restart_cpus_off=1` now has no
+effect (`remove_cpu -> -1`/EPERM is logged: CPU hotplug is off).
+
+## Test 11 (built 2026-12-02; runs on the box now)
 
 | | |
 |---|---|

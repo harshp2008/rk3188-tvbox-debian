@@ -315,3 +315,10 @@ No flash, parameters set before each reboot: `restart_cpus_off=0` 3/3 back;
 each, SRX, Debian running. So only patch 0017's eMMC de-init is needed; the CPU
 power-off and the loader SRAM/DDR-self-refresh reset are not. A later clean-up
 build can default to `restart_mode` 0.
+
+## Test 12: clean-up (built 2026-12-03, NOT flashed)
+
+Defaults = the reduced recipe: eMMC de-init + mainline FST reset; CPU power-off
+off; CPU hotplug off (config = test 8 + name). Flash: `docs/flash-and-rollback.md`,
+test-12 section. On the box: params read `0 0 1`; a plain `reboot` comes back
+by itself (1 ROM frame).
