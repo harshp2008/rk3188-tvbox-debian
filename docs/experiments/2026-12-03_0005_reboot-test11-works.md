@@ -153,3 +153,26 @@ step; the host port is untouched (the loader does not reset it either). Switch
 | **`out/test13/plan-b/boot-planB-uart2.img`** | sha256 **`146880a5252e5bf424db66415985c50051a64b8d85d227b1682914ec91889bf3`**, Rockchip id **`642a37d6e53f79cf3e63b080df86cd0326ad9a34`** |
 | uart0/1/3 | `c6352879…7a9a`, `8c64eabc…546b`, `55b8068c…5aa9` |
 | tests | ALL CHECKS PASSED, 204 tests, 5 skipped; new `tests/test_test13.py` |
+
+## Test 13 flashed and checked (2026-12-03)
+
+Halted test 12 cleanly; loader mode by the reset button; `boot` read back
+`14368337…01be` (test 12) → `build/pre-test13-boot.img`; test-13 image written
+(`Done!`), read back `146880a5252e5bf424db66415985c50051a64b8d85d227b1682914ec91889bf3`
+→ `build/rb-test13-after.img` = image ✓; `rkflashtool b` → `6.18.66-kiui-test13`,
+Debian running, switches `0 0 1 1`.
+
+**`systemctl reboot --reboot-argument=loader`: works.**
+* U0 `UOC0_CON2 00000da8, CRU_SOFTRST_CON4 00000000, DCTL 0000002f`;
+* U1 `CRU_SOFTRST_CON4 000000e0` (resets asserted; SOFT_CON_SEL was already 0);
+* U2 resets released, `DCTL 00000000` after the core reset, 150 ms;
+* M2 `CD 1`; `Restarting system with command 'loader'`;
+* loader: `SRX`, `Set g_BootRockusb=TRUE`, `UsbBoot,71659`, **`UsbHook,724561`,
+  `powerOn,825067`, `UsbConnected`**; laptop `lsusb`: 2207:310b.
+
+`rkflashtool b` from there → test 13 back. Then two plain reboots: both back
+by themselves, 1 ROM frame, SRX, 58 s / 54 s.
+
+So the second piece Linux has to undo before a reset is the OTG controller/PHY
+state; with both de-inits (eMMC + OTG), plain reboot and `reboot loader` work, and
+loader mode no longer needs the reset button.

@@ -334,3 +334,8 @@ Test 12 + patch 0019: OTG PHY/controller soft reset + soft disconnect before the
 reset, as the loader does. Flash: `docs/flash-and-rollback.md`, test-13 section
 (reset button needed once). Then `systemctl reboot --reboot-argument=loader`
 must reach `UsbConnected` and 2207:310b; a plain `reboot` must still come back.
+
+2026-12-03: test 13 flashed (read-back before `14368337…01be`, after `146880a5…9bf3`).
+`systemctl reboot --reboot-argument=loader` reaches `UsbConnected` and 2207:310b,
+`rkflashtool b` returns to test 13, and plain reboots still come back (2/2).
+Loader mode now works from software; the reset button is only needed if Linux does not boot.

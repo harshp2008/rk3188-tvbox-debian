@@ -1,6 +1,6 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 13 — current image (built 2026-12-03, NOT yet tried on the box)
+## Test 13 — current image (built 2026-12-03; runs on the box; `reboot loader` and plain reboot verified)
 
 | | |
 |---|---|
