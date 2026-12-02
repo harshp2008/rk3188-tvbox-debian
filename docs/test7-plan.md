@@ -304,6 +304,6 @@ through the ROM after 1 frame (SRX). Next: plain `reboot` on test 11.
 
 M2 `CD 1` (CMD0 pre-idle accepted), M3 CTYPE 0, then `S5`, **1** ROM frame,
 `DDR Version … SRX`, loader, Linux test 11; Debian running, no power cut.
-Soft reboot is fixed by the eMMC de-init. Optional next: repeat a few times;
+Soft reboot is fixed by the eMMC de-init; 5 repeat reboots also all came back (6 of 6, 1 ROM frame each). Optional next:
 then, one switch at a time, check whether `restart_cpus_off=0` or `restart_mode=0`
 still work with the eMMC de-init. Details: `experiments/2026-12-03_0005_reboot-test11-works.md`.

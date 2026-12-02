@@ -45,3 +45,18 @@ missing, SND stopped the ROM after 24 attempts and FST left it retrying forever.
   power-off and the DDR self-refresh are still needed. The switches allow that
   without a flash (`restart_cpus_off`, `restart_mode`), one variable per reboot.
 * One run only; repeat runs will show whether it is reliable.
+
+## Repeat runs (2026-12-03, ≈ 00:10–00:17 IST)
+
+Five consecutive `systemctl reboot` over ssh, 20 s apart, same settings, same log:
+
+| run | M2 | frames after S5 | SRX | power-cut byte | reboot → Linux (s, incl. 5 s polling) | box after |
+|---|---|---|---|---|---|---|
+| 1 | CD 1, 1 ms | 1 | yes | no | 58 | test11, running, 4 CPUs |
+| 2 | CD 1, 1 ms | 1 | yes | no | 58 | same |
+| 3 | CD 1, 1 ms | 1 | yes | no | 57 | same |
+| 4 | CD 1, 1 ms | 1 | yes | no | 57 | same |
+| 5 | CD 1, 1 ms | 1 | yes | no | 57 | same |
+
+Counting the first run: **6 of 6** soft reboots came back by themselves, each
+through the ROM on its first attempt.
