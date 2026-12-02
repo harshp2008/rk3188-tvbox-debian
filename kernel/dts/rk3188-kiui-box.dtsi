@@ -1,6 +1,12 @@
 // SPDX-License-Identifier: (GPL-2.0+ OR MIT)
 /*
- * KIUI-3188 Android TV box (board "RK3188_BOX V1.0", 2013) - TEST 5.
+ * KIUI-3188 Android TV box (board "RK3188_BOX V1.0", 2013) - TEST 6.
+ *
+ * Test 6 = test 5 + one DT change: the loader boot-flag modes of the
+ * PMU reboot-mode node (see &pmu at the end). The rest of test 6 is in the
+ * kernel patches 0007-0011 and the config. Test 5 on the box
+ * (data/serial-test7-*): USB host enumerates at ~4 s without rebinds,
+ * Debian boots; Ethernet still loses the box's large frames.
  *
  * Test 5 = test 4 with NO device-tree change; the fixes are in the kernel
  * patches (0004 dwc2 host FIFOs, 0005 USB PHY reset leak, 0006 EMAC) and
@@ -465,3 +471,25 @@
 /* emmc (internal storage), mmc1 (SDIO), gpu, wdt, i2c0/2/3/4, uarts:
  * left as in rk3188.dtsi = disabled. The console UART is enabled by the
  * variant file. */
+
+/*
+ * TEST 6: reboot into the loader's USB download ("Rockusb") mode from
+ * software. rk3xxx.dtsi already has a syscon-reboot-mode node at PMU +
+ * 0x40 (PMU_SYS_REG0); the kernel config now builds its driver. VERIFIED
+ * FROM VENDOR BINARY: the vendor kernel's rk30_arch_reset() writes
+ * 0x5242c301 to PMU + 0x40 for both "reboot loader" and "reboot
+ * bootloader" (0x5242c303 for "recovery", 0 otherwise) and then uses the
+ * second global soft reset (kernel patch 0011). Mainline maps "bootloader"
+ * to fastboot (0x5242c309), which this 2013 loader is not known to
+ * understand: map it to the download mode as the vendor did. "recovery"
+ * would boot Android's recovery from the internal flash: removed, so that
+ * "reboot recovery" is a plain reboot here. "normal" = 0x5242c300
+ * (mainline value; the vendor wrote 0). That this loader reads the flag
+ * at all: NOT PROVEN (the loader binary is not available offline).
+ */
+&pmu {
+	reboot-mode {
+		mode-bootloader = <BOOT_BL_DOWNLOAD>;
+		/delete-property/ mode-recovery;
+	};
+};
