@@ -230,3 +230,11 @@ reboot
 ```
 Expected reads: `0x00000070`, then `0x00000000`; PWRDN_CON `0x0000000E`. Then
 wait while ROM frames keep coming (more than 24 is already the answer).
+
+### 2026-12-02: live test, core resets released: still 24 frames
+
+On test 10, no flash: CPUs 1–3 offlined (`chcpu -d 1-3`), CRU_SOFTRST_CON0 read
+`0x40` (only CPU3's reset held), released to `0x0`, PMU_PWRDN_CON `0xE`, reboot:
+`S5`, **24** ROM frames, stuck (power cycle needed). The held resets are not the
+cause. Next, no flash: `restart_cpus_off=0` with mode 4. Details:
+`experiments/2026-12-02_2115_reboot-live-core-reset-test.md`.
