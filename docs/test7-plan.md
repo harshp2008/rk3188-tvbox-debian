@@ -442,3 +442,10 @@ If it still stalls, without a flash, one change per unbind/bind, in this order:
 (back to back); (c) + `dw_mmc.kiui_no_lowpwr=1` (clock running); (d) + `kiui_cmd1_timeout_ms=5000`;
 (e) `kiui_cmd1_arg=0` to reproduce the test-14 baseline. If none gets bit 31: the loader's other
 step not copied yet, the RST_n/PWREN pulse right before init (`emmc_hw_reset`), needs a new patch.
+
+2026-12-03: test 15 flashed (read-back before `41a1e236…613f`, after `cc11811d…85cb`). **The eMMC
+works read-only**: CMD1 arg `0x40300000` → ready after 3 CMD1 (40–80 ms, OCR `c0ff8080`), `mmcblk1`
+7.22 GiB (ro). Size 15140864 PASS; `boot` read at 0xa000 = `cc11811d…85cb` PASS (and `system` =
+`_bk/system.img`); plain reboot PASS (1 ROM frame; M2 still `CD 0`); `reboot loader` PASS. EXT_CSD:
+eMMC 4.41, no write protection, RST_n enabled, no wear info. Sector 0 is empty. Root uses 627 MiB.
+Details: `experiments/2026-12-03_2205_emmc-test15-on-box.md`.
