@@ -339,3 +339,20 @@ must reach `UsbConnected` and 2207:310b; a plain `reboot` must still come back.
 `systemctl reboot --reboot-argument=loader` reaches `UsbConnected` and 2207:310b,
 `rkflashtool b` returns to test 13, and plain reboots still come back (2/2).
 Loader mode now works from software; the reset button is only needed if Linux does not boot.
+
+## eMMC migration: scope (2026-12-03, laptop only, nothing written)
+
+Goal: Debian root from the pen drive to the internal eMMC. eMMC user area
+**7.22 GiB** (0xe70800 sectors). The loader path needs sectors 0 – 0x41fff (IDB,
+`parameter`, misc, kernel, boot, recovery, backup). The rest is Android. Proposed
+rootfs location: the Android `user` ("sdcard") region at sector 0x584000,
+**4.46 GiB**, so Android `system`/`userdata` stay intact. No partition table on the
+card: `blkdevparts=` in the forced command line. New label `emmcroot`; the initramfs
+tries the eMMC first and falls back to the pen drive (marker `/rk3188-boot-from-pen`).
+Needed in the same build as the DT node: patch 0017 must ungate HCLK/SCLK_EMMC in
+the CRU first, because dw_mmc runtime PM gates them and the reboot de-init would hang.
+Proposed **migration test 1**: `&emmc` on (8-bit, ≤ 37.5 MHz, alias `mmc1` →
+`/dev/mmcblk1`), new patch 0020 creates the disk read-only (`kiui_force_ro=1`),
+root still on the pen drive. Check: size 15140864, `boot` read at sector 0xa000 hashes to
+the test-13 image `146880a5…9bf3`, EXT_CSD/wear/WP, and both reboots still work.
+Details: `experiments/2026-12-03_0105_emmc-migration-scope.md`.
