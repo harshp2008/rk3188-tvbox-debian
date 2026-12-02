@@ -205,3 +205,28 @@ On the box, with the serial recorder running:
 4. Optional, no flash, on test 9 or test 10: the mainline FST reset that
    came back in the test-4 capture: `echo 0 > /sys/module/clk_rk3188/parameters/restart_mode; reboot`,
    again waiting while frames arrive.
+
+### 2026-12-02: test 10 on the box: S5, then 24 ROM frames, then stuck
+
+`S5` printed (DDR in self-refresh), then exactly **24** `RK310B` frames and
+silence until the power cut. Test 9 also stopped at exactly 24 frames, so the
+reset sequence (DDR or not) is not the cause. Shared by tests 9 and 10, and by
+neither good warm reset (test 2 loader, test 4 mainline): mainline's CPU kill
+**asserts the CPU 1–3 soft resets** (CRU_SOFTRST_CON0 bits 4–6) and leaves them
+asserted. The vendor kernel and loader only power the cores off. Details and
+the outcome table: `experiments/2026-12-02_1858_reboot-root-cause.md`, last follow-up.
+
+Live test on test 10, no flash, recorder running into a new file
+(`data/serial-test12-test10kernel-uart2.log`):
+```
+echo 0 > /sys/devices/system/cpu/cpu1/online
+echo 0 > /sys/devices/system/cpu/cpu2/online
+echo 0 > /sys/devices/system/cpu/cpu3/online
+/run/rk3188/bin/devmem 0x20000110 32
+/run/rk3188/bin/devmem 0x20000110 32 0x00700000
+/run/rk3188/bin/devmem 0x20000110 32
+/run/rk3188/bin/devmem 0x20004008 32
+reboot
+```
+Expected reads: `0x00000070`, then `0x00000000`; PWRDN_CON `0x0000000E`. Then
+wait while ROM frames keep coming (more than 24 is already the answer).

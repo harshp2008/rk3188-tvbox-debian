@@ -397,3 +397,92 @@ S5
 2. Executed from SRAM (as the loader does) rather than from an I-cache line: no
    cache or TLB assumptions about DDR after SCTL = 3.
 3. Default changed to 4; 0–3 kept for no-flash comparisons.
+
+---
+
+## Follow-up 2026-12-02 ≈ 21:00 IST: test 10 on the box (prompt CC-eth-reboot-rom-retry-stop)
+
+Revert point: the commit before this follow-up (`f9ec4cb`); the prompt's named
+point is `b0d0b5a`. Box access: read-only ssh (test 10 running): `uname`, CPU
+online mask, `devmem` reads of CRU_SOFTRST_CON0 (0x20000110) = `0x00000000`
+and PMU_PWRDN_CON = `0x00000000`, the two module parameters (`restart_mode` 4,
+`restart_cpus_off` 1). Nothing written, nothing flashed, no new build.
+
+### `data/serial-test11-test10kernel-uart2.log`, raw bytes after G4
+
+```
+...Do not cut power while they keep coming.\r\n
+S5                                            <- DDR_PCTL STAT = 5: DDR in self-refresh
+\xd2RK310B\xd2 x 24                            <- boot ROM, 24 attempts
+(silence, > 8 min)
+\xff x 64                                     <- the line while power is off/on
+\xd2RK310B\xd2DDR Version 1.04 ... In / 3 3 DDR3 / ... Memory OK   <- cold boot (no SRX: PMU was reset)
+```
+No other byte between the 24th frame and the `0xFF` run. The routine from SRAM
+did everything up to and including the reset: `S5` printed, then the ROM ran.
+
+**Test 9 stopped after exactly 24 frames as well.** The 25th frame counted
+earlier comes after its `0x00` power-cut byte. Two different reset sequences
+gave the same, deterministic stop:
+* test 9: DDR active, PLLs A/C/G slow, PMU_SYS_REG1 = 6, UART on xin24m;
+* test 10: DDR in self-refresh, all four PLLs slow, loader delays.
+
+So the reset sequence, DDR included, is not what stops the ROM. The ROM's
+retrying is not blind: it ran 7,423 times (test 2) and 2,840 times (test 4)
+and came back, and here it stops at 24. Without the ROM code (not readable
+from Linux) the condition it checks cannot be named.
+
+### What tests 9 and 10 share that the good resets don't
+
+| warm reset | CPUs 1–3 at reset time | CRU_SOFTRST_CON0 bits 4–6 (SRST_CORE1..3) | outcome |
+|---|---|---|---|
+| test 2: loader `rkflashtool b` | powered **off** (loader entry: PMU_PWRDN_CON = 0xe) | not asserted (loader never writes them) | came back by itself, 7,423 frames |
+| test 4: mainline FST | powered **on** (WFE) | not asserted | came back, 2,840 frames |
+| tests 9 and 10: our offlining | powered **off** | **asserted** | 24 frames, then stuck |
+
+* Vendor kernel (`platform_cpu_kill` → `pmu_set_power_domain` → SRAM routine at
+  `0xfef01a10`, disassembled from image `0xc0ba2910`): sets the core's bit in
+  PMU_PWRDN_CON, waits for PWRDN_ST, nothing else. **No CRU core reset.**
+* Mainline `rockchip_cpu_kill` → `pmu_set_power_domain(cpu, false)`: because the
+  rk3188 cpu nodes have `resets = <&cru SRST_COREn>`, it first
+  **asserts SRST_CORE1..3** (CRU_SOFTRST_CON0 bits 4–6, ids 4/5/6) and leaves
+  them asserted after the power-off. It deasserts them only when it powers a core on again.
+* The CRU is not (fully) reset by GLB_SRST_SND (that is why the vendor and the
+  loader put the PLLs in slow mode first). If the soft-reset register survives too,
+  the ROM starts with CPUs 1–3 powered off **and held in reset**, a state
+  neither the vendor kernel nor the loader ever produces.
+
+This is the best explanation, not a proof. Two things are unknown: whether
+CRU_SOFTRST_CON0 survives SND, and what the ROM does with secondary cores. It is
+the only difference I can find that tests 9 and 10 share and tests 2 and 4 lack.
+The dry-run question: the dry run proves the SRAM copy executes and writes the
+right values to the right offsets. The real run's `S5` and the ROM frames that
+follow prove the real writes landed. And test 9 stopped the same way with
+different writes, so the write path is not the issue.
+
+### Live test, no flash (test 10 as flashed)
+
+Makes the CPU state exactly the loader's (off, reset released). Everything else
+is identical to the failed run:
+
+```
+echo 0 > /sys/devices/system/cpu/cpu1/online
+echo 0 > /sys/devices/system/cpu/cpu2/online
+echo 0 > /sys/devices/system/cpu/cpu3/online
+/run/rk3188/bin/devmem 0x20000110 32          # expect 0x00000070: SRST_CORE1..3 asserted
+/run/rk3188/bin/devmem 0x20004008 32          # expect 0x0000000E: CPUs 1-3 powered off
+/run/rk3188/bin/devmem 0x20000110 32 0x00700000   # release SRST_CORE1..3 only (mask bits 20-22, values 0)
+/run/rk3188/bin/devmem 0x20000110 32          # expect 0x00000000
+/run/rk3188/bin/devmem 0x20004008 32          # still 0x0000000E
+reboot                                        # restart_mode 4 as before; P1/P2 lines skip offline CPUs
+```
+
+| result | meaning | next |
+|---|---|---|
+| ROM frames continue past 24 (hundreds+), then `DDR Version … SRX`, boot | **the asserted core resets were the cause** | test 11: release SRST_CORE1..3 after offlining (one change in the restart-prepare handler) |
+| 24 frames, then silence again | core resets are not it | next: `restart_cpus_off=0` with mode 4 (CPUs stay on, as in test 4), also no flash |
+
+Alternative (the prompt's item 4), also no flash: `echo 0 > /sys/module/clk_rk3188/parameters/restart_cpus_off; reboot`.
+It changes two things at once (CPUs stay powered **and** their reset is never
+asserted) and brings back the stale SMP trampoline, which test 4 got through.
+Better as the second experiment.
