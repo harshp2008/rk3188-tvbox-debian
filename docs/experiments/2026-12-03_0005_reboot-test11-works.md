@@ -132,3 +132,24 @@ Loader mode by the reset button (after the `reboot loader` hang above). `lsusb`
 Box: `6.18.66-kiui-test12`, Debian `running`, 4 CPUs; switches `restart_mode` 0,
 `restart_cpus_off` 0, `restart_emmc_reset` 1. One plain `systemctl reboot` with the
 defaults: M2 `CD 1`, 1 ROM frame, `SRX`, back on test 12 in 58 s, no power cut.
+
+## Test 13 built (2026-12-03, not flashed): OTG reset for `reboot loader`
+
+Patch 0019, in restart-prepare before the eMMC de-init (the loader's order, FlashBoot 0x1278):
+* U0: log UOC0_CON2 (GRF+0x114), CRU_SOFTRST_CON4, OTG DCTL;
+* UOC0_CON2 = `0x00040000` (SOFT_CON_SEL = 0), 1.1 ms;
+* CRU_SOFTRST_CON4 = `0x00e000e0` (SRST_USBOTG0 69, SRST_USBPHY0 70, SRST_OTGC0 71), 1 ms (U1);
+* `0x00e00000`, 100 µs;
+* DCTL (0x10180804) |= 2, 150 ms (U2).
+
+Not copied: the loader's USB-device driver de-init (0xc470) and its interrupt-off
+step; the host port is untouched (the loader does not reset it either). Switch
+`restart_usb_reset` (default 1). Config = test 12 + name.
+
+| check | result |
+|---|---|
+| compile W=1, build | 0 warnings, 0 config mismatches |
+| zImage | 6,389,616 B, sha256 `7381b802275b77570a1c33af0ebe754b8f78efa8718ae2b6915fc31b5b7381ee` |
+| **`out/test13/plan-b/boot-planB-uart2.img`** | sha256 **`146880a5252e5bf424db66415985c50051a64b8d85d227b1682914ec91889bf3`**, Rockchip id **`642a37d6e53f79cf3e63b080df86cd0326ad9a34`** |
+| uart0/1/3 | `c6352879…7a9a`, `8c64eabc…546b`, `55b8068c…5aa9` |
+| tests | ALL CHECKS PASSED, 204 tests, 5 skipped; new `tests/test_test13.py` |

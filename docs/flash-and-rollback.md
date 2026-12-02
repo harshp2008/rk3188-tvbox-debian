@@ -1,6 +1,26 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 12 — current image (built 2026-12-03, NOT yet tried on the box)
+## Test 13 — current image (built 2026-12-03, NOT yet tried on the box)
+
+| | |
+|---|---|
+| file to flash | `out/test13/plan-b/boot-planB-uart2.img` (console on uart2, the CN1 header) |
+| sha256 | `146880a5252e5bf424db66415985c50051a64b8d85d227b1682914ec91889bf3` |
+| Rockchip id (header id field) | `642a37d6e53f79cf3e63b080df86cd0326ad9a34` |
+| kernel | `6.18.66-kiui-test13`, zImage 6,389,616 B + DTB (unchanged). Test 12 + patch 0019: before a reboot, the OTG (micro-USB) port reset as the vendor loader does (UOC0_CON2 SOFT_CON_SEL = 0, SRST_USBOTG0/USBPHY0/OTGC0 pulse, DCTL soft disconnect, 150 ms), then the eMMC de-init; switch `restart_usb_reset` (default 1). Config = test 12 + name |
+| where | `boot` partition: **offset 0x8000, size 0x8000** sectors (512 B) |
+| rollback (softer) | `out/test12/plan-b/boot-planB-uart2.img`, sha256 `143683377a6d49eefcffb93dfff4c722215a39dade269bef84ee3578387601be` (what the box runs now) |
+| rollback (vendor) | `out/plan-b/ORIGINAL-boot.img`, sha256 `c43cb88a832ed3d0e0623c1388eefbce7d52610f0f2df5aa2688d74f1b8ab856` |
+
+Steps as for test 11: `verify-android` → `rockchip id 642a37d6…9a34`; read back `boot` (must be
+test 12 `14368337…01be`); write; read back (must be `146880a5…9bf3`); `rkflashtool b`.
+On test 12, `reboot loader` hangs at `UsbBoot`, so loader mode needs the reset button.
+After boot: switches `restart_mode restart_cpus_off restart_emmc_reset restart_usb_reset` = `0 0 1 1`.
+Test: `systemctl reboot --reboot-argument=loader` → log U0–U2, M0–M5, then loader
+`Set g_BootRockusb=TRUE`, `UsbBoot`, **`UsbHook`, `UsbConnected`**; laptop `lsusb` 2207:310b.
+Leave with `rkflashtool b`. Also re-check a plain `reboot`.
+
+## Test 12 (built 2026-12-03; runs on the box now)
 
 | | |
 |---|---|

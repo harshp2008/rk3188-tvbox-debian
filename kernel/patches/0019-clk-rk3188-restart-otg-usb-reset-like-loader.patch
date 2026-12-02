@@ -1,0 +1,77 @@
+--- a/drivers/clk/rockchip/clk-rk3188.c
++++ b/drivers/clk/rockchip/clk-rk3188.c
+@@ -1172,12 +1172,64 @@
+ 		 readl(kiui_emmc + 0x18), readl(kiui_emmc + 0x48));
+ }
+ 
++/*
++ * KIUI-3188 local patch (test 13): reset the OTG (micro-USB) port before the
++ * reset, as the vendor loader does before its own (FlashBoot 0x1278 ->
++ * 0x111c, disassembled): UOC0_CON2 (GRF+0x114) SOFT_CON_SEL = 0, 1.1 ms,
++ * CRU_SOFTRST_CON4 (CRU+0x120) = 0x00e000e0 (SRST_USBOTG0, SRST_USBPHY0,
++ * SRST_OTGC0 asserted), 1 ms, = 0x00e00000 (released), 100 us, then OTG core
++ * DCTL (0x10180804) |= 2 (soft disconnect), 150 ms. Without it, after
++ * "reboot loader" the loader chose rockusb mode and hung at "UsbBoot" with
++ * no USB device (2026-12-03, test 11).
++ */
++#define RK3188_GRF_UOC0_CON2	0x114
++#define RK3188_OTG_BASE		0x10180000
++#define RK3188_OTG_DCTL		0x804
++
++static int restart_usb_reset = 1;
++module_param(restart_usb_reset, int, 0644);
++MODULE_PARM_DESC(restart_usb_reset,
++		 "KIUI-3188 test 13: 1 = OTG PHY/controller soft reset + soft disconnect before a reboot, as the vendor loader does (default), 0 = leave the OTG port alone");
++
++static void __iomem *kiui_otg;
++
++static void rk3188_usb_otg_deinit(void)
++{
++	if (!kiui_otg || !rk3188_grf_base) {
++		kiui_log("U0 OTG/GRF not mapped: skipped");
++		return;
++	}
++	kiui_log("U0 OTG before: UOC0_CON2 %08x, CRU_SOFTRST_CON4 %08x, DCTL %08x",
++		 readl(rk3188_grf_base + RK3188_GRF_UOC0_CON2),
++		 readl(rk3188_cru_base + RK2928_SOFTRST_CON(4)),
++		 readl(kiui_otg + RK3188_OTG_DCTL));
++	if (!READ_ONCE(restart_usb_reset)) {
++		kiui_log("U1 restart_usb_reset=0: OTG port left alone");
++		return;
++	}
++	writel(0x00040000, rk3188_grf_base + RK3188_GRF_UOC0_CON2);
++	udelay(1100);
++	writel(0x00e000e0, rk3188_cru_base + RK2928_SOFTRST_CON(4));
++	mdelay(1);
++	kiui_log("U1 SOFT_CON_SEL released (UOC0_CON2 %08x); OTG resets asserted (CRU_SOFTRST_CON4 %08x)",
++		 readl(rk3188_grf_base + RK3188_GRF_UOC0_CON2),
++		 readl(rk3188_cru_base + RK2928_SOFTRST_CON(4)));
++	writel(0x00e00000, rk3188_cru_base + RK2928_SOFTRST_CON(4));
++	udelay(100);
++	writel(readl(kiui_otg + RK3188_OTG_DCTL) | 2, kiui_otg + RK3188_OTG_DCTL);
++	mdelay(150);
++	kiui_log("U2 OTG resets released (CRU_SOFTRST_CON4 %08x), soft disconnect (DCTL %08x), 150 ms",
++		 readl(rk3188_cru_base + RK2928_SOFTRST_CON(4)),
++		 readl(kiui_otg + RK3188_OTG_DCTL));
++}
++
+ static int rk3188_restart_cpus_off(struct sys_off_data *data)
+ {
+ 	unsigned int cpu;
+ 	int ret;
+ 
+ 	kiui_log_state("P0 restart-prepare");
++	rk3188_usb_otg_deinit();	/* loader order: USB, then eMMC */
+ 	rk3188_emmc_deinit();
+ 	if (!READ_ONCE(restart_cpus_off)) {
+ 		kiui_log("P1 restart_cpus_off=0: CPUs 1-3 stay powered (mainline behaviour)");
+@@ -1329,6 +1381,9 @@
+ 	kiui_sram = ioremap(RK3188_SRAM_BASE, 0x10);
+ 	kiui_pctl = ioremap(RK3188_PCTL_BASE, 0x100);
+ 	kiui_emmc = ioremap(RK3188_EMMC_BASE, 0x100);
++	kiui_otg = ioremap(RK3188_OTG_BASE, 0x1000);
++	pr_info("kiui-rst: test-13: OTG reset before reboot %s, OTG %p\n",
++		READ_ONCE(restart_usb_reset) ? "on" : "off", kiui_otg);
+ 	pr_info("kiui-rst: test-11: eMMC de-init before reboot %s, eMMC controller %p (CTYPE %08x)\n",
+ 		READ_ONCE(restart_emmc_reset) ? "on" : "off", kiui_emmc,
+ 		kiui_emmc ? readl(kiui_emmc + 0x18) : 0);

@@ -327,3 +327,10 @@ by itself (1 ROM frame).
 boots, switches `0 0 1`, a plain reboot comes back by itself (1 ROM frame).
 Open: `reboot loader` hangs in the loader at `UsbBoot` (no USB). Candidate fix:
 USB PHY soft reset + OTG soft-disconnect before the reset, as the loader does.
+
+## Test 13: OTG reset before reboot, for `reboot loader` (built 2026-12-03, NOT flashed)
+
+Test 12 + patch 0019: OTG PHY/controller soft reset + soft disconnect before the
+reset, as the loader does. Flash: `docs/flash-and-rollback.md`, test-13 section
+(reset button needed once). Then `systemctl reboot --reboot-argument=loader`
+must reach `UsbConnected` and 2207:310b; a plain `reboot` must still come back.
