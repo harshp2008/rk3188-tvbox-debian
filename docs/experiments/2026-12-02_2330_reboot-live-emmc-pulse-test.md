@@ -75,3 +75,26 @@ Expected on `reboot`: P0, then M0 (CTYPE 00010000), **M2 with `CD 1`**, M3
 24** (ideally ending in `DDR Version … SRX` and a boot) means the eMMC state was
 the cause. If M2 shows `start taken NO` or `CD 0`, the command did not reach the
 card; send the log.
+
+## Test 11 flashed (2026-12-03 ≈ 00:00–00:07 IST)
+
+Serial: `data/serial-test16-test11kernel-uart2.log` (recorder `cat /dev/ttyUSB0 >>`, still running).
+
+1. Test 10 halted cleanly over ssh (`sync; systemctl poweroff` → `Power off not
+   available: System halted instead`); Harsh: power off, reset held ~5 s through power-on.
+2. Loader mode: `lsusb` `2207:310b` (lsusb names it "Mask ROM", but the serial
+   log shows the loader: banner, `RECOVERY key is pressed`, `UsbBoot`, `UsbConnected`).
+3. `rkflashtool r 0x8000 0x8000 > build/pre-test11-boot.img`: 16,777,216 B,
+   sha256 `bb5bcbb3…d4ad` = test 10 ✓.
+4. `rkflashtool w 0x8000 0x8000 < out/test11/plan-b/boot-planB-uart2.img`: `Done!`, rc 0.
+5. `rkflashtool r 0x8000 0x8000 > build/rb-test11-after.img`: sha256
+   `443838baa83b9856ef3da352ff115225506a748ef1910877bdee578885391b79` = the image ✓.
+6. `rkflashtool b`: Linux `6.18.66-kiui-test11` boots. dmesg: `test-11: eMMC
+   de-init before reboot on, … (CTYPE 00010000)`; Debian `running`, `/` on
+   `/dev/sda`; `restart_mode` 4, `restart_cpus_off` 1, `restart_emmc_reset` 1.
+
+**Reference point:** the loader's own warm reset (`rkflashtool b` from rockusb)
+got through the boot ROM after **1** frame this time, with `SRX` (warm: PMU
+kept). Test 2 needed 7,423 frames for the same reset.
+
+Not yet done: the reboot test on test 11 (plain `reboot`, count frames after `S5`, check M2 `CD 1`).

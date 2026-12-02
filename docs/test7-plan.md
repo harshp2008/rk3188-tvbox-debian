@@ -295,3 +295,7 @@ RST_n/PWREN pulse, as the vendor loader does before its own reset. Flash:
 `docs/flash-and-rollback.md`, test-11 section. On `reboot`, check M2 shows `CD 1`,
 then count ROM frames after `S5` (more than 24 = progress). Switch:
 `restart_emmc_reset`.
+
+2026-12-03: test 11 flashed (read-back test 10 `bb5bcbb3…d4ad` before, `443838ba…1b79`
+after), boots, Debian running. The loader's own `rkflashtool b` warm reset went
+through the ROM after 1 frame (SRX). Next: plain `reboot` on test 11.
