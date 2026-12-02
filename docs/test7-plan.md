@@ -278,3 +278,12 @@ It also does the pulse before every eMMC init (`emmc reset for reinit` is the re
 Our reboots never do this, which fits every failure. Proposed live test (not run):
 pulse 0x1021c004/0x1021c078 low with devmem, then `reboot`. Details:
 `experiments/2026-12-02_2235_loader-emmc-reset-path.md`.
+
+### 2026-12-02: live test, eMMC RST_n + PWREN pulse before reboot: still 24 frames
+
+On test 10, no flash: eMMC controller regs readable; the loader left
+**CTYPE = 0x10000 (8-bit bus)**. Pulsed PWREN (+0x04) and RST_n (+0x78) low for
+1 s, then `reboot`: `S5`, **24** frames, stuck (power cycle needed). The pulse
+alone is not enough. Next: CMD0 0xF0F0F0F0 (pre-idle) and a 1-bit bus as the
+loader does, best as a kernel change (test 11). Details:
+`experiments/2026-12-02_2330_reboot-live-emmc-pulse-test.md`.
