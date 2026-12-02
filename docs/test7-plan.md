@@ -307,3 +307,11 @@ M2 `CD 1` (CMD0 pre-idle accepted), M3 CTYPE 0, then `S5`, **1** ROM frame,
 Soft reboot is fixed by the eMMC de-init; 5 repeat reboots also all came back (6 of 6, 1 ROM frame each). Optional next:
 then, one switch at a time, check whether `restart_cpus_off=0` or `restart_mode=0`
 still work with the eMMC de-init. Details: `experiments/2026-12-03_0005_reboot-test11-works.md`.
+
+### 2026-12-03: reduction: the eMMC de-init alone fixes reboot
+
+No flash, parameters set before each reboot: `restart_cpus_off=0` 3/3 back;
+`restart_cpus_off=0` + `restart_mode=0` (plain mainline FST) 3/3 back. 1 ROM frame
+each, SRX, Debian running. So only patch 0017's eMMC de-init is needed; the CPU
+power-off and the loader SRAM/DDR-self-refresh reset are not. A later clean-up
+build can default to `restart_mode` 0.

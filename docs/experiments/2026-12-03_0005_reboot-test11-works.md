@@ -60,3 +60,31 @@ Five consecutive `systemctl reboot` over ssh, 20 s apart, same settings, same lo
 
 Counting the first run: **6 of 6** soft reboots came back by themselves, each
 through the ROM on its first attempt.
+
+## Reduction: which parts are needed (2026-12-03, ≈ 00:20–00:30 IST, no flash)
+
+Module parameters return to their defaults at each boot, so each run set them
+over ssh (`echo 0 >> /sys/module/clk_rk3188/parameters/…`) right before
+`systemctl reboot`. Settings were read back before each run.
+
+| step | restart_cpus_off | restart_mode | restart_emmc_reset | runs | frames | result |
+|---|---|---|---|---|---|---|
+| test 11 defaults | 1 | 4 (loader SRAM reset, DDR self-refresh) | 1 | 6 | 1 each | 6/6 back |
+| 1 | **0** (CPUs 1–3 stay powered) | 4 | 1 | 3 | 1 each | **3/3 back** |
+| 2 | 0 | **0** (plain mainline: GLB_SRST_FST 0xfdb9 only; `E1 … CRU+0x100 = 0000fdb9` ×3) | 1 | 3 | 1 each | **3/3 back** |
+| reference (test 10 live, 2026-12-02) | 1 | 0 | – (patch absent) | 1 | 17,607+ in 30 min | never booted |
+
+M2 `CD 1` every run; `SRX` every run, also after FST (the PMU and thus
+PMU_SYS_REG2 survive FST too, and the DDR blob's SRX path coped with DDR that
+was not in self-refresh); no power-cut bytes; test 11, Debian running, 4 CPUs after each.
+
+**Conclusion: the eMMC de-init (CMD0 0xF0F0F0F0 + 1-bit + RST_n/PWREN pulse)
+is the fix by itself.** The CPU power-off (test 9) and the loader's SRAM reset
+with DDR self-refresh (test 10) are not needed. The plain mainline FST reset is
+enough once the eMMC is reset. Not tested: the reverse control (defaults with
+`restart_emmc_reset=0`), which the 2026-12-02 runs already cover (five SND
+setups stuck at 24 frames, FST looping) and which would cost a power cycle.
+
+Possible clean-up for a later build: keep patch 0017's eMMC de-init, make
+`restart_mode` 0 the default (mainline path), and drop or keep off the
+test-9/10 machinery (CPU hotplug offlining, SRAM routine).
