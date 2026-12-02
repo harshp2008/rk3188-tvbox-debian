@@ -322,3 +322,8 @@ Defaults = the reduced recipe: eMMC de-init + mainline FST reset; CPU power-off
 off; CPU hotplug off (config = test 8 + name). Flash: `docs/flash-and-rollback.md`,
 test-12 section. On the box: params read `0 0 1`; a plain `reboot` comes back
 by itself (1 ROM frame).
+
+2026-12-03: test 12 flashed (read-back before `443838ba…1b79`, after `14368337…01be`),
+boots, switches `0 0 1`, a plain reboot comes back by itself (1 ROM frame).
+Open: `reboot loader` hangs in the loader at `UsbBoot` (no USB). Candidate fix:
+USB PHY soft reset + OTG soft-disconnect before the reset, as the loader does.

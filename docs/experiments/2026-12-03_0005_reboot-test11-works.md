@@ -120,3 +120,15 @@ reset. Before its own reset the loader (0x1278 → 0x111c) pulses CRU_SOFTRST_CO
 USB bits (`0x00e000e0` → `0x00e00000`), writes GRF `0x40000`, and soft-disconnects
 the OTG core (`[0x10180804] |= 2`, DCTL.SftDiscon). Our restart path does none
 of that. Not fixed here; the box needed the reset button to reach loader mode.
+
+## Test 12 flashed and checked (2026-12-03 ≈ 00:50–00:55 IST)
+
+Loader mode by the reset button (after the `reboot loader` hang above). `lsusb`
+2207:310b, loader printing `UsbConnected`. `boot` read back `443838ba…1b79` (test
+11) → `build/pre-test12-boot.img`; test-12 image written (`Done!`); read back
+`143683377a6d49eefcffb93dfff4c722215a39dade269bef84ee3578387601be` →
+`build/rb-test12-after.img` = image ✓; `rkflashtool b`.
+
+Box: `6.18.66-kiui-test12`, Debian `running`, 4 CPUs; switches `restart_mode` 0,
+`restart_cpus_off` 0, `restart_emmc_reset` 1. One plain `systemctl reboot` with the
+defaults: M2 `CD 1`, 1 ROM frame, `SRX`, back on test 12 in 58 s, no power cut.
