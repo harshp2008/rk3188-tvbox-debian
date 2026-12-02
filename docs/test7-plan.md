@@ -389,3 +389,10 @@ On the box, all read-only (save outputs under `data/2026-12-03-emmc-t1/` on the 
    must reach `2207:310b`; `rkflashtool b` back to test 14.
 
 Pass = 2, 3 and 9. If a plain reboot hangs: power cycle, save the log, roll back to test 13.
+
+2026-12-03 evening: test 14 flashed (read-back before `146880a5…9bf3`, after `41a1e236…613f`), boots,
+Debian running, root `/dev/sda`. **The eMMC card does not initialise**: `Card stuck being busy` at
+400/300/200/100 kHz, then `Failed to initialize a non-removable card`, so there is no `/dev/mmcblk1`. Checks:
+size FAIL, boot-hash FAIL (no device), plain reboot comes back (1 ROM frame, `M0g` shows both
+eMMC clocks were gated, but M2 `CD 0`), `reboot loader` PASS. Details:
+`experiments/2026-12-03_1950_emmc-test14-on-box.md`.
