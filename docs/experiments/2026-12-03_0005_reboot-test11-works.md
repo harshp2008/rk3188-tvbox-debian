@@ -103,3 +103,20 @@ again, so the test-12 config equals test 8's apart from `LOCALVERSION`.
 | **`out/test12/plan-b/boot-planB-uart2.img`** | sha256 **`143683377a6d49eefcffb93dfff4c722215a39dade269bef84ee3578387601be`**, Rockchip id **`e07abfa3ff361d2bea5f9091e1e7a6f35f41d73c`** |
 | uart0/1/3 | `2b211bd0…eb52`, `0b07f3ee…9e8b`, `b7c0e349…77b7` |
 | tests | ALL CHECKS PASSED, 198 tests, 5 skipped; new `tests/test_test12.py`; older tests now skip lines a later patch replaces |
+
+## `reboot loader` from test 11 (2026-12-03 00:43, before flashing test 12)
+
+`systemctl reboot --reboot-argument=loader` (plain `systemctl reboot loader`
+is refused: "Too many arguments"). Log (`data/serial-test16-test11kernel-uart2.log`):
+* `PMU_SYS_REG0 5242c301` (reboot-mode flag), M2 `CD 1`, `reboot: Restarting system with command 'loader'`;
+* ROM → `DDR Version … SRX` → loader banner → **`Set g_BootRockusb=TRUE`** → `Boot ver` → **`UsbBoot,71669`**, then nothing.
+
+With the reset button the loader goes on: `UsbBoot` → `UsbHook` → `powerOn` →
+`UsbConnected`. Here it stops at `UsbBoot`. The laptop saw only the Linux
+gadget's disconnect (00:43:02) and no 2207:310b in 2+ minutes. The warm-reset
+path is fine; the **loader's USB device bring-up hangs**. Likely cause, by
+analogy with the eMMC: the OTG controller/PHY state Linux leaves, which survives the
+reset. Before its own reset the loader (0x1278 → 0x111c) pulses CRU_SOFTRST_CON4
+USB bits (`0x00e000e0` → `0x00e00000`), writes GRF `0x40000`, and soft-disconnects
+the OTG core (`[0x10180804] |= 2`, DCTL.SftDiscon). Our restart path does none
+of that. Not fixed here; the box needed the reset button to reach loader mode.
