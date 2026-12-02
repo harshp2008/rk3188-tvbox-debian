@@ -1,0 +1,15 @@
+tx_bd_uflo               2135 ->     3792  delta 1657
+tx_ok_gt1280            28360 ->    42791  delta 14431
+tx_err_gt1280            2135 ->     3792  delta 1657
+tx_ok_le1280               26 ->       27  delta 1
+tx_err_le1280               0 ->        0  delta 0
+tx_ok_le128              7252 ->     8050  delta 798
+rx_ok_gt1280            16170 ->    29933  delta 13763
+tx_repolls              19292 ->    30320  delta 11028
+tx_timeout_restarts         1 ->        1  delta 0
+stall_restarts              1 ->        1  delta 0
+tx_bd_ltcl                  0 ->        0  delta 0
+tx_bd_defr                  0 ->        0  delta 0
+tx_bd_drop                  0 ->        0  delta 0
+tx_bd_crls                  0 ->        0  delta 0
+UFLO share of frames > 1280 B: 10.30 %

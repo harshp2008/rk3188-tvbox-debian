@@ -1,0 +1,50 @@
+NIC statistics:
+     stall_restarts: 1
+     tx_timeout_restarts: 1
+     tx_repolls: 19292
+     tx_in_flight: 0
+     tx_bd_crls: 0
+     tx_bd_defr: 0
+     tx_bd_drop: 0
+     tx_bd_ltcl: 0
+     tx_bd_uflo: 2135
+     tx_bd_rtry: 0
+     tx_last_err_info: 537069034
+     tx_last_big_info: 198122
+     tx_ok_le128: 7199
+     tx_ok_le512: 74
+     tx_ok_le1024: 11
+     tx_ok_le1280: 26
+     tx_ok_gt1280: 28360
+     tx_err_le128: 0
+     tx_err_le512: 0
+     tx_err_le1024: 0
+     tx_err_le1280: 0
+     tx_err_gt1280: 2135
+     rx_ok_le128: 21430
+     rx_ok_le512: 154
+     rx_ok_le1024: 1
+     rx_ok_le1280: 18
+     rx_ok_gt1280: 16170
+     tx_unaligned32: 29862
+     tx_cross_1k: 30613
+     tx_bounced: 8070
+     reg_ctrl: 2155873305
+     reg_enable: 7
+     reg_status: 0
+     reg_pollrate: 127
+     grf_soc_con1: 4102
+     grf_io_con3: 51471
+     grf_io_con3_at_probe: 51460
+     macref_hz: 50000000
+     macref_parent_ext_rmii: 1
+     hclk_hz: 127285715
+emac+0 0x0007FD02
+emac+4 0x00000000
+emac+8 0x00000007
+emac+12 0x80800419
+emac+16 0x0000007F
+emac+20 0x00000000
+emac+24 0x00000000
+emac+28 0x61B77400
+emac+32 0x61B77000

@@ -1,0 +1,14 @@
+tx_bd_uflo               3792 ->     5120  delta 1328
+tx_ok_gt1280            42791 ->    42791  delta 0
+tx_err_gt1280            3792 ->     3792  delta 0
+tx_ok_le1280               27 ->    17401  delta 17374
+tx_err_le1280               0 ->     1328  delta 1328
+tx_ok_le128              8066 ->    12801  delta 4735
+rx_ok_gt1280            29933 ->    46408  delta 16475
+tx_repolls              30320 ->    41671  delta 11351
+tx_timeout_restarts         1 ->        1  delta 0
+stall_restarts              1 ->        1  delta 0
+tx_bd_ltcl                  0 ->        0  delta 0
+tx_bd_defr                  0 ->        0  delta 0
+tx_bd_drop                  0 ->        0  delta 0
+tx_bd_crls                  0 ->        0  delta 0
