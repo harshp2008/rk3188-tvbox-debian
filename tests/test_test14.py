@@ -94,7 +94,7 @@ class TestVersions(unittest.TestCase):
     def test_names(self):
         o = read("initramfs", "os-release")
         self.assertGreaterEqual(int(re.search(r'VERSION="test(\d+)', o).group(1)), 14)
-        self.assertIn("READ-ONLY as mmcblk1", o)
+        self.assertIn("mmcblk1", o)
 
     def test_initramfs_never_picks_the_emmc(self):
         self.assertIn('CANDIDATES="/dev/sda /dev/sda1"', read("initramfs", "init"))

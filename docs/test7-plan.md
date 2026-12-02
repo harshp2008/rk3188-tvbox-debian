@@ -457,3 +457,31 @@ Whole card (15,140,864 sectors) imaged to `backups/emmc-2026-12-03/emmc-full-151
 misc, boot (test 15), recovery, backup, kpanic, system match; kernel differs as expected (test-1
 image, `b170663e…`). Cuts of loader area, cache, userdata, user saved with hashes. Restore note:
 `docs/emmc-backup-and-restore.md`. Details: `experiments/2026-12-03_2230_emmc-full-backup.md`.
+
+## Test 16 = eMMC migration test 3: cmdline partitions, only `emmcroot` writable (built 2026-12-03, NOT flashed)
+
+Test 15 + `blkdevparts=mmcblk1:…` (vendor table, absolute offsets; p1–p9 `ro`, p10 `emmcroot` =
+`user` region) + patch 0023 (mmc layer lets a WRITE through only if every bio was issued on the
+partition named `emmcroot` at/after sector 0x584000; discard/write-zeroes off). Image
+`out/test16/plan-b/boot-planB-uart2.img`, sha256 `a1bc6498483b6cacf4e51e11894ab99694a35199846d987557af1bba487b0d99`.
+Nothing is formatted or copied in this test.
+
+After boot (the only write attempts below target sectors that are already all zero, so even a
+failed guard would change nothing; the backup is `backups/emmc-2026-12-03`):
+1. `dmesg | grep -E 'mmcblk1|kiui_force_ro'`: `mmcblk1: p1(misc) p2(kernel) … p10(emmcroot)` and
+   `kiui_force_ro: read-only except partition 'emmcroot' at/after sector 0x584000 …`.
+2. Partition names and sizes against the vendor table:
+   `for p in /sys/class/block/mmcblk1p*; do echo $(basename $p) $(grep PARTNAME $p/uevent) $(cat $p/start $p/size $p/ro); done`
+   must give exactly the table in `experiments/2026-12-03_2330_emmc-partitions-test16.md`
+   (p10 `emmcroot` 5783552 9357312 **0**, all others ro 1); `cat /sys/block/mmcblk1/queue/discard_max_bytes` = 0.
+3. Boot hash: `sha256sum /dev/mmcblk1p3` and `dd if=/dev/mmcblk1 bs=512 skip=$((0xa000)) count=$((0x8000)) status=none | sha256sum`
+   both = `a1bc6498…0d99`.
+4. Locked partition refused (misc's first sector is zero):
+   `dd if=/dev/zero of=/dev/mmcblk1p1 bs=512 count=1 oflag=direct` → `Operation not permitted`.
+   Second layer: `blockdev --setrw /dev/mmcblk1p1`, same `dd` → `Input/output error` and dmesg
+   `kiui_force_ro: request op 1 at sector 16384 refused`; then `blockdev --setro /dev/mmcblk1p1`.
+   Whole disk (sector 0 is zero): `dd if=/dev/zero of=/dev/mmcblk1 bs=512 count=1 oflag=direct` →
+   `Input/output error`, dmesg `… at sector 0 refused`. Afterwards misc still `bb9f8df6…` and sector 0 still zero.
+   `emmcroot`: only `cat /sys/class/block/mmcblk1p10/ro` = 0; no write in this test.
+5. Plain `systemctl reboot` back by itself (1 ROM frame; M2 `CD 0` expected, see the experiment), then
+   `systemctl reboot --reboot-argument=loader` → 2207:310b, `rkflashtool b`.

@@ -1,6 +1,24 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 15 = eMMC migration test 2 — current image (built 2026-12-03; runs on the box: eMMC read-only works, reboots work)
+## Test 16 = eMMC migration test 3 — current image (built 2026-12-03, NOT yet tried on the box)
+
+| | |
+|---|---|
+| file to flash | `out/test16/plan-b/boot-planB-uart2.img` (console on uart2, the CN1 header) |
+| sha256 | `a1bc6498483b6cacf4e51e11894ab99694a35199846d987557af1bba487b0d99` |
+| Rockchip id (header id field) | `370ef1d142b57174d15b461113af6fa73b3abdda` |
+| kernel | `6.18.66-kiui-test16`, zImage 6,394,080 B + DTB (byte-identical to test 15). Test 15 + `blkdevparts` for `mmcblk1` (vendor table, all `ro` except `emmcroot` = the `user` region) + patch 0023 (only bios on the partition named `emmcroot`, at/after sector 0x584000, may write; discard off). Config = test 15 + name, `CONFIG_CMDLINE`, `CONFIG_MMC_BLOCK_MINORS=16`, `CONFIG_CMDLINE_PARTITION=y` |
+| where | `boot` partition: **offset 0x8000, size 0x8000** sectors (512 B) |
+| rollback (softer) | `out/test15/plan-b/boot-planB-uart2.img`, sha256 `cc11811d6a35857db60642859324c25d33d007660286fea6242a616d581985cb` (what the box runs now) |
+| rollback (before that) | test 14 `41a1e236…613f`, test 13 `146880a5…9bf3` |
+
+Steps as for test 15: `verify-android` → `rockchip id 370ef1d1…bdda`; loader mode with
+`systemctl reboot --reboot-argument=loader`; read back `boot` to `build/pre-test16-boot.img`
+(must be test 15 `cc11811d…85cb`); write; read back to `build/rb-test16-after.img` (must be
+`a1bc6498…0d99`); new recorder `data/serial-test19-test16kernel-uart2.log`; `rkflashtool b`.
+After boot: `docs/test7-plan.md`, "Test 16".
+
+## Test 15 = eMMC migration test 2 (built 2026-12-03; runs on the box: eMMC read-only works, reboots work)
 
 | | |
 |---|---|
