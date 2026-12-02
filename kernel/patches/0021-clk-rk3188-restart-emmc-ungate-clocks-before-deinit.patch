@@ -1,0 +1,47 @@
+--- a/drivers/clk/rockchip/clk-rk3188.c
++++ b/drivers/clk/rockchip/clk-rk3188.c
+@@ -1099,6 +1099,36 @@
+ 
+ static void __iomem *kiui_emmc;
+ 
++/*
++ * KIUI-3188 local patch (eMMC migration test 1, DT node emmc enabled): with
++ * dw_mmc owning the controller, runtime PM gates SCLK_EMMC and HCLK_EMMC
++ * 50 ms after the last request (non-removable card: biu too), and
++ * device_shutdown() - which runs before this restart-prepare handler - powers
++ * the slot off. Register accesses below would then hit a gated AHB slave.
++ * Ungate both directly in the CRU (hiword write-mask registers, 1 = gated;
++ * no clk API, safe in the restart path): SCLK_EMMC = CLKGATE_CON2 bit 14
++ * (CRU+0xd8), HCLK_EMMC = CLKGATE_CON5 bit 12 (CRU+0xe4). The clk framework's
++ * enable counts are left stale; the global reset follows.
++ */
++static void rk3188_emmc_clocks_on(void)
++{
++	u32 g2, g5;
++
++	if (!rk3188_cru_base) {
++		kiui_log("M0g CRU not mapped: eMMC clock gates left as they are");
++		return;
++	}
++	g2 = readl(rk3188_cru_base + RK2928_CLKGATE_CON(2));
++	g5 = readl(rk3188_cru_base + RK2928_CLKGATE_CON(5));
++	writel(BIT(14 + 16), rk3188_cru_base + RK2928_CLKGATE_CON(2));
++	writel(BIT(12 + 16), rk3188_cru_base + RK2928_CLKGATE_CON(5));
++	kiui_log("M0g eMMC clocks: CLKGATE_CON2 %08x -> %08x (sclk_emmc was %s), CLKGATE_CON5 %08x -> %08x (hclk_emmc was %s)",
++		 g2, readl(rk3188_cru_base + RK2928_CLKGATE_CON(2)),
++		 (g2 & BIT(14)) ? "GATED" : "on",
++		 g5, readl(rk3188_cru_base + RK2928_CLKGATE_CON(5)),
++		 (g5 & BIT(12)) ? "GATED" : "on");
++}
++
+ /* start a command, wait until the controller has taken it; returns 0 or -1 */
+ static int kiui_emmc_cmd(u32 cmd, u32 arg)
+ {
+@@ -1120,6 +1150,7 @@
+ 		kiui_log("M0 eMMC controller not mapped: skipped");
+ 		return;
+ 	}
++	rk3188_emmc_clocks_on();
+ 	kiui_log("M0 eMMC before: CTRL %08x PWREN %08x CLKENA %08x CTYPE %08x STATUS %08x RINTSTS %08x RST_n %08x",
+ 		 readl(kiui_emmc + 0x00), readl(kiui_emmc + 0x04), readl(kiui_emmc + 0x10),
+ 		 readl(kiui_emmc + 0x18), readl(kiui_emmc + 0x48), readl(kiui_emmc + 0x44),

@@ -211,3 +211,46 @@ On the box (all read-only):
 Pass = 2, 3 and 9 good. That proves Linux sees the whole card at the loader's
 offsets without touching it. Any write to the eMMC waits for step 2 of §3
 (backups) and its own build with `kiui_force_ro=0`.
+
+## Build: migration test 1 = kernel test 14 (2026-12-03, ≈ 01:10 IST, NOT flashed)
+
+Asked for after the scope above. Kernel `6.18.66-kiui-test14` = test 13 plus:
+
+| change | where | what |
+|---|---|---|
+| DT `&emmc` | `kernel/dts/rk3188-kiui-box.dtsi` | `bus-width 8`, `max-frequency 37500000`, `cap-mmc-highspeed`, `non-removable`, `no-sd`, `no-sdio`, pins `emmc_clk/cmd/rst`, **no** `vmmc`/`vqmmc` (dw_mmc then assumes 3.2–3.4 V and never touches a regulator; `vcc_io` feeds far more than the eMMC), **no** `cap-mmc-hw-reset`; alias `mmc1 = &emmc` |
+| patch 0020 | `drivers/mmc/core/block.c` | `mmcblk.kiui_force_ro` (bool, default Y, mode 0444) for (e)MMC cards only, SD untouched: `md->read_only` set, so the disk is created ro, a write open gets `-EROFS` and `force_ro` cannot clear it; the queue refuses WRITE/DISCARD/SECURE_ERASE/WRITE_ZEROES before any partition switch (the block layer itself only *warns* on writes to a ro disk); driver ops IOCTL, IOCTL_RPMB and BOOT_WP refused (no raw command, no boot power-on WP). EXT_CSD reads (debugfs), status and cache flush still work |
+| patch 0021 | `drivers/clk/rockchip/clk-rk3188.c` | `rk3188_emmc_clocks_on()` at the top of `rk3188_emmc_deinit()`: `CRU+0xd8 = BIT(30)` (SCLK_EMMC, CLKGATE_CON2 bit 14) and `CRU+0xe4 = BIT(28)` (HCLK_EMMC, CLKGATE_CON5 bit 12), logged as `M0g` with the before/after values |
+
+Why 0021 is needed, checked in the source: `kernel_restart()` runs
+`kernel_restart_prepare()` (→ `device_shutdown()`: `mmc_shutdown` flushes,
+sends power-off-notify or CMD5 sleep, powers the slot off) **before**
+`do_kernel_restart_prepare()`, where our handler (registered as
+`SYS_OFF_MODE_RESTART_PREPARE`) runs. By then dw_mmc may be runtime-suspended
+with ciu and biu gated. The old M1 path already re-enables the card clock;
+M4/M5 set PWREN back to 1; CMD0 is accepted in sleep state.
+
+Patch 0021 is a new patch on top rather than an edit of 0017, because the build
+applies the series in order to `src/` with `--forward`. The user asked for "the
+0017 clock fix"; this is it.
+
+Checks on the laptop:
+* the build has no compiler warnings; config = test 13 except `CONFIG_LOCALVERSION`;
+* all 21 patches apply cleanly to a pristine 6.18.66 (extracted to
+  `build/pristine-patch-check/`) and give byte-identical files to the built tree;
+* the decompiled DTB has `mmc@1021c000` `okay` with the values above, pins
+  GPIO0_D0/D2/D3 function 2, `dmac2` enabled, `mmc1 = "/mmc@1021c000"`;
+* `vmlinux` contains `mmcblk.kiui_force_ro` and the `M0g` string;
+* `python3 -m unittest discover -s tests`: 216 tests, OK (5 skipped as before);
+  new `tests/test_test14.py` (12 tests).
+
+Not checked: anything on the box; the QEMU smoke test (the `virt` machine has no
+dw_mmc, so it says nothing about this change).
+
+Images: `out/test14/plan-b/boot-planB-uart2.img`, sha256
+`41a1e2365511ce444f3a2638b9bf77ebe3206932f45401531a32ae3ae0d5613f`, Rockchip id
+`5bb631061be0b78eb65881539b859d268fb2258e`; other consoles in `out/SHA256SUMS`.
+Rollback: test 13 `146880a5…9bf3`.
+
+Note for later: `CONFIG_MMC_BLOCK_MINORS=8` allows only 7 partitions per card;
+the `blkdevparts` layout of §3 needs about 11, so raise it to 16 or more in that build.

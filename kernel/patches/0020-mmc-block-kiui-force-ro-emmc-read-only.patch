@@ -1,0 +1,78 @@
+--- a/drivers/mmc/core/block.c
++++ b/drivers/mmc/core/block.c
+@@ -180,6 +180,27 @@
+ module_param(perdev_minors, int, 0444);
+ MODULE_PARM_DESC(perdev_minors, "Minors numbers to allocate per device");
+ 
++/*
++ * KIUI-3188 local patch (eMMC migration test 1): keep the box's internal eMMC
++ * read-only while Linux only looks at it. For (e)MMC cards (not SD) with
++ * mmcblk.kiui_force_ro=1 (default; 0444, so it cannot be flipped at run time):
++ * the disks are created read-only and refuse a write open (-EROFS, also
++ * after "echo 0 > force_ro"), the queue refuses every write, discard, secure
++ * erase and write-zeroes request (the block layer only warns about writes to
++ * a read-only disk), and MMC_IOC_CMD/MMC_IOC_MULTI_CMD (also RPMB) and the
++ * boot power_ro_lock are refused, so no raw command reaches the card.
++ * Reads, EXT_CSD reads (debugfs) and cache flushes still work.
++ */
++static bool kiui_force_ro = true;
++module_param(kiui_force_ro, bool, 0444);
++MODULE_PARM_DESC(kiui_force_ro,
++		 "KIUI-3188: 1 = (e)MMC cards strictly read-only: no write, discard, raw ioctl or boot WP (default), 0 = mainline");
++
++static inline bool kiui_ro(struct mmc_card *card)
++{
++	return kiui_force_ro && card && mmc_card_mmc(card);
++}
++
+ static inline int mmc_blk_part_switch(struct mmc_card *card,
+ 				      unsigned int part_type);
+ static void mmc_blk_rw_rq_prep(struct mmc_queue_req *mqrq,
+@@ -1117,6 +1138,16 @@
+ 	mq_rq = req_to_mmc_queue_req(req);
+ 	rpmb_ioctl = (mq_rq->drv_op == MMC_DRV_OP_IOCTL_RPMB);
+ 
++	if (kiui_ro(card) && (mq_rq->drv_op == MMC_DRV_OP_IOCTL ||
++			      mq_rq->drv_op == MMC_DRV_OP_IOCTL_RPMB ||
++			      mq_rq->drv_op == MMC_DRV_OP_BOOT_WP)) {
++		pr_warn_ratelimited("%s: kiui_force_ro: driver op %d refused\n",
++				    md->disk->disk_name, mq_rq->drv_op);
++		mq_rq->drv_op_result = -EPERM;
++		blk_mq_end_request(req, BLK_STS_IOERR);
++		return;
++	}
++
+ 	switch (mq_rq->drv_op) {
+ 	case MMC_DRV_OP_IOCTL:
+ 		if (card->ext_csd.cmdq_en) {
+@@ -2424,6 +2455,21 @@
+ 	struct mmc_host *host = card->host;
+ 	int ret;
+ 
++	if (kiui_ro(card)) {
++		switch (req_op(req)) {
++		case REQ_OP_WRITE:
++		case REQ_OP_DISCARD:
++		case REQ_OP_SECURE_ERASE:
++		case REQ_OP_WRITE_ZEROES:
++			pr_warn_ratelimited("%s: kiui_force_ro: request op %u at sector %llu refused\n",
++					    md->disk->disk_name, req_op(req),
++					    (unsigned long long)blk_rq_pos(req));
++			return MMC_REQ_FAILED_TO_START;
++		default:
++			break;
++		}
++	}
++
+ 	ret = mmc_blk_part_switch(card, md->part_type);
+ 	if (ret)
+ 		return MMC_REQ_FAILED_TO_START;
+@@ -2585,7 +2631,7 @@
+ 	 * Set the read-only status based on the supported commands
+ 	 * and the write protect switch.
+ 	 */
+-	md->read_only = mmc_blk_readonly(card);
++	md->read_only = mmc_blk_readonly(card) || kiui_ro(card);
+ 
+ 	if (mmc_host_can_cmd23(card->host) && mmc_card_can_cmd23(card))
+ 		md->flags |= MMC_BLK_CMD23;

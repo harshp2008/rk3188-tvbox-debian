@@ -356,3 +356,36 @@ Proposed **migration test 1**: `&emmc` on (8-bit, ≤ 37.5 MHz, alias `mmc1` →
 root still on the pen drive. Check: size 15140864, `boot` read at sector 0xa000 hashes to
 the test-13 image `146880a5…9bf3`, EXT_CSD/wear/WP, and both reboots still work.
 Details: `experiments/2026-12-03_0105_emmc-migration-scope.md`.
+
+## Test 14 = eMMC migration test 1: see and read the eMMC, read-only (built 2026-12-03, NOT flashed)
+
+Test 13 + `&emmc` on (alias `mmc1` → `/dev/mmcblk1`) + patch 0020 (`mmcblk.kiui_force_ro=1`,
+fixed at boot: eMMC disks created read-only, writes/discards/raw ioctls/boot WP refused in
+the mmc layer) + patch 0021 (eMMC clocks ungated in the CRU before the reboot de-init).
+Root stays on the pen drive; the initramfs only looks at `/dev/sda*`. Image
+`out/test14/plan-b/boot-planB-uart2.img`, sha256 `41a1e2365511ce444f3a2638b9bf77ebe3206932f45401531a32ae3ae0d5613f`;
+flash: `docs/flash-and-rollback.md`, test-14 section.
+
+On the box, all read-only (save outputs under `data/2026-12-03-emmc-t1/` on the laptop):
+
+1. `dmesg | grep -E 'mmc1|mmcblk1|dwmmc'`: card found, 8-bit, high speed, ≤ 37.5 MHz,
+   `mmcblk1: mmc1:0001 <name> 7.22 GiB (ro)`; any partitions the kernel found.
+2. `cat /sys/block/mmcblk1/size` = **15140864**; `/sys/block/mmcblk1/ro` = 1;
+   `ls /sys/block | grep mmcblk1`, `cat /sys/block/mmcblk1boot0/size`.
+3. **Offset proof**: `dd if=/dev/mmcblk1 bs=512 skip=$((0xa000)) count=$((0x8000)) status=none | sha256sum`
+   = `41a1e236…613f` (test 14 itself). Also `system`: `skip=$((0x484000)) count=$((0x100000))`
+   vs `_bk/system.img` `1c3764e5…582a` (may differ if Android ever remounted `/system` rw).
+4. `misc` still zero: `skip=$((0x4000)) count=$((0x2000))` → `bb9f8df6…` (= `_bk/misc.img`).
+5. Card facts: `cat /sys/bus/mmc/devices/mmc1:0001/{name,cid,csd,manfid,date,rev,life_time,pre_eol_info,erase_size,preferred_erase_size}`
+   and `cat /sys/kernel/debug/mmc1/mmc1:0001/ext_csd > /root/ext_csd.txt` (EXT_CSD read,
+   allowed; `mmc-utils` will fail: raw ioctls are refused on purpose).
+6. Loader area for the record: `dd if=/dev/mmcblk1 bs=512 count=$((0x4000)) status=none of=/root/emmc-0-4000.img`
+   (8 MiB onto the pen drive), `sha256sum` it, `xxd /root/emmc-0-4000.img | head -40`.
+7. `df -h /` (size of the root to copy later).
+8. Optional guard check (skip if any doubt): `dd if=/dev/zero of=/dev/mmcblk1 bs=512 seek=$((0xe707ff)) count=1 oflag=direct`
+   must fail (`Read-only file system`), last sector of `user`.
+9. **Reboots**: `systemctl reboot` must come back by itself: serial `M0g … (hclk_emmc was GATED|on)`,
+   `M0 … CLKENA …`, `M2 … CD 1`, 1 ROM frame. Then `systemctl reboot --reboot-argument=loader`
+   must reach `2207:310b`; `rkflashtool b` back to test 14.
+
+Pass = 2, 3 and 9. If a plain reboot hangs: power cycle, save the log, roll back to test 13.

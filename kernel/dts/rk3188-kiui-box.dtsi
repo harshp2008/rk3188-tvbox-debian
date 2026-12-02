@@ -42,8 +42,9 @@
  *
  *  - no cpufreq / DVFS: cpu-supply and OPP tables removed, CPU and logic
  *    voltages pinned to the values the vendor kernel sets at boot;
- *  - eMMC (the box's internal storage) left DISABLED so this kernel cannot
- *    touch Android;
+ *  - eMMC (the box's internal storage): ENABLED from eMMC migration test 1
+ *    (test 14) but READ-ONLY: kernel patch 0020 (mmcblk.kiui_force_ro=1)
+ *    refuses every write, discard and raw command to it;
  *  - no display, GPU, audio, Wi-Fi, SDIO, RTC, watchdog, IR, keys;
  *  - nothing that powers the system off (no system-power-controller).
  *
@@ -61,6 +62,7 @@
 
 	aliases {
 		mmc0 = &mmc0;
+		mmc1 = &emmc;	/* -> /dev/mmcblk1; mmcblk0 stays the SD slot */
 		ethernet0 = &emac;
 	};
 
@@ -391,6 +393,37 @@
 	status = "okay";
 };
 
+/*
+ * Internal eMMC (KNOWN: vendor rk29_sdmmc "emmc" at 0x1021c000, 7.22 GiB user
+ * area). eMMC migration test 1 (test 14): Linux probes and READS it; the
+ * root stays on the pen drive. Writes are refused by patch 0020.
+ *  - bus-width 8: the loader leaves CTYPE = 0x10000 (8-bit), so D0-D7 are
+ *    wired (VERIFIED ON THE BOX, live register read 2026-12-02);
+ *  - max-frequency 37.5 MHz: the vendor ran it at EmmcBus_khz = 37125;
+ *  - no vmmc/vqmmc supply: dw_mmc then assumes 3.2-3.4 V and never touches
+ *    a regulator (vcc_io feeds far more than the eMMC); I/O voltage 3.3 V
+ *    ASSUMED (no evidence of 1.8 V);
+ *  - pins: clk/cmd/rst in the function the loader already set; the data
+ *    pins are shared with NANDC and left as firmware set them (as upstream);
+ *  - no-sd/no-sdio: only MMC commands at the card (an SDIO CMD5 would be
+ *    SLEEP_AWAKE to an eMMC);
+ *  - NO cap-mmc-hw-reset: RST_n_FUNCTION (EXT_CSD 162) is one-time
+ *    programmable; the reboot path pulses RST_n itself (patch 0017).
+ * Before reboot, patch 0021 ungates the eMMC clocks that dw_mmc runtime PM
+ * may have gated, so the eMMC de-init (patch 0017) can still run.
+ */
+&emmc {
+	bus-width = <8>;
+	max-frequency = <37500000>;
+	cap-mmc-highspeed;
+	non-removable;
+	no-sd;
+	no-sdio;
+	pinctrl-names = "default";
+	pinctrl-0 = <&emmc_clk>, <&emmc_cmd>, <&emmc_rst>;
+	status = "okay";
+};
+
 &pinctrl {
 	sd0 {
 		sdmmc_pwr: sdmmc-pwr {
@@ -515,7 +548,7 @@
 	status = "okay";
 };
 
-/* emmc (internal storage), mmc1 (SDIO), gpu, wdt, i2c0/2/3/4, uarts:
+/* mmc1 (SDIO), gpu, wdt, i2c0/2/3/4, uarts:
  * left as in rk3188.dtsi = disabled. The console UART is enabled by the
  * variant file. */
 

@@ -1,6 +1,47 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 13 — current image (built 2026-12-03; runs on the box; `reboot loader` and plain reboot verified)
+## Test 14 = eMMC migration test 1 — current image (built 2026-12-03, NOT yet tried on the box)
+
+| | |
+|---|---|
+| file to flash | `out/test14/plan-b/boot-planB-uart2.img` (console on uart2, the CN1 header) |
+| sha256 | `41a1e2365511ce444f3a2638b9bf77ebe3206932f45401531a32ae3ae0d5613f` |
+| Rockchip id (header id field) | `5bb631061be0b78eb65881539b859d268fb2258e` |
+| kernel | `6.18.66-kiui-test14`, zImage 6,391,136 B + DTB 24,846 B; image 16,777,216 B. Test 13 + DT `&emmc` enabled (8-bit, ≤ 37.5 MHz, no supplies, no hw-reset, alias `mmc1` → `/dev/mmcblk1`) + patch 0020 (`mmcblk.kiui_force_ro=1`: the eMMC is strictly read-only — no write, discard, raw `MMC_IOC_CMD` or boot WP) + patch 0021 (before the reboot de-init, SCLK_EMMC/HCLK_EMMC ungated in the CRU, log line `M0g`). Config = test 13 + name. Root stays on the pen drive |
+| where | `boot` partition: **offset 0x8000, size 0x8000** sectors (512 B) |
+| rollback (softer) | `out/test13/plan-b/boot-planB-uart2.img`, sha256 `146880a5252e5bf424db66415985c50051a64b8d85d227b1682914ec91889bf3` (what the box runs now) |
+| rollback (vendor) | `out/plan-b/ORIGINAL-boot.img`, sha256 `c43cb88a832ed3d0e0623c1388eefbce7d52610f0f2df5aa2688d74f1b8ab856` |
+
+Recorder: `cat /dev/ttyUSB0 >> data/serial-test17-test14kernel-uart2.log` (stop any older one first).
+
+1. Laptop: `python3 tools/rkimg.py verify-android out/test14/plan-b/boot-planB-uart2.img`
+   must print `OK … rockchip id 5bb631061be0b78eb65881539b859d268fb2258e`.
+2. Loader mode from the running test 13: `systemctl reboot --reboot-argument=loader`
+   (or the reset button); `lsusb` shows `2207:310b`.
+3. `rkflashtool r 0x8000 0x8000 > build/pre-test14-boot.img`; `sha256sum` must be
+   test 13 `146880a5…9bf3`. If not, stop and keep the file.
+4. `rkflashtool w 0x8000 0x8000 < out/test14/plan-b/boot-planB-uart2.img`
+5. `rkflashtool r 0x8000 0x8000 > build/rb-test14-after.img`; `sha256sum` must be
+   `41a1e236…613f`.
+6. `rkflashtool b`.
+
+After boot (all read-only; full list and why: `docs/test7-plan.md`, "Test 14"):
+`uname -r` = `6.18.66-kiui-test14`; root still `/dev/sda`;
+`cat /sys/module/mmcblk/parameters/kiui_force_ro` = `Y`;
+`dmesg | grep -E 'mmc1|mmcblk1'` shows the card and `mmcblk1: … (ro)`;
+`cat /sys/block/mmcblk1/size` = `15140864`, `cat /sys/block/mmcblk1/ro` = `1`;
+`dd if=/dev/mmcblk1 bs=512 skip=$((0xa000)) count=$((0x8000)) status=none | sha256sum`
+= `41a1e236…613f` (the image you just flashed: proves the loader's 0x2000 offset).
+Then `systemctl reboot` must come back by itself (serial: `M0g … hclk_emmc was GATED|on`,
+`M2 … CD 1`, 1 ROM frame), and `systemctl reboot --reboot-argument=loader` must still
+reach `2207:310b` (leave with `rkflashtool b`).
+
+Rollback: test 13 with the same steps (read-back `146880a5…9bf3`). If a plain reboot
+hangs: power cycle (the loader and `boot` are untouched, test 14 boots again), then
+roll back. Without reflashing nothing can be switched off here: `kiui_force_ro`
+is fixed at boot on purpose, and the eMMC node is in the DTB.
+
+## Test 13 (built 2026-12-03; runs on the box; `reboot loader` and plain reboot verified)
 
 | | |
 |---|---|
