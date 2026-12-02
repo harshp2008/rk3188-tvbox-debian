@@ -255,3 +255,13 @@ On test 10, no flash: `restart_mode` 0, reboot. The ROM did **not** stop at 24:
 `DDR Version`. So SND makes the ROM stop after 24 attempts, and FST makes it
 retry forever without finding the eMMC loader. Power cycle needed. Details:
 `experiments/2026-12-02_2132_reboot-live-mode0-fst-test.md`.
+
+### 2026-12-02: USB VBUS check (read only): switch exists, not the cause
+
+`vcc_host` (GPIO0_A3, always-on, high) powers the hub and the pen drive, so a
+warm reset very likely keeps the pen drive powered. But the boot ROM never boots
+from USB: the loader comes from the **eMMC** (`SdmmcInit=2 0`), and the failures
+are in the ROM before the DDR blob. The pen drive is the mounted root fs, so it was
+not toggled live. Next: the eMMC side (the loader's `emmc reset for reinit`
+path; pin mux/RSTn/power that survive a warm reset). Details:
+`experiments/2026-12-02_2215_reboot-usb-vbus-check.md`.
