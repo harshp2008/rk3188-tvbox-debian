@@ -42,7 +42,8 @@ def added(p):
 class TestPatch0014(unittest.TestCase):
     def test_order_and_count(self):
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
-        self.assertEqual([n[:4] for n in names], ["%04d" % i for i in range(1, 15)])
+        # 0001-0014 as in test 8 (test_test9.py pins the current stack)
+        self.assertEqual([n[:4] for n in names][:14], ["%04d" % i for i in range(1, 15)])
 
     def test_only_the_realtek_driver(self):
         p = patch("0014-")
@@ -114,14 +115,17 @@ class TestConfig(unittest.TestCase):
 
 class TestVersions(unittest.TestCase):
     def test_os_release(self):
+        # test 8 or a later build (test_test9.py pins the current one)
         o = read("initramfs", "os-release")
-        self.assertIn('VERSION="test8', o)
+        m = re.search(r'VERSION="test(\d+)', o)
+        self.assertGreaterEqual(int(m.group(1)), 8)
         self.assertIn("RTL8201F RMII TX offset 5", o)
 
     def test_qemu_tag(self):
         self.assertIn('TAG = "kiui-test8"', read("tools", "qemu-smoke.py"))
         self.assertIn('CONFIG_LOCALVERSION="-kiui-test8-qemu"', read("kernel", "qemu-virt.config"))
-        self.assertIn('CONFIG_LOCALVERSION="-kiui-test8"', read("kernel", "rk3188-kiui.config"))
+        m = re.search(r'CONFIG_LOCALVERSION="-kiui-test(\d+)"', read("kernel", "rk3188-kiui.config"))
+        self.assertGreaterEqual(int(m.group(1)), 8)
 
 
 @unittest.skipUnless(os.path.exists(VMLINUX), "kernel not built")

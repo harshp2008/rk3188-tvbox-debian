@@ -140,3 +140,39 @@ After test 8 boots:
    for ~10 s): lost ≈ `tx_bd_uflo` Δ, 64 B 0 lost.
 Rollback: test 7 image, or live `mii pw 7 16 0x0ffa`.
 
+
+## Test 9: soft reboot (built 2026-12-02, NOT flashed)
+
+What E showed (Harsh, no serial capture: the recorder had stopped at 11:51):
+plain `reboot` (mode 1) hangs; modes 0, 2, 3 end at USB 2207:310b and never
+boot; every attempt needed a power cycle.
+
+**Cause found (vendor binary, reasoned; not yet proven on the box):** the
+vendor kernel powers CPUs 1–3 **off** at the PMU before it writes the reset
+(`kernel_restart` → `disable_nonboot_cpus` → `platform_cpu_kill` →
+`pmu_set_power_domain(cpu, off)`). Mainline leaves them **powered** (WFE loop),
+and the start of the SRAM still holds mainline's trampoline into the old
+kernel (`e51ff004 60012000`, read on the box). The PMU survives a soft reset,
+so after it the three cores restart with CPU0 in the boot ROM. `RK310B` is
+printed by the ROM itself, so test 4's `RK310B` loop is a failure inside the
+ROM. The vendor loader also powers CPUs 1–3 off (PMU_PWRDN_CON = 0xe) and
+clears SRAM word 0. The rest of the vendor sequence was already in patch 0011,
+except PMU_SYS_REG1 = 6 and the fact that the vendor never follows SND with an
+FST reset. Details: `experiments/2026-12-02_1858_reboot-root-cause.md`.
+
+Test 9 = test 8 + patch 0015 + `CONFIG_HOTPLUG_CPU=y`: CPUs 1–3 offlined and
+powered off before the reset, the vendor register sequence exactly (mode 1),
+and a `kiui-rst:` console line around every write. Flash:
+`docs/flash-and-rollback.md`, test-9 section.
+
+On the box, with the serial recorder running:
+1. After boot: `dmesg | grep kiui-rst` → `test-9 restart path ready: console UART 2 …, restart-prepare registered, cpus 4, CPU hotplug on`;
+   `cat /sys/module/clk_rk3188/parameters/restart_cpus_off` → `1`, `restart_mode` → `1`.
+2. `reboot` (plain). Expected: lines P0–P3 (P3: `online 0, PMU_PWRDN_CON 0000000e`),
+   A0–E1, then **one** ROM banner, the loader, and test 9 boots again by itself.
+3. Only if 2 worked: `reboot loader` → `lsusb | grep 2207` shows 2207:310b and
+   the serial log shows the loader banner (not just `RK310B`). Leave with `rkflashtool b`.
+4. If 2 fails: power cycle, send the log. Read it with the table in the
+   experiment record before trying anything else (no blind retries). The
+   run-time switches `restart_cpus_off` (0 = test-8 behaviour) and
+   `restart_mode` (0/2/3) allow later comparisons without a flash.

@@ -1,0 +1,334 @@
+--- a/drivers/clk/rockchip/clk-rk3188.c
++++ b/drivers/clk/rockchip/clk-rk3188.c
+@@ -6,11 +6,15 @@
+ 
+ #include <linux/clk.h>
+ #include <linux/clk-provider.h>
++#include <linux/cpu.h>
++#include <linux/cpumask.h>
+ #include <linux/delay.h>
+ #include <linux/io.h>
+ #include <linux/moduleparam.h>
+ #include <linux/of.h>
+ #include <linux/of_address.h>
++#include <linux/printk.h>
++#include <linux/reboot.h>
+ #include <dt-bindings/clock/rk3188-cru-common.h>
+ #include "clk.h"
+ 
+@@ -776,8 +780,8 @@
+  *   1 = vendor sequence (default)      0 = mainline (FST only)
+  *   2 = PLLs slow + FST (what mainline does on RK3288)
+  *   3 = remap clear + PLLs slow + FST
+- * The generic handler writes 0xfdb9 to GLB_SRST_FST after this callback,
+- * so a variant whose own reset did not happen still ends in a reset.
++ * (Test 9: the callback below writes the reset itself and never returns, so
++ * the generic handler's GLB_SRST_FST write no longer follows a SND reset.)
+  */
+ #define RK3188_GRF_SOC_CON0	0xa0
+ #define RK3188_PMU_SYS_REG0	0x40
+@@ -790,29 +794,292 @@
+ MODULE_PARM_DESC(restart_mode,
+ 		 "KIUI-3188 test: 1 vendor (default), 0 mainline, 2 PLLs slow + FST, 3 remap clear + PLLs slow + FST");
+ 
++/*
++ * KIUI-3188 local patch (test 9): what the vendor reboot did BEFORE
++ * rk30_arch_reset(), and logging of every step.
++ *
++ * Vendor 3.0.36 kernel_restart() (disassembled): reboot notifiers,
++ * device_shutdown(), syscore_shutdown(), then disable_nonboot_cpus(): every
++ * secondary core goes through platform_cpu_die() (cache flush, WFI) and
++ * platform_cpu_kill() -> pmu_set_power_domain(cpu, off), so CPUs 1-3 are
++ * POWERED OFF in PMU_PWRDN_CON (PMU + 0x08) when the reset is written.
++ * Mainline ARM kernel_restart() never offlines them: machine_restart() only
++ * parks them with smp_send_stop() (WFE loop, still powered). The PMU is not
++ * reset by a soft reset, so they restart in the boot ROM next to CPU0, and on
++ * this A9 SoC the ROM sends a powered secondary core to the start of the
++ * internal SRAM (both kernels' SMP code rely on that), where mainline's
++ * trampoline still jumps to the old kernel's secondary_startup (read on the
++ * box: SRAM[0..1] = e51ff004 60012000). The vendor loader's own entry code
++ * powers CPUs 1-3 off (PMU_PWRDN_CON = 0xe) and overwrites SRAM[0], i.e. the
++ * vendor boot chain expects CPU0 alone. restart_cpus_off = 1 (default) does
++ * what the vendor did: offline CPUs 1-3 through CPU hotplug (mainline
++ * rockchip_cpu_die/rockchip_cpu_kill: coherency exit, then PMU power-off)
++ * after device_shutdown(), from a restart-prepare handler.
++ *
++ * The final register writes run from one 32-byte I-cache line, warmed by a
++ * dry run on a dummy buffer: on this box DDR (222.75 MHz) and the console
++ * UART both run from GPLL, so after CRU_MODE_CON = 0x33030000 DDR is clocked
++ * at ~6 MHz and nothing must be fetched from it. Before that write the
++ * console UART is moved to xin24m (divisor 13 = 115384 Bd), where the vendor
++ * kernel had it, so a line printed after the PLL write is still readable.
++ * Lines start with "kiui-rst:" and go straight to the console UART
++ * (polled), plus printk_deferred() for the kernel log.
++ */
++#define RK3188_PMU_PWRDN_CON	0x08
++#define RK3188_PMU_PWRDN_ST	0x0c
++#define RK3188_PMU_SYS_REG1	0x44
++#define RK3188_SRAM_BASE	0x10080000
++
++static int restart_cpus_off = 1;
++module_param(restart_cpus_off, int, 0644);
++MODULE_PARM_DESC(restart_cpus_off,
++		 "KIUI-3188 test 9: 1 = power CPUs 1-3 off before the reset as the vendor kernel did (default), 0 = leave them as mainline does");
++
++static void __iomem *kiui_uart;		/* console UART, DW 8250, reg-shift 2 */
++static int kiui_uart_nr = -1;		/* 0..3, for its CLKSEL mux */
++static void __iomem *kiui_sram;
++static bool kiui_atomic;		/* in the restart callback: one CPU, IRQs off */
++
++static void kiui_uart_putc(char c)
++{
++	unsigned int n = 100000;
++
++	while (!(readl_relaxed(kiui_uart + 0x14) & BIT(5)) && --n)	/* LSR.THRE */
++		cpu_relax();
++	writel_relaxed(c, kiui_uart);					/* THR */
++}
++
++static __printf(1, 2) void kiui_log(const char *fmt, ...)
++{
++	static char buf[256];
++	va_list args;
++	const char *p;
++
++	va_start(args, fmt);
++	vscnprintf(buf, sizeof(buf), fmt, args);
++	va_end(args);
++	if (!kiui_atomic) {	/* restart-prepare: normal console path */
++		pr_emerg("kiui-rst: %s\n", buf);
++		return;
++	}
++	printk_deferred(KERN_EMERG "kiui-rst: %s\n", buf);
++	if (!kiui_uart)
++		return;
++	for (p = "\r\nkiui-rst: "; *p; p++)
++		kiui_uart_putc(*p);
++	for (p = buf; *p; p++)
++		kiui_uart_putc(*p);
++	kiui_uart_putc('\r');
++	kiui_uart_putc('\n');
++}
++
++static u32 rk3188_rd(void __iomem *base, unsigned int off)
++{
++	return base ? readl_relaxed(base + off) : 0xdeadbeef;
++}
++
++/*
++ * r0 = mode register, r1 = value, r2 = reset register, r3 = value.
++ * Eight instructions = one aligned 32-byte I-cache line; no stack, no
++ * loads. The loop is the vendor's 1 s grace period (12.6 M iterations at
++ * 24 MHz) before it gave up ("Reboot failed -- System halted").
++ */
++void rk3188_reset_tail(void __iomem *mode_reg, u32 mode_val,
++		       void __iomem *rst_reg, u32 rst_val);
++asm("	.pushsection .text, \"ax\"\n"
++"	.arm\n"
++"	.balign	32\n"
++"	.global	rk3188_reset_tail\n"
++"	.type	rk3188_reset_tail, %function\n"
++"rk3188_reset_tail:\n"
++"	str	r1, [r0]\n"
++"	dsb	sy\n"
++"	str	r3, [r2]\n"
++"	dsb	sy\n"
++"	mov	r3, #0x00c00000\n"
++"1:	subs	r3, r3, #1\n"
++"	bne	1b\n"
++"	bx	lr\n"
++"	.size	rk3188_reset_tail, . - rk3188_reset_tail\n"
++"	.popsection\n");
++
++static void kiui_log_state(const char *tag)
++{
++	u32 sel26 = rk3188_rd(rk3188_cru_base, RK2928_CLKSEL_CON(26));
++
++	kiui_log("%s: online %*pbl, PMU_PWRDN_CON %08x PWRDN_ST %08x, PMU_SYS_REG0 %08x REG1 %08x",
++		 tag, cpumask_pr_args(cpu_online_mask),
++		 rk3188_rd(rk3188_pmu_base, RK3188_PMU_PWRDN_CON),
++		 rk3188_rd(rk3188_pmu_base, RK3188_PMU_PWRDN_ST),
++		 rk3188_rd(rk3188_pmu_base, RK3188_PMU_SYS_REG0),
++		 rk3188_rd(rk3188_pmu_base, RK3188_PMU_SYS_REG1));
++	kiui_log("%s: GRF_SOC_CON0 %08x (remap %d), CRU_MODE_CON %08x, CLKSEL26 %08x (ddr from %s), SRAM[0..1] %08x %08x",
++		 tag, rk3188_rd(rk3188_grf_base, RK3188_GRF_SOC_CON0),
++		 !!(rk3188_rd(rk3188_grf_base, RK3188_GRF_SOC_CON0) & BIT(12)),
++		 rk3188_rd(rk3188_cru_base, RK2928_MODE_CON), sel26,
++		 sel26 & BIT(8) ? "GPLL" : "DPLL",
++		 rk3188_rd(kiui_sram, 0), rk3188_rd(kiui_sram, 4));
++}
++
++/* restart-prepare: process context, after device_shutdown() */
++static int rk3188_restart_cpus_off(struct sys_off_data *data)
++{
++	unsigned int cpu;
++	int ret;
++
++	kiui_log_state("P0 restart-prepare");
++	if (!READ_ONCE(restart_cpus_off)) {
++		kiui_log("P1 restart_cpus_off=0: CPUs 1-3 stay powered (mainline behaviour)");
++		return NOTIFY_DONE;
++	}
++	for (cpu = 1; cpu < nr_cpu_ids; cpu++) {
++		if (!cpu_online(cpu))
++			continue;
++		kiui_log("P1 CPU%u: offline + PMU power-off (vendor: disable_nonboot_cpus -> platform_cpu_kill)",
++			 cpu);
++		ret = remove_cpu(cpu);
++		kiui_log("P2 CPU%u: remove_cpu -> %d, PMU_PWRDN_CON %08x PWRDN_ST %08x",
++			 cpu, ret, rk3188_rd(rk3188_pmu_base, RK3188_PMU_PWRDN_CON),
++			 rk3188_rd(rk3188_pmu_base, RK3188_PMU_PWRDN_ST));
++	}
++	kiui_log_state("P3 after offlining");
++	return NOTIFY_DONE;
++}
++
++/* console UART to xin24m before the PLLs go slow (vendor: uart2 on xin24m) */
++static void kiui_uart_to_xin24m(void)
++{
++	unsigned int n = 100000;
++	u32 lcr;
++
++	if (!kiui_uart || kiui_uart_nr < 0)
++		return;
++	while (!(readl_relaxed(kiui_uart + 0x14) & BIT(6)) && --n)	/* LSR.TEMT */
++		cpu_relax();
++	writel_relaxed(0x03000200, rk3188_cru_base + RK2928_CLKSEL_CON(13 + kiui_uart_nr));
++	dsb(sy);
++	lcr = readl_relaxed(kiui_uart + 0x0c);
++	writel_relaxed(lcr | 0x80, kiui_uart + 0x0c);	/* DLAB */
++	writel_relaxed(13, kiui_uart + 0x00);		/* DLL: 24 MHz / 16 / 13 */
++	writel_relaxed(0, kiui_uart + 0x04);		/* DLH */
++	writel_relaxed(lcr & ~0x80, kiui_uart + 0x0c);
++	dsb(sy);
++}
++
++/*
++ * Restart callback (atomic, IRQs off, after smp_send_stop()). Called by the
++ * Rockchip restart notifier; it does not return, so that notifier's own
++ * GLB_SRST_FST write never follows a GLB_SRST_SND (the vendor never wrote
++ * FST). Modes:
++ *   1 = vendor rk30_arch_reset (default): PMU_SYS_REG1 = 6, dsb, remap
++ *       clear, PLLs A/C/G slow, dsb, GLB_SRST_SND = 0xeca8, dsb;
++ *   0 = mainline: GLB_SRST_FST = 0xfdb9 only;
++ *   2 = PLLs slow + FST;  3 = remap clear + PLLs slow + FST.
++ */
+ static void rk3188_restart_prepare(void)
+ {
++	static u32 dummy[2];
+ 	int mode = READ_ONCE(restart_mode);
+ 	bool remap = mode == 1 || mode == 3;
+ 	bool slow = mode >= 1 && mode <= 3;
++	void __iomem *rst_reg;
++	u32 rst_val;
++
++	if (mode == 1) {
++		rst_reg = rk3188_cru_base + RK2928_GLB_SRST_SND;
++		rst_val = 0xeca8;
++	} else {
++		rst_reg = rk3188_cru_base + RK2928_GLB_SRST_FST;
++		rst_val = 0xfdb9;
++	}
+ 
+-	pr_emerg("rk3188 restart: mode %d, GRF_SOC_CON0 %08x, PMU_SYS_REG0 %08x, CRU_MODE_CON %08x\n",
+-		 mode,
+-		 rk3188_grf_base ? readl_relaxed(rk3188_grf_base + RK3188_GRF_SOC_CON0) : 0,
+-		 rk3188_pmu_base ? readl_relaxed(rk3188_pmu_base + RK3188_PMU_SYS_REG0) : 0,
+-		 readl_relaxed(rk3188_cru_base + RK2928_MODE_CON));
++	kiui_atomic = true;
++	{	/* let the console finish "reboot: Restarting system" */
++		unsigned int n = 100000;
+ 
+-	if (remap && rk3188_grf_base)
++		while (kiui_uart && !(readl_relaxed(kiui_uart + 0x14) & BIT(6)) && --n)
++			cpu_relax();
++	}
++	kiui_log("A0 restart callback: restart_mode %d, restart_cpus_off %d, running on CPU%d",
++		 mode, READ_ONCE(restart_cpus_off), smp_processor_id());
++	kiui_log_state("A1 before");
++
++	if (mode == 1 && rk3188_pmu_base) {
++		kiui_log("B1 write PMU_SYS_REG1 (PMU+0x44) = 00000006 (vendor: BOOT_MODE_REBOOT)");
++		writel_relaxed(6, rk3188_pmu_base + RK3188_PMU_SYS_REG1);
++		dsb(sy);
++		kiui_log("B2 PMU_SYS_REG1 now %08x, PMU_SYS_REG0 %08x",
++			 rk3188_rd(rk3188_pmu_base, RK3188_PMU_SYS_REG1),
++			 rk3188_rd(rk3188_pmu_base, RK3188_PMU_SYS_REG0));
++	}
++	if (remap && rk3188_grf_base) {
++		kiui_log("C1 write GRF_SOC_CON0 (GRF+0xa0) = 10000000 (clear bit 12, boot-ROM remap)");
+ 		writel_relaxed(BIT(12 + 16), rk3188_grf_base + RK3188_GRF_SOC_CON0);
+-	if (slow)
+-		writel_relaxed(0x33030000, rk3188_cru_base + RK2928_MODE_CON);
+-	dsb(sy);
+-	if (mode == 1) {
+-		writel_relaxed(0xeca8, rk3188_cru_base + RK2928_GLB_SRST_SND);
+ 		dsb(sy);
+-		udelay(10);
++		kiui_log("C2 GRF_SOC_CON0 now %08x",
++			 rk3188_rd(rk3188_grf_base, RK3188_GRF_SOC_CON0));
++	}
++	if (slow) {
++		kiui_log("D1 console UART %d -> xin24m (CLKSEL%d = 03000200, divisor 13) before the PLL write",
++			 kiui_uart_nr, 13 + kiui_uart_nr);
++		kiui_uart_to_xin24m();
++		kiui_log("D2 console UART now on xin24m: CLKSEL%d %08x",
++			 13 + kiui_uart_nr,
++			 kiui_uart_nr >= 0 ? rk3188_rd(rk3188_cru_base, RK2928_CLKSEL_CON(13 + kiui_uart_nr)) : 0);
++	}
++	kiui_log("E1 next, back to back: %sCRU+0x%03x = %08x, then the reset. Nothing more should print.",
++		 slow ? "CRU_MODE_CON = 33030000 (APLL/CPLL/GPLL slow), " : "",
++		 mode == 1 ? RK2928_GLB_SRST_SND : RK2928_GLB_SRST_FST, rst_val);
++	{	/* let the UART FIFO drain before the clocks change */
++		unsigned int n = 100000;
++
++		while (kiui_uart && !(readl_relaxed(kiui_uart + 0x14) & BIT(6)) && --n)
++			cpu_relax();
+ 	}
++
++	/* dry run on a dummy buffer: pulls the tail's cache line into the I-cache */
++	rk3188_reset_tail((void __iomem *)&dummy[0], 0, (void __iomem *)&dummy[1], 0);
++	rk3188_reset_tail(rk3188_cru_base + RK2928_MODE_CON, slow ? 0x33030000 : 0,
++			  rst_reg, rst_val);
++
++	kiui_log("F1 STILL RUNNING ~1 s after the reset write: CRU_MODE_CON %08x, GRF_SOC_CON0 %08x. Halted (vendor: 'Reboot failed -- System halted').",
++		 rk3188_rd(rk3188_cru_base, RK2928_MODE_CON),
++		 rk3188_rd(rk3188_grf_base, RK3188_GRF_SOC_CON0));
++	while (1)
++		cpu_relax();
++}
++
++static int __init rk3188_restart_late_init(void)
++{
++	struct resource res;
++	struct device_node *cpus;
++	struct sys_off_handler *h;
++
++	if (!rk3188_cru_base || !of_machine_is_compatible("rockchip,rk3188"))
++		return 0;
++
++	if (of_stdout && !of_address_to_resource(of_stdout, 0, &res)) {
++		kiui_uart = ioremap(res.start, 0x100);
++		switch (res.start) {
++		case 0x10124000: kiui_uart_nr = 0; break;
++		case 0x10126000: kiui_uart_nr = 1; break;
++		case 0x20064000: kiui_uart_nr = 2; break;
++		case 0x20068000: kiui_uart_nr = 3; break;
++		}
++	}
++	kiui_sram = ioremap(RK3188_SRAM_BASE, 0x10);
++
++	h = register_sys_off_handler(SYS_OFF_MODE_RESTART_PREPARE, SYS_OFF_PRIO_DEFAULT,
++				     rk3188_restart_cpus_off, NULL);
++	cpus = of_find_node_by_path("/cpus");
++	pr_info("kiui-rst: test-9 restart path ready: console UART %d at %p, SRAM %p, restart-prepare %s, cpus %d, CPU hotplug %s\n",
++		kiui_uart_nr, kiui_uart, kiui_sram, IS_ERR(h) ? "NOT registered" : "registered",
++		cpus ? of_get_child_count(cpus) : -1,
++		IS_ENABLED(CONFIG_HOTPLUG_CPU) ? "on" : "OFF");
++	of_node_put(cpus);
++	return 0;
+ }
++late_initcall(rk3188_restart_late_init);
+ 
+ static struct rockchip_clk_provider *__init rk3188_common_clk_init(struct device_node *np,
+ 								   unsigned long soc_nr_clks)
