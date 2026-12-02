@@ -1,0 +1,309 @@
+--- a/drivers/net/ethernet/arc/emac.h
++++ b/drivers/net/ethernet/arc/emac.h
+@@ -84,6 +84,10 @@
+ 	dma_addr_t data;
+ };
+ 
++/* KIUI-3188 local patch (test 6): frame length buckets for ethtool -S:
++ * <= 128, <= 512, <= 1024, <= 1280, > 1280 bytes (without FCS) */
++#define ARC_EMAC_LEN_BUCKETS	5
++
+ /* Number of Rx/Tx BD's */
+ #define RX_BD_NUM	128
+ #define TX_BD_NUM	128
+@@ -171,6 +175,35 @@
+ 	struct work_struct tx_timeout_work;
+ 	unsigned long tx_timeouts;	/* netdev watchdog fired */
+ 	unsigned long tx_repolls;	/* TX poll demand repeated */
++
++	/*
++	 * KIUI-3188 local patch (test 6): TX/RX diagnostics for the "large
++	 * frames from the box never arrive" problem (ethtool -S, see
++	 * emac_main.c) and the glue's extra counters and private flags.
++	 */
++	bool tx_bounce;			/* ethtool priv flag "tx-bounce" */
++	unsigned long tx_bounced;
++	unsigned long tx_unaligned;	/* buffer not 32-byte aligned */
++	unsigned long tx_cross_1k;	/* buffer crosses a 1 KiB boundary */
++	unsigned long tx_bd_crls;
++	unsigned long tx_bd_defr;
++	unsigned long tx_bd_drop;
++	unsigned long tx_bd_ltcl;
++	unsigned long tx_bd_uflo;
++	unsigned long tx_bd_rtry;	/* BD info bits 27:24 non-zero */
++	unsigned long tx_ok_len[ARC_EMAC_LEN_BUCKETS];
++	unsigned long tx_err_len[ARC_EMAC_LEN_BUCKETS];
++	unsigned long rx_ok_len[ARC_EMAC_LEN_BUCKETS];
++	u32 tx_last_err_info;
++	u32 tx_last_big_info;		/* last completed frame >= 1000 B */
++
++	unsigned int n_glue_stats;
++	const char (*glue_stat_names)[ETH_GSTRING_LEN];
++	void (*get_glue_stats)(struct arc_emac_priv *priv, u64 *data);
++	unsigned int n_glue_flags;
++	const char (*glue_flag_names)[ETH_GSTRING_LEN];
++	u32 (*get_glue_flags)(struct arc_emac_priv *priv);
++	int (*set_glue_flags)(struct arc_emac_priv *priv, u32 flags);
+ };
+ 
+ /**
+--- a/drivers/net/ethernet/arc/emac_main.c
++++ b/drivers/net/ethernet/arc/emac_main.c
+@@ -110,35 +110,166 @@
+ 	"tx_timeout_restarts",
+ 	"tx_repolls",
+ 	"tx_in_flight",
++	/* test 6: TX BD status bits as the EMAC wrote them back */
++	"tx_bd_crls",
++	"tx_bd_defr",
++	"tx_bd_drop",
++	"tx_bd_ltcl",
++	"tx_bd_uflo",
++	"tx_bd_rtry",
++	"tx_last_err_info",
++	"tx_last_big_info",
++	/* test 6: completed frames by length (without FCS) */
++	"tx_ok_le128",
++	"tx_ok_le512",
++	"tx_ok_le1024",
++	"tx_ok_le1280",
++	"tx_ok_gt1280",
++	"tx_err_le128",
++	"tx_err_le512",
++	"tx_err_le1024",
++	"tx_err_le1280",
++	"tx_err_gt1280",
++	"rx_ok_le128",
++	"rx_ok_le512",
++	"rx_ok_le1024",
++	"rx_ok_le1280",
++	"rx_ok_gt1280",
++	/* test 6: where the TX buffers were, and the bounce experiment */
++	"tx_unaligned32",
++	"tx_cross_1k",
++	"tx_bounced",
++	/* test 6: live EMAC registers (reading them changes nothing) */
++	"reg_ctrl",
++	"reg_enable",
++	"reg_status",
++	"reg_pollrate",
++};
++
++/* test 6: core private flags; the glue's flags follow them */
++static const char arc_emac_flag_names[][ETH_GSTRING_LEN] = {
++	"tx-bounce",
+ };
+ 
+ static int arc_emac_get_sset_count(struct net_device *ndev, int sset)
+ {
+-	return sset == ETH_SS_STATS ? ARRAY_SIZE(arc_emac_stat_names) :
+-				      -EOPNOTSUPP;
++	struct arc_emac_priv *priv = netdev_priv(ndev);
++
++	switch (sset) {
++	case ETH_SS_STATS:
++		return ARRAY_SIZE(arc_emac_stat_names) + priv->n_glue_stats;
++	case ETH_SS_PRIV_FLAGS:
++		return ARRAY_SIZE(arc_emac_flag_names) + priv->n_glue_flags;
++	default:
++		return -EOPNOTSUPP;
++	}
+ }
+ 
+ static void arc_emac_get_strings(struct net_device *ndev, u32 sset, u8 *buf)
+ {
+-	if (sset == ETH_SS_STATS)
++	struct arc_emac_priv *priv = netdev_priv(ndev);
++
++	switch (sset) {
++	case ETH_SS_STATS:
+ 		memcpy(buf, arc_emac_stat_names, sizeof(arc_emac_stat_names));
++		buf += sizeof(arc_emac_stat_names);
++		if (priv->n_glue_stats)
++			memcpy(buf, priv->glue_stat_names,
++			       priv->n_glue_stats * ETH_GSTRING_LEN);
++		break;
++	case ETH_SS_PRIV_FLAGS:
++		memcpy(buf, arc_emac_flag_names, sizeof(arc_emac_flag_names));
++		buf += sizeof(arc_emac_flag_names);
++		if (priv->n_glue_flags)
++			memcpy(buf, priv->glue_flag_names,
++			       priv->n_glue_flags * ETH_GSTRING_LEN);
++		break;
++	}
+ }
+ 
+ static void arc_emac_get_ethtool_stats(struct net_device *ndev,
+ 				       struct ethtool_stats *stats, u64 *data)
+ {
+ 	struct arc_emac_priv *priv = netdev_priv(ndev);
++	unsigned int i, n = 0;
++
++	data[n++] = priv->restarts_total;
++	data[n++] = priv->tx_timeouts;
++	data[n++] = priv->tx_repolls;
++	data[n++] = (priv->txbd_curr + TX_BD_NUM - priv->txbd_dirty) % TX_BD_NUM;
++	data[n++] = priv->tx_bd_crls;
++	data[n++] = priv->tx_bd_defr;
++	data[n++] = priv->tx_bd_drop;
++	data[n++] = priv->tx_bd_ltcl;
++	data[n++] = priv->tx_bd_uflo;
++	data[n++] = priv->tx_bd_rtry;
++	data[n++] = priv->tx_last_err_info;
++	data[n++] = priv->tx_last_big_info;
++	for (i = 0; i < ARC_EMAC_LEN_BUCKETS; i++)
++		data[n++] = priv->tx_ok_len[i];
++	for (i = 0; i < ARC_EMAC_LEN_BUCKETS; i++)
++		data[n++] = priv->tx_err_len[i];
++	for (i = 0; i < ARC_EMAC_LEN_BUCKETS; i++)
++		data[n++] = priv->rx_ok_len[i];
++	data[n++] = priv->tx_unaligned;
++	data[n++] = priv->tx_cross_1k;
++	data[n++] = priv->tx_bounced;
++	data[n++] = arc_reg_get(priv, R_CTRL);
++	data[n++] = arc_reg_get(priv, R_ENABLE);
++	data[n++] = arc_reg_get(priv, R_STATUS);
++	data[n++] = arc_reg_get(priv, R_POLLRATE);
++
++	if (priv->n_glue_stats && priv->get_glue_stats)
++		priv->get_glue_stats(priv, data + n);
++}
++
++static u32 arc_emac_get_priv_flags(struct net_device *ndev)
++{
++	struct arc_emac_priv *priv = netdev_priv(ndev);
++	u32 flags = priv->tx_bounce ? BIT(0) : 0;
++
++	if (priv->n_glue_flags && priv->get_glue_flags)
++		flags |= priv->get_glue_flags(priv) << ARRAY_SIZE(arc_emac_flag_names);
++	return flags;
++}
++
++static int arc_emac_set_priv_flags(struct net_device *ndev, u32 flags)
++{
++	struct arc_emac_priv *priv = netdev_priv(ndev);
++	u32 glue = flags >> ARRAY_SIZE(arc_emac_flag_names);
++	int err = 0;
++
++	if (priv->n_glue_flags && priv->set_glue_flags)
++		err = priv->set_glue_flags(priv, glue);
++	if (err)
++		return err;
++	WRITE_ONCE(priv->tx_bounce, !!(flags & BIT(0)));
++	netdev_info(ndev, "private flags now %#x (tx-bounce %s)\n",
++		    arc_emac_get_priv_flags(ndev),
++		    priv->tx_bounce ? "on" : "off");
++	return 0;
++}
+ 
+-	data[0] = priv->restarts_total;
+-	data[1] = priv->tx_timeouts;
+-	data[2] = priv->tx_repolls;
+-	data[3] = (priv->txbd_curr + TX_BD_NUM - priv->txbd_dirty) % TX_BD_NUM;
++/* test 6: bucket of a frame length, see ARC_EMAC_LEN_BUCKETS */
++static unsigned int arc_emac_len_bucket(unsigned int len)
++{
++	if (len <= 128)
++		return 0;
++	if (len <= 512)
++		return 1;
++	if (len <= 1024)
++		return 2;
++	if (len <= 1280)
++		return 3;
++	return 4;
+ }
+ 
+ static const struct ethtool_ops arc_emac_ethtool_ops = {
+ 	.get_sset_count	= arc_emac_get_sset_count,
+ 	.get_strings	= arc_emac_get_strings,
+ 	.get_ethtool_stats = arc_emac_get_ethtool_stats,
++	.get_priv_flags	= arc_emac_get_priv_flags,
++	.set_priv_flags	= arc_emac_set_priv_flags,
+ 	.get_drvinfo	= arc_emac_get_drvinfo,
+ 	.get_link	= ethtool_op_get_link,
+ 	.get_link_ksettings = phy_ethtool_get_link_ksettings,
+@@ -168,6 +299,38 @@
+ 		if ((info & FOR_EMAC) || !txbd->data || !skb)
+ 			break;
+ 
++		/*
++		 * KIUI-3188 local patch (test 6): count every status bit the
++		 * EMAC wrote back, also the ones upstream ignores (CRLS =
++		 * carrier lost, bits 27:24 = retries), and completed frames by
++		 * length. With dynamic debug on, frames >= 1000 B and errors
++		 * are logged with their buffer address.
++		 */
++		{
++			unsigned int flen = max_t(unsigned int, ETH_ZLEN, skb->len);
++			unsigned int b = arc_emac_len_bucket(flen);
++			bool bad = info & (DROP | DEFR | LTCL | UFLO);
++
++			priv->tx_bd_crls += !!(info & CRLS);
++			priv->tx_bd_defr += !!(info & DEFR);
++			priv->tx_bd_drop += !!(info & DROP);
++			priv->tx_bd_ltcl += !!(info & LTCL);
++			priv->tx_bd_uflo += !!(info & UFLO);
++			priv->tx_bd_rtry += !!(info & (0xf << 24));
++			if (bad) {
++				priv->tx_err_len[b]++;
++				priv->tx_last_err_info = info;
++			} else {
++				priv->tx_ok_len[b]++;
++			}
++			if (flen >= 1000)
++				priv->tx_last_big_info = info;
++			if (bad || flen >= 1000)
++				netdev_dbg(ndev, "tx done bd %u len %u buf %08x info %08x\n",
++					   *txbd_dirty, flen,
++					   (u32)dma_unmap_addr(tx_buff, addr), info);
++		}
++
+ 		if (unlikely(info & (DROP | DEFR | LTCL | UFLO))) {
+ 			stats->tx_errors++;
+ 			stats->tx_dropped++;
+@@ -299,6 +462,11 @@
+ 				 dma_unmap_len(rx_buff, len), DMA_FROM_DEVICE);
+ 
+ 		pktlen = info & LEN_MASK;
++		/* KIUI-3188 local patch (test 6): received frames by length */
++		priv->rx_ok_len[arc_emac_len_bucket(pktlen)]++;
++		if (pktlen >= 1000)
++			netdev_dbg(ndev, "rx bd %u len %u\n",
++				   (*last_rx_bd + RX_BD_NUM - 1) % RX_BD_NUM, pktlen);
+ 		stats->rx_packets++;
+ 		stats->rx_bytes += pktlen;
+ 		skb_put(rx_buff->skb, pktlen);
+@@ -773,6 +941,32 @@
+ 		return NETDEV_TX_BUSY;
+ 	}
+ 
++	/*
++	 * KIUI-3188 local patch (test 6), experiment: with the private flag
++	 * "tx-bounce" on, every frame is copied into a freshly allocated
++	 * buffer (cache-line aligned start) before it is handed to the EMAC.
++	 * If large frames then arrive at the laptop, the fault is in how the
++	 * EMAC's DMA reads the stack's buffers (start alignment, a burst
++	 * across a 1 KiB boundary, cache maintenance), not on the wire.
++	 */
++	if (unlikely(READ_ONCE(priv->tx_bounce))) {
++		struct sk_buff *nskb = netdev_alloc_skb(ndev, len + 64);
++
++		if (nskb) {
++			skb_reserve(nskb, PTR_ALIGN(nskb->data, 64) - nskb->data);
++			skb_put_zero(nskb, len);
++			skb_copy_bits(skb, 0, nskb->data, skb->len);
++			skb_tx_timestamp(skb);
++			dev_consume_skb_any(skb);
++			skb = nskb;
++			priv->tx_bounced++;
++		}
++	}
++	if ((unsigned long)skb->data & 31)
++		priv->tx_unaligned++;
++	if (((unsigned long)skb->data & 1023) + len > 1024)
++		priv->tx_cross_1k++;
++
+ 	addr = dma_map_single(dev, (void *)skb->data, len, DMA_TO_DEVICE);
+ 
+ 	if (unlikely(dma_mapping_error(dev, addr))) {

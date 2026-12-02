@@ -1,0 +1,155 @@
+--- a/drivers/net/ethernet/arc/emac_rockchip.c
++++ b/drivers/net/ethernet/arc/emac_rockchip.c
+@@ -5,6 +5,7 @@
+  * Copyright (C) 2014 Romain Perier <romain.perier@gmail.com>
+  */
+ 
++#include <linux/clk-provider.h>
+ #include <linux/etherdevice.h>
+ #include <linux/mfd/syscon.h>
+ #include <linux/module.h>
+@@ -22,6 +23,9 @@
+ 	unsigned int grf_mode_offset;
+ 	unsigned int grf_speed_offset;
+ 	bool need_div_macclk;
++	/* KIUI-3188 local patch (test 6): vendor pad setting, 0 = none */
++	unsigned int grf_io_offset;
++	u32 grf_io_bits;
+ };
+ 
+ struct rockchip_priv_data {
+@@ -31,8 +35,97 @@
+ 	struct regulator *regulator;
+ 	struct clk *refclk;
+ 	struct clk *macclk;
++	/* KIUI-3188 local patch (test 6) */
++	u32 grf_io_at_probe;
++	bool vendor_io;
+ };
+ 
++/*
++ * KIUI-3188 local patch (test 6): the RK3188 vendor kernel's
++ * rk30_vmac_register_set() (3.0.36, disassembled from the box's boot.img)
++ * writes GRF_SOC_CON1 = 0x00030002 (the same RMII/100M bits as below) and
++ * ORs 0x000f000f into GRF_IO_CON3 (GRF + 0x100), i.e. sets bits 3:0 with
++ * their write-enable bits. Mainline never touches GRF_IO_CON3. What the
++ * four bits do is not documented here (ASSUMED: drive strength / IO
++ * settings of an IO group that includes the RMII pins). Test 6 applies
++ * the vendor value at probe and lets the box switch it at run time:
++ *   ethtool --set-priv-flags end0 vendor-io-con3 off|on
++ * ("off" restores bits 3:0 as they were before the probe).
++ */
++static int emac_rockchip_apply_vendor_io(struct rockchip_priv_data *emac,
++					 bool on)
++{
++	const struct emac_rockchip_soc_data *sd = emac->soc_data;
++	u32 bits = sd->grf_io_bits;
++	u32 val = on ? bits : (emac->grf_io_at_probe & bits);
++	int err;
++
++	if (!sd->grf_io_offset)
++		return on ? -EOPNOTSUPP : 0;
++	err = regmap_write(emac->grf, sd->grf_io_offset, (bits << 16) | val);
++	if (!err)
++		emac->vendor_io = on;
++	return err;
++}
++
++static const char emac_rockchip_flag_names[][ETH_GSTRING_LEN] = {
++	"vendor-io-con3",
++};
++
++static u32 emac_rockchip_get_flags(struct arc_emac_priv *priv)
++{
++	struct rockchip_priv_data *emac =
++		container_of(priv, struct rockchip_priv_data, emac);
++
++	return emac->vendor_io ? BIT(0) : 0;
++}
++
++static int emac_rockchip_set_flags(struct arc_emac_priv *priv, u32 flags)
++{
++	struct rockchip_priv_data *emac =
++		container_of(priv, struct rockchip_priv_data, emac);
++	bool on = flags & BIT(0);
++	u32 before = 0, after = 0;
++	int err;
++
++	if (on == emac->vendor_io)
++		return 0;
++	regmap_read(emac->grf, emac->soc_data->grf_io_offset, &before);
++	err = emac_rockchip_apply_vendor_io(emac, on);
++	regmap_read(emac->grf, emac->soc_data->grf_io_offset, &after);
++	netdev_info(priv->ndev, "GRF_IO_CON3 %08x -> %08x (vendor setting %s)%s\n",
++		    before, after, on ? "on" : "off", err ? " FAILED" : "");
++	return err;
++}
++
++static const char emac_rockchip_stat_names[][ETH_GSTRING_LEN] = {
++	"grf_soc_con1",
++	"grf_io_con3",
++	"grf_io_con3_at_probe",
++	"macref_hz",
++	"macref_parent_ext_rmii",
++	"hclk_hz",
++};
++
++static void emac_rockchip_get_stats(struct arc_emac_priv *priv, u64 *data)
++{
++	struct rockchip_priv_data *emac =
++		container_of(priv, struct rockchip_priv_data, emac);
++	struct clk *parent = clk_get_parent(emac->refclk);
++	u32 v = 0;
++
++	regmap_read(emac->grf, emac->soc_data->grf_offset, &v);
++	data[0] = v;
++	v = 0;
++	if (emac->soc_data->grf_io_offset)
++		regmap_read(emac->grf, emac->soc_data->grf_io_offset, &v);
++	data[1] = v;
++	data[2] = emac->grf_io_at_probe;
++	data[3] = clk_get_rate(emac->refclk);
++	data[4] = parent && !strcmp(__clk_get_name(parent), "ext_rmii");
++	data[5] = clk_get_rate(priv->clk);
++}
++
+ static void emac_rockchip_set_mac_speed(void *priv, unsigned int speed)
+ {
+ 	struct rockchip_priv_data *emac = priv;
+@@ -70,6 +163,7 @@
+ static const struct emac_rockchip_soc_data emac_rk3188_emac_data = {
+ 	.grf_offset = 0x0a4,   .grf_mode_offset = 0,
+ 	.grf_speed_offset = 1, .need_div_macclk = 0,
++	.grf_io_offset = 0x100, .grf_io_bits = 0xf,	/* KIUI-3188, test 6 */
+ };
+ 
+ static const struct of_device_id emac_rockchip_dt_ids[] = {
+@@ -191,6 +285,28 @@
+ 		goto out_regulator_disable;
+ 	}
+ 
++	/* KIUI-3188 local patch (test 6): vendor GRF_IO_CON3 bits */
++	if (priv->soc_data->grf_io_offset) {
++		u32 after = 0;
++
++		regmap_read(priv->grf, priv->soc_data->grf_io_offset,
++			    &priv->grf_io_at_probe);
++		err = emac_rockchip_apply_vendor_io(priv, true);
++		regmap_read(priv->grf, priv->soc_data->grf_io_offset, &after);
++		dev_info(dev, "GRF_IO_CON3 %08x -> %08x (vendor RMII setting%s)\n",
++			 priv->grf_io_at_probe, after, err ? " FAILED" : "");
++		err = 0;
++	}
++	priv->emac.n_glue_stats = ARRAY_SIZE(emac_rockchip_stat_names);
++	priv->emac.glue_stat_names = emac_rockchip_stat_names;
++	priv->emac.get_glue_stats = emac_rockchip_get_stats;
++	if (priv->soc_data->grf_io_offset) {
++		priv->emac.n_glue_flags = ARRAY_SIZE(emac_rockchip_flag_names);
++		priv->emac.glue_flag_names = emac_rockchip_flag_names;
++		priv->emac.get_glue_flags = emac_rockchip_get_flags;
++		priv->emac.set_glue_flags = emac_rockchip_set_flags;
++	}
++
+ 	/* RMII interface needs always a rate of 50MHz */
+ 	err = clk_set_rate(priv->refclk, 50000000);
+ 	if (err) {
