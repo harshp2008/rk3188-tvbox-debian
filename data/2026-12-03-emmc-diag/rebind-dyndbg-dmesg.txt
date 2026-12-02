@@ -1,0 +1,1112 @@
+[  211.400894] kiui-diag: rebind start
+[  211.400887] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  211.400985] mmc0: clock 400000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  211.401450] dwmmc_rockchip 1021c000.mmc: remove slot
+[  211.409037] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  211.409294] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  211.418876] mmc0: clock 400000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  211.429075] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  211.430053] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  211.430932] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  211.433860] mmc0: req failed (CMD5): -110, retrying...
+[  211.434883] mmc0: req failed (CMD5): -110, retrying...
+[  211.435876] mmc0: req failed (CMD5): -110, retrying...
+[  211.436815] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  211.436951] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  211.437856] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  211.437950] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  211.438912] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  211.439067] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  211.439984] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  211.440178] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  211.441077] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  211.441192] mmc0: clock 400000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  211.441246] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  211.442103] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  211.442198] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  211.448858] mmc0: mmc_rescan_try_freq: trying to init card at 300000 Hz
+[  211.448896] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  211.558825] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  211.578832] mmc0: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  211.598825] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  211.600246] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  211.600308] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  211.601434] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  211.601498] mmc0: clock 300000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  211.608814] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  211.609070] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  211.618856] mmc0: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  211.628822] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  211.629977] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  211.630051] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  211.631186] mmc0: req failed (CMD5): -110, retrying...
+[  211.632328] mmc0: req failed (CMD5): -110, retrying...
+[  211.633477] mmc0: req failed (CMD5): -110, retrying...
+[  211.634592] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  211.634648] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  211.635759] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  211.635812] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  211.636934] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  211.636996] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  211.638105] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  211.638157] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  211.639275] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  211.643530] mmc0: clock 300000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  211.643577] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  211.644717] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  211.644785] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  211.648825] mmc0: mmc_rescan_try_freq: trying to init card at 200000 Hz
+[  211.648867] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  211.758817] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  211.778832] mmc0: clock 200000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  211.798813] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  211.800876] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  211.800938] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  211.802577] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  211.802641] mmc0: clock 200000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  211.808819] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  211.809167] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  211.818826] mmc0: clock 200000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  211.828828] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  211.830496] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  211.830570] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  211.832241] mmc0: req failed (CMD5): -110, retrying...
+[  211.833887] mmc0: req failed (CMD5): -110, retrying...
+[  211.835530] mmc0: req failed (CMD5): -110, retrying...
+[  211.837155] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  211.837221] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  211.838854] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  211.841632] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  211.843284] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  211.843360] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  211.844989] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  211.845044] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  211.846673] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  211.846739] mmc0: clock 200000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  211.846774] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  211.848397] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  211.848454] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  211.858813] mmc0: mmc_rescan_try_freq: trying to init card at 100000 Hz
+[  211.858864] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  211.968819] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  211.988849] mmc0: clock 100000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  212.008825] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  212.012888] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  212.012951] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  212.016177] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  212.016241] mmc0: clock 100000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  212.018818] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  212.019467] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  212.028853] mmc0: clock 100000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  212.038849] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  212.042103] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  212.042175] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  212.045424] mmc0: req failed (CMD5): -110, retrying...
+[  212.048648] mmc0: req failed (CMD5): -110, retrying...
+[  212.051885] mmc0: req failed (CMD5): -110, retrying...
+[  212.055105] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  212.055166] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  212.058382] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  212.058437] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  212.061675] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  212.061764] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  212.064980] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  212.065036] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  212.068247] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  212.068303] mmc0: clock 100000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  212.068349] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  212.071568] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  212.071656] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  212.446799] dwmmc_rockchip 1021c000.mmc: Using external DMA controller.
+[  212.446895] dwmmc_rockchip 1021c000.mmc: Version ID is 240a
+[  212.446962] dwmmc_rockchip 1021c000.mmc: DW MMC controller at irq 37,32 bit host data width,256 deep fifo
+[  212.447088] dwmmc_rockchip 1021c000.mmc: No vmmc regulator found
+[  212.447112] dwmmc_rockchip 1021c000.mmc: No vqmmc regulator found
+[  212.447130] dwmmc_rockchip 1021c000.mmc: No vqmmc2 regulator found
+[  212.447244] mmc_host mmc1: card is non-removable.
+[  212.447626] mmc1: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  212.447673] dwmmc_rockchip 1021c000.mmc: Initial signal voltage of 3.3v
+[  212.466820] mmc1: clock 400000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  212.466884] mmc_host mmc1: Bus speed (slot 0) = 31821429Hz (slot req 400000Hz, actual 397767HZ div = 40)
+[  212.488736] mmc1: mmc_rescan_try_freq: trying to init card at 400000 Hz
+[  212.488829] mmc1: clock 400000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  212.496820] mmc1: starting CMD0 arg 00000000 flags 000000c0
+[  212.497277] mmc1: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  212.506773] mmc1: clock 400000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  212.516733] mmc1: clock 400000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  212.516775] mmc1: starting CMD1 arg 00000000 flags 000000e1
+[  212.517121] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  212.526752] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  212.527102] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  212.536809] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  212.537147] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  212.556723] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  212.557066] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  212.596718] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  212.597057] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  212.666717] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  212.667055] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  212.736710] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  212.737050] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  212.806716] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  212.807053] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  212.876711] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  212.877049] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  212.946710] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  212.947046] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  213.016715] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  213.017049] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  213.086714] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  213.087054] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  213.089978] mmc0: mmc_rescan_try_freq: trying to init card at 400000 Hz
+[  213.090014] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  213.156713] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  213.157057] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  213.198823] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  213.218847] mmc0: clock 400000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  213.226713] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  213.227059] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  213.238805] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  213.239868] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  213.239929] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  213.240776] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  213.240831] mmc0: clock 400000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  213.248826] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  213.249032] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  213.258826] mmc0: clock 400000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  213.268867] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  213.269775] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  213.269867] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  213.270738] mmc0: req failed (CMD5): -110, retrying...
+[  213.271600] mmc0: req failed (CMD5): -110, retrying...
+[  213.272450] mmc0: req failed (CMD5): -110, retrying...
+[  213.273289] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  213.273357] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  213.274192] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  213.274255] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  213.275094] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  213.275146] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  213.275979] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  213.276030] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  213.276862] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  213.276915] mmc0: clock 400000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  213.276950] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  213.277790] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  213.277855] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  213.288821] mmc0: mmc_rescan_try_freq: trying to init card at 300000 Hz
+[  213.288873] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  213.296708] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  213.297050] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  213.366708] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  213.367047] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  213.398821] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  213.418827] mmc0: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  213.436715] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  213.437060] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  213.438827] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  213.440243] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  213.440319] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  213.441451] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  213.441515] mmc0: clock 300000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  213.448845] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  213.449116] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  213.458817] mmc0: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  213.468815] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  213.469953] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  213.470027] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  213.471161] mmc0: req failed (CMD5): -110, retrying...
+[  213.472290] mmc0: req failed (CMD5): -110, retrying...
+[  213.473419] mmc0: req failed (CMD5): -110, retrying...
+[  213.474526] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  213.474581] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  213.475704] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  213.475767] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  213.476878] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  213.476931] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  213.478052] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  213.478115] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  213.479231] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  213.483107] mmc0: clock 300000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  213.483152] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  213.484275] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  213.484353] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  213.488819] mmc0: mmc_rescan_try_freq: trying to init card at 200000 Hz
+[  213.488861] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  213.506715] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  213.507060] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  213.576706] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  213.577046] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  213.577106] mmc1: Card stuck being busy! __mmc_poll_for_busy
+[  213.583485] mmc1: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  213.586725] mmc1: mmc_rescan_try_freq: trying to init card at 300000 Hz
+[  213.586756] mmc1: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  213.586794] dwmmc_rockchip 1021c000.mmc: Initial signal voltage of 3.3v
+[  213.598855] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  213.606711] mmc1: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  213.606753] mmc_host mmc1: Bus speed (slot 0) = 31821429Hz (slot req 300000Hz, actual 294642HZ div = 54)
+[  213.618829] mmc0: clock 200000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  213.626713] mmc1: clock 300000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  213.636731] mmc1: starting CMD0 arg 00000000 flags 000000c0
+[  213.637256] mmc1: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  213.638849] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  213.640897] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  213.640979] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  213.642614] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  213.642671] mmc0: clock 200000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  213.646722] mmc1: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  213.648854] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  213.649203] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  213.656739] mmc1: clock 300000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  213.656777] mmc1: starting CMD1 arg 00000000 flags 000000e1
+[  213.657201] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  213.658812] mmc0: clock 200000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  213.666731] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  213.667174] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  213.668823] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  213.670486] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  213.670562] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  213.672235] mmc0: req failed (CMD5): -110, retrying...
+[  213.673881] mmc0: req failed (CMD5): -110, retrying...
+[  213.675526] mmc0: req failed (CMD5): -110, retrying...
+[  213.676719] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  213.677153] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  213.677198] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  213.679416] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  213.681059] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  213.681132] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  213.682761] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  213.682817] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  213.684456] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  213.684518] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  213.686145] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  213.686198] mmc0: clock 200000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  213.686244] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  213.687881] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  213.690550] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  213.696718] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  213.697155] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  213.698825] mmc0: mmc_rescan_try_freq: trying to init card at 100000 Hz
+[  213.698868] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  213.736733] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  213.737194] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  213.806711] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  213.807153] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  213.808848] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  213.828807] mmc0: clock 100000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  213.848815] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  213.852870] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  213.852931] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  213.856162] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  213.856229] mmc0: clock 100000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  213.858817] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  213.859453] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  213.868851] mmc0: clock 100000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  213.876722] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  213.877167] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  213.878819] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  213.882058] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  213.882143] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  213.885387] mmc0: req failed (CMD5): -110, retrying...
+[  213.888636] mmc0: req failed (CMD5): -110, retrying...
+[  213.891887] mmc0: req failed (CMD5): -110, retrying...
+[  213.895095] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  213.895155] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  213.898367] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  213.898422] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  213.901645] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  213.901731] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  213.904955] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  213.905020] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  213.908231] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  213.908287] mmc0: clock 100000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  213.908322] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  213.911550] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  213.911639] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  213.946721] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  213.947167] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  214.016714] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  214.017152] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  214.086708] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  214.087146] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  214.156713] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  214.157148] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  214.226709] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  214.227148] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  214.296708] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  214.297147] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  214.366712] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  214.367152] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  214.436711] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  214.437151] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  214.506707] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  214.507146] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  214.576708] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  214.577145] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  214.646713] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  214.647153] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  214.716708] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  214.717143] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  214.717203] mmc1: Card stuck being busy! __mmc_poll_for_busy
+[  214.723580] mmc1: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  214.726732] mmc1: mmc_rescan_try_freq: trying to init card at 200000 Hz
+[  214.726767] mmc1: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  214.726803] dwmmc_rockchip 1021c000.mmc: Initial signal voltage of 3.3v
+[  214.746717] mmc1: clock 200000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  214.746765] mmc_host mmc1: Bus speed (slot 0) = 31821429Hz (slot req 200000Hz, actual 198883HZ div = 80)
+[  214.766726] mmc1: clock 200000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  214.776723] mmc1: starting CMD0 arg 00000000 flags 000000c0
+[  214.777508] mmc1: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  214.786722] mmc1: clock 200000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  214.796717] mmc1: clock 200000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  214.796756] mmc1: starting CMD1 arg 00000000 flags 000000e1
+[  214.797372] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  214.806727] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  214.807354] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  214.816719] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  214.817346] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  214.836709] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  214.837324] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  214.876711] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  214.877329] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  214.928953] mmc0: mmc_rescan_try_freq: trying to init card at 400000 Hz
+[  214.929000] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  214.946719] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  214.947355] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  215.016710] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  215.017327] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  215.038827] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  215.058827] mmc0: clock 400000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  215.078808] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  215.079879] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  215.079941] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  215.080788] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  215.080853] mmc0: clock 400000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  215.086711] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  215.087318] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  215.088843] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  215.089037] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  215.098827] mmc0: clock 400000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  215.108818] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  215.109688] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  215.109765] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  215.110624] mmc0: req failed (CMD5): -110, retrying...
+[  215.111485] mmc0: req failed (CMD5): -110, retrying...
+[  215.112345] mmc0: req failed (CMD5): -110, retrying...
+[  215.113175] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  215.113239] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  215.114073] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  215.114134] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  215.114972] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  215.115024] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  215.115858] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  215.115910] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  215.116743] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  215.116796] mmc0: clock 400000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  215.116830] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  215.117671] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  215.117735] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  215.128872] mmc0: mmc_rescan_try_freq: trying to init card at 300000 Hz
+[  215.128909] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  215.156716] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  215.157349] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  215.226709] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  215.227329] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  215.238830] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  215.258831] mmc0: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  215.278811] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  215.280230] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  215.280292] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  215.281404] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  215.281469] mmc0: clock 300000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  215.288815] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  215.289071] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  215.296718] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  215.297349] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  215.298845] mmc0: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  215.308817] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  215.309968] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  215.310040] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  215.311175] mmc0: req failed (CMD5): -110, retrying...
+[  215.312305] mmc0: req failed (CMD5): -110, retrying...
+[  215.313433] mmc0: req failed (CMD5): -110, retrying...
+[  215.314549] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  215.314615] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  215.315727] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  215.315780] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  215.316891] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  215.316944] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  215.318065] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  215.318127] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  215.319243] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  215.322984] mmc0: clock 300000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  215.323030] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  215.324148] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  215.324226] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  215.328850] mmc0: mmc_rescan_try_freq: trying to init card at 200000 Hz
+[  215.328879] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  215.366715] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  215.367345] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  215.436709] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  215.437327] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  215.439517] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  215.458819] mmc0: clock 200000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  215.478810] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  215.480868] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  215.480926] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  215.482578] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  215.482644] mmc0: clock 200000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  215.488810] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  215.489157] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  215.498847] mmc0: clock 200000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  215.508847] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  215.510497] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  215.510570] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  215.512243] mmc0: req failed (CMD5): -110, retrying...
+[  215.513888] mmc0: req failed (CMD5): -110, retrying...
+[  215.515531] mmc0: req failed (CMD5): -110, retrying...
+[  215.517154] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  215.517222] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  215.518854] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  215.521354] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  215.523002] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  215.523067] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  215.524715] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  215.524770] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  215.526397] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  215.526451] mmc0: clock 200000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  215.526498] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  215.526746] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  215.527366] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  215.528125] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  215.528201] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  215.538819] mmc0: mmc_rescan_try_freq: trying to init card at 100000 Hz
+[  215.538873] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  215.596726] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  215.597366] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  215.648820] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  215.666734] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  215.667370] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  215.668829] mmc0: clock 100000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  215.688801] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  215.692858] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  215.692920] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  215.696133] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  215.696187] mmc0: clock 100000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  215.698807] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  215.699443] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  215.708830] mmc0: clock 100000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  215.718820] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  215.722068] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  215.722145] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  215.725379] mmc0: req failed (CMD5): -110, retrying...
+[  215.728612] mmc0: req failed (CMD5): -110, retrying...
+[  215.731855] mmc0: req failed (CMD5): -110, retrying...
+[  215.735071] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  215.735140] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  215.736730] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  215.737345] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  215.738358] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  215.738413] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  215.741639] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  215.741726] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  215.744947] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  215.745011] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  215.748231] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  215.748480] mmc0: clock 100000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  215.748522] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  215.751748] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  215.751828] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  215.806715] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  215.807350] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  215.876714] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  215.877345] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  215.877403] mmc1: Card stuck being busy! __mmc_poll_for_busy
+[  215.883782] mmc1: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  215.886728] mmc1: mmc_rescan_try_freq: trying to init card at 100000 Hz
+[  215.886758] mmc1: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  215.886796] dwmmc_rockchip 1021c000.mmc: Initial signal voltage of 3.3v
+[  215.906716] mmc1: clock 100000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  215.906766] mmc_host mmc1: Bus speed (slot 0) = 31821429Hz (slot req 100000Hz, actual 99441HZ div = 160)
+[  215.926736] mmc1: clock 100000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  215.936727] mmc1: starting CMD0 arg 00000000 flags 000000c0
+[  215.938172] mmc1: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  215.946724] mmc1: clock 100000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  215.956719] mmc1: clock 100000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  215.956757] mmc1: starting CMD1 arg 00000000 flags 000000e1
+[  215.957936] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  215.966719] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  215.967895] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  215.976735] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  215.977913] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  215.996715] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  215.997895] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  216.036714] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  216.037886] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  216.106709] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  216.107886] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  216.176712] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  216.177898] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  216.246711] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  216.247887] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  216.316719] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  216.317911] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  216.386715] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  216.387903] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  216.456714] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  216.457891] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  216.526711] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  216.527893] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  216.596708] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  216.597884] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  216.726739] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  216.727937] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  216.768985] mmc0: mmc_rescan_try_freq: trying to init card at 400000 Hz
+[  216.769027] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  216.796728] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  216.797925] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  216.866715] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  216.867901] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  216.878844] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  216.898830] mmc0: clock 400000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  216.918810] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  216.919882] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  216.919943] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  216.920791] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  216.920856] mmc0: clock 400000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  216.928811] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  216.929016] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  216.936730] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  216.937916] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  216.938849] mmc0: clock 400000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  216.948822] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  216.949685] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  216.949762] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  216.950621] mmc0: req failed (CMD5): -110, retrying...
+[  216.951483] mmc0: req failed (CMD5): -110, retrying...
+[  216.952331] mmc0: req failed (CMD5): -110, retrying...
+[  216.953170] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  216.953235] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  216.954070] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  216.954133] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  216.954971] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  216.955024] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  216.955855] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  216.955908] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  216.956740] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  216.956793] mmc0: clock 400000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  216.956826] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  216.957665] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  216.957728] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  216.968821] mmc0: mmc_rescan_try_freq: trying to init card at 300000 Hz
+[  216.968871] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  217.006713] mmc1: starting CMD1 arg 40ff8080 flags 000000e1
+[  217.007895] mmc1: req done (CMD1): 0: 40ff8080 00000000 00000000 00000000
+[  217.007962] mmc1: Card stuck being busy! __mmc_poll_for_busy
+[  217.014341] mmc1: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  217.016724] mmc1: Failed to initialize a non-removable card
+[  217.078824] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  217.098853] mmc0: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  217.118812] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  217.120230] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  217.120290] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  217.121402] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  217.121467] mmc0: clock 300000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  217.128810] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  217.129065] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  217.138848] mmc0: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  217.148821] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  217.149974] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  217.150044] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  217.151179] mmc0: req failed (CMD5): -110, retrying...
+[  217.152320] mmc0: req failed (CMD5): -110, retrying...
+[  217.153466] mmc0: req failed (CMD5): -110, retrying...
+[  217.154573] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  217.154638] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  217.155752] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  217.155805] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  217.156926] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  217.156989] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  217.158100] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  217.158152] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  217.159268] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  217.163066] mmc0: clock 300000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  217.163126] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  217.164245] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  217.164314] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  217.168896] mmc0: mmc_rescan_try_freq: trying to init card at 200000 Hz
+[  217.168926] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  217.278825] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  217.298829] mmc0: clock 200000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  217.318811] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  217.320875] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  217.320935] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  217.322574] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  217.322638] mmc0: clock 200000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  217.328873] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  217.329221] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  217.338855] mmc0: clock 200000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  217.348825] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  217.350487] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  217.350556] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  217.352230] mmc0: req failed (CMD5): -110, retrying...
+[  217.353874] mmc0: req failed (CMD5): -110, retrying...
+[  217.355517] mmc0: req failed (CMD5): -110, retrying...
+[  217.357141] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  217.357197] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  217.358847] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  217.361772] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  217.363422] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  217.363501] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  217.365128] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  217.365184] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  217.366821] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  217.366885] mmc0: clock 200000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  217.366920] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  217.368541] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  217.368605] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  217.378827] mmc0: mmc_rescan_try_freq: trying to init card at 100000 Hz
+[  217.378878] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  217.488824] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  217.508830] mmc0: clock 100000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  217.528811] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  217.532862] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  217.532925] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  217.536144] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  217.536200] mmc0: clock 100000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  217.538819] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  217.539453] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  217.548847] mmc0: clock 100000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  217.558821] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  217.562069] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  217.562148] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  217.565389] mmc0: req failed (CMD5): -110, retrying...
+[  217.568618] mmc0: req failed (CMD5): -110, retrying...
+[  217.571875] mmc0: req failed (CMD5): -110, retrying...
+[  217.575098] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  217.575157] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  217.578369] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  217.578426] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  217.581645] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  217.581727] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  217.584946] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  217.585011] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  217.588223] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  217.588278] mmc0: clock 100000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  217.588312] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  217.591544] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  217.591633] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  218.608935] mmc0: mmc_rescan_try_freq: trying to init card at 400000 Hz
+[  218.608990] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  218.718826] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  218.738830] mmc0: clock 400000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  218.758810] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  218.759881] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  218.759943] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  218.760790] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  218.760855] mmc0: clock 400000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  218.768854] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  218.769048] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  218.778827] mmc0: clock 400000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  218.788820] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  218.789686] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  218.789765] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  218.790622] mmc0: req failed (CMD5): -110, retrying...
+[  218.791481] mmc0: req failed (CMD5): -110, retrying...
+[  218.792330] mmc0: req failed (CMD5): -110, retrying...
+[  218.793169] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  218.793236] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  218.794069] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  218.794132] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  218.794971] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  218.795023] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  218.795854] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  218.795907] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  218.796739] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  218.796792] mmc0: clock 400000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  218.796825] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  218.797667] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  218.797732] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  218.808831] mmc0: mmc_rescan_try_freq: trying to init card at 300000 Hz
+[  218.808879] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  218.918819] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  218.938850] mmc0: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  218.958818] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  218.960240] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  218.960301] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  218.961415] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  218.961480] mmc0: clock 300000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  218.968811] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  218.969068] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  218.978855] mmc0: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  218.988822] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  218.989973] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  218.990039] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  218.991176] mmc0: req failed (CMD5): -110, retrying...
+[  218.992307] mmc0: req failed (CMD5): -110, retrying...
+[  218.993443] mmc0: req failed (CMD5): -110, retrying...
+[  218.994560] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  218.994624] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  218.995734] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  218.995787] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  218.996898] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  218.996950] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  218.998069] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  218.998131] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  218.999251] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  219.002913] mmc0: clock 300000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  219.002972] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  219.004100] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  219.004166] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  219.008822] mmc0: mmc_rescan_try_freq: trying to init card at 200000 Hz
+[  219.008865] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  219.118821] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  219.138849] mmc0: clock 200000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  219.158826] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  219.160892] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  219.160953] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  219.162599] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  219.162653] mmc0: clock 200000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  219.168890] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  219.169236] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  219.178829] mmc0: clock 200000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  219.188819] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  219.190481] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  219.190549] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  219.192202] mmc0: req failed (CMD5): -110, retrying...
+[  219.193864] mmc0: req failed (CMD5): -110, retrying...
+[  219.195506] mmc0: req failed (CMD5): -110, retrying...
+[  219.197131] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  219.197187] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  219.198829] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  219.202823] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  219.204505] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  219.204576] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  219.206224] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  219.206280] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  219.207906] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  219.207974] mmc0: clock 200000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  219.208010] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  219.209642] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  219.211911] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  219.218844] mmc0: mmc_rescan_try_freq: trying to init card at 100000 Hz
+[  219.218875] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  219.328824] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  219.348854] mmc0: clock 100000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  219.368813] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  219.372864] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  219.372924] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  219.376136] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  219.376190] mmc0: clock 100000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  219.378818] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  219.379456] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  219.388852] mmc0: clock 100000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  219.398825] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  219.402070] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  219.402149] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  219.405391] mmc0: req failed (CMD5): -110, retrying...
+[  219.408618] mmc0: req failed (CMD5): -110, retrying...
+[  219.411856] mmc0: req failed (CMD5): -110, retrying...
+[  219.415073] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  219.415140] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  219.418351] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  219.418408] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  219.421630] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  219.421705] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  219.424938] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  219.425003] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  219.428222] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  219.428278] mmc0: clock 100000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  219.428312] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  219.431544] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  219.431629] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  220.448955] mmc0: mmc_rescan_try_freq: trying to init card at 400000 Hz
+[  220.449012] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  220.558850] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  220.578847] mmc0: clock 400000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  220.598820] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  220.599891] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  220.599953] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  220.600802] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  220.600866] mmc0: clock 400000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  220.608823] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  220.609026] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  220.618854] mmc0: clock 400000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  220.628825] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  220.629694] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  220.629771] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  220.630627] mmc0: req failed (CMD5): -110, retrying...
+[  220.631488] mmc0: req failed (CMD5): -110, retrying...
+[  220.632346] mmc0: req failed (CMD5): -110, retrying...
+[  220.633176] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  220.633242] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  220.634076] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  220.634138] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  220.634973] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  220.635024] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  220.635856] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  220.635909] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  220.636741] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  220.636794] mmc0: clock 400000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  220.636829] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  220.637669] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  220.637734] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  220.648827] mmc0: mmc_rescan_try_freq: trying to init card at 300000 Hz
+[  220.648878] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  220.758817] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  220.778828] mmc0: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  220.798814] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  220.800231] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  220.800293] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  220.801405] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  220.801469] mmc0: clock 300000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  220.808814] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  220.809067] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  220.818852] mmc0: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  220.828824] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  220.829975] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  220.830048] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  220.831186] mmc0: req failed (CMD5): -110, retrying...
+[  220.832323] mmc0: req failed (CMD5): -110, retrying...
+[  220.833473] mmc0: req failed (CMD5): -110, retrying...
+[  220.834580] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  220.834646] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  220.835758] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  220.835810] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  220.836932] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  220.836995] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  220.838103] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  220.838156] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  220.839276] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  220.842932] mmc0: clock 300000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  220.842991] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  220.844112] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  220.844178] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  220.848852] mmc0: mmc_rescan_try_freq: trying to init card at 200000 Hz
+[  220.848882] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  220.958822] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  220.978848] mmc0: clock 200000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  220.998859] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  221.000919] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  221.000993] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  221.002621] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  221.002675] mmc0: clock 200000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  221.008831] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  221.009182] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  221.018844] mmc0: clock 200000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  221.028852] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  221.030503] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  221.030575] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  221.032244] mmc0: req failed (CMD5): -110, retrying...
+[  221.033890] mmc0: req failed (CMD5): -110, retrying...
+[  221.035533] mmc0: req failed (CMD5): -110, retrying...
+[  221.037157] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  221.037223] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  221.038854] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  221.041451] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  221.043115] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  221.043179] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  221.044822] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  221.044885] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  221.046510] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  221.046565] mmc0: clock 200000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  221.046611] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  221.048235] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  221.048291] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  221.058821] mmc0: mmc_rescan_try_freq: trying to init card at 100000 Hz
+[  221.058874] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  221.168923] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  221.188829] mmc0: clock 100000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  221.208827] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  221.212883] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  221.212954] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  221.216188] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  221.216288] mmc0: clock 100000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  221.218826] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  221.219476] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  221.228863] mmc0: clock 100000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  221.238830] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  221.242093] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  221.242167] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  221.245403] mmc0: req failed (CMD5): -110, retrying...
+[  221.248619] mmc0: req failed (CMD5): -110, retrying...
+[  221.251872] mmc0: req failed (CMD5): -110, retrying...
+[  221.255099] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  221.255162] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  221.258374] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  221.258429] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  221.261664] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  221.261750] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  221.264974] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  221.265038] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  221.268249] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  221.268304] mmc0: clock 100000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  221.268352] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  221.271573] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  221.271680] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  222.288947] mmc0: mmc_rescan_try_freq: trying to init card at 400000 Hz
+[  222.289007] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  222.398847] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  222.418848] mmc0: clock 400000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  222.438829] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  222.439904] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  222.439979] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  222.440815] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  222.440878] mmc0: clock 400000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  222.448823] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  222.449026] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  222.458857] mmc0: clock 400000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  222.468843] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  222.469701] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  222.469782] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  222.470641] mmc0: req failed (CMD5): -110, retrying...
+[  222.471493] mmc0: req failed (CMD5): -110, retrying...
+[  222.472352] mmc0: req failed (CMD5): -110, retrying...
+[  222.473185] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  222.473261] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  222.474099] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  222.474152] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  222.474983] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  222.475036] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  222.475868] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  222.475921] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  222.476752] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  222.476805] mmc0: clock 400000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  222.476850] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  222.477680] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  222.477745] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  222.488827] mmc0: mmc_rescan_try_freq: trying to init card at 300000 Hz
+[  222.488878] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  222.598824] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  222.618828] mmc0: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  222.638825] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  222.640243] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  222.640305] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  222.641427] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  222.641492] mmc0: clock 300000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  222.648818] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  222.649072] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  222.658867] mmc0: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  222.668829] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  222.669982] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  222.670056] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  222.671204] mmc0: req failed (CMD5): -110, retrying...
+[  222.672355] mmc0: req failed (CMD5): -110, retrying...
+[  222.673489] mmc0: req failed (CMD5): -110, retrying...
+[  222.674598] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  222.674653] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  222.675763] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  222.675817] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  222.676938] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  222.677000] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  222.678112] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  222.678164] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  222.679281] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  222.683432] mmc0: clock 300000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  222.683493] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  222.684614] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  222.684681] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  222.688826] mmc0: mmc_rescan_try_freq: trying to init card at 200000 Hz
+[  222.688869] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  222.798851] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  222.818857] mmc0: clock 200000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  222.838825] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  222.840893] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  222.840956] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  222.842599] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  222.842653] mmc0: clock 200000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  222.848823] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  222.849172] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  222.858856] mmc0: clock 200000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  222.868827] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  222.870492] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  222.870569] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  222.872239] mmc0: req failed (CMD5): -110, retrying...
+[  222.873885] mmc0: req failed (CMD5): -110, retrying...
+[  222.875528] mmc0: req failed (CMD5): -110, retrying...
+[  222.877152] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  222.877217] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  222.878854] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  222.881829] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  222.883497] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  222.883563] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  222.885203] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  222.885267] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  222.886891] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  222.886947] mmc0: clock 200000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  222.886994] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  222.888616] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  222.888671] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  222.898829] mmc0: mmc_rescan_try_freq: trying to init card at 100000 Hz
+[  222.898879] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  223.008856] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  223.028852] mmc0: clock 100000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  223.048816] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  223.052865] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  223.052926] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  223.056136] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  223.056191] mmc0: clock 100000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  223.058814] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  223.059448] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  223.068864] mmc0: clock 100000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  223.078845] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  223.082092] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  223.082166] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  223.085402] mmc0: req failed (CMD5): -110, retrying...
+[  223.088628] mmc0: req failed (CMD5): -110, retrying...
+[  223.091874] mmc0: req failed (CMD5): -110, retrying...
+[  223.095100] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  223.095163] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  223.098382] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  223.098437] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  223.101673] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  223.101761] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  223.104980] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  223.105037] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  223.108247] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  223.108303] mmc0: clock 100000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  223.108349] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  223.111566] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  223.111650] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  224.128986] mmc0: mmc_rescan_try_freq: trying to init card at 400000 Hz
+[  224.129028] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  224.238848] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  224.258849] mmc0: clock 400000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  224.278822] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  224.279895] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  224.279968] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  224.280804] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  224.280869] mmc0: clock 400000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  224.288822] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  224.289027] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  224.298857] mmc0: clock 400000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  224.308847] mmc0: starting CMD8 arg 000001aa flags 000002f5
+[  224.309706] mmc0: req done (CMD8): -110: 00000000 00000000 00000000 00000000
+[  224.309789] mmc0: starting CMD5 arg 00000000 flags 000002e1
+[  224.310648] mmc0: req failed (CMD5): -110, retrying...
+[  224.311500] mmc0: req failed (CMD5): -110, retrying...
+[  224.312358] mmc0: req failed (CMD5): -110, retrying...
+[  224.313187] mmc0: req done (CMD5): -110: 00000000 00000000 00000000 00000000
+[  224.313251] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  224.314092] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  224.314145] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  224.314976] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  224.315029] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  224.315862] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  224.315913] mmc0: starting CMD55 arg 00000000 flags 000000f5
+[  224.316744] mmc0: req done (CMD55): -110: 00000000 00000000 00000000 00000000
+[  224.316796] mmc0: clock 400000Hz busmode 1 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  224.316830] mmc0: starting CMD1 arg 00000000 flags 000000e1
+[  224.317669] mmc0: req done (CMD1): -110: 00000000 00000000 00000000 00000000
+[  224.317735] mmc0: clock 0Hz busmode 2 powermode 0 cs 0 Vdd 0 width 1 timing 0
+[  224.328846] mmc0: mmc_rescan_try_freq: trying to init card at 300000 Hz
+[  224.328883] mmc0: clock 0Hz busmode 2 powermode 1 cs 0 Vdd 21 width 1 timing 0
+[  224.438825] dwmmc_rockchip 10214000.mmc: Initial signal voltage of 3.3v
+[  224.458858] mmc0: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0
+[  224.478818] mmc0: starting CMD52 arg 00000c00 flags 00000195
+[  224.480235] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  224.480296] mmc0: starting CMD52 arg 80000c08 flags 00000195
+[  224.481408] mmc0: req done (CMD52): -110: 00000000 00000000 00000000 00000000
+[  224.481473] mmc0: clock 300000Hz busmode 2 powermode 2 cs 1 Vdd 21 width 1 timing 0
+[  224.488817] mmc0: starting CMD0 arg 00000000 flags 000000c0
+[  224.489073] mmc0: req done (CMD0): 0: 00000000 00000000 00000000 00000000
+[  224.498862] mmc0: clock 300000Hz busmode 2 powermode 2 cs 0 Vdd 21 width 1 timing 0

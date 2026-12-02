@@ -396,3 +396,13 @@ Debian running, root `/dev/sda`. **The eMMC card does not initialise**: `Card st
 size FAIL, boot-hash FAIL (no device), plain reboot comes back (1 ROM frame, `M0g` shows both
 eMMC clocks were gated, but M2 `CD 0`), `reboot loader` PASS. Details:
 `experiments/2026-12-03_1950_emmc-test14-on-box.md`.
+
+### 2026-12-03: test 14 eMMC init diagnosis (read-only, no flash)
+
+Pin mux is correct (GPIO0_D iomux `0xA2` = clk/cmd/rst function 2; GRF_SOC_CON0 bit 11 = data
+pins to eMMC). With dyndbg on an unbind/bind: only CMD0 and CMD1 are ever sent; the card
+answers every CMD1 with OCR `0x40ff8080` (busy bit 31 never set), so "stuck being busy" is
+the CMD1 power-up poll timing out, not DAT0. 6.18 echoes the full OCR including the 1.8 V bit
+(`0x40ff8080`); the vendor kernel narrowed it to 3.3 V (`0x40300000`). Test 15 candidate:
+CMD1 with the 3.3 V window (+ longer timeout), not a pin-mux change. A manual CMD1 probe that
+would confirm it was not run. Details: `experiments/2026-12-03_2015_emmc-init-diagnosis.md`.
