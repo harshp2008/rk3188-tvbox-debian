@@ -1,6 +1,69 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 6 — current image (built 2026-12-02, NOT yet tried on the box)
+## Test 7 — current image (built 2026-12-02, NOT yet tried on the box)
+
+| | |
+|---|---|
+| file to flash | `out/test7/plan-b/boot-planB-uart2.img` (console on uart2, the CN1 header) |
+| sha256 | `8f3a5a032a38c440703a8e799ea09ee885ebbb0a23ab892003ce7ac384789b01` |
+| Rockchip id (header id field) | `476fd663c028d1430cfd4fa096f7196b9436a093` |
+| kernel | `6.18.66-kiui-test7`, zImage 6,386,456 B + DTB 24,556 B (DTB = test 6 + the CPU AXI bus syscon, an SRAM pool, two EMAC properties); image 16,777,216 B = the whole `boot` partition |
+| where | `boot` partition: **offset 0x8000, size 0x8000** sectors (512 B) |
+| rollback (softer) | `out/test6/plan-b/boot-planB-uart2.img`, sha256 `544ac057d6253db4d17262be4d66934318b2beb7fc063fed337153ac05592a47` (what the box runs now) |
+| rollback (vendor) | `out/plan-b/ORIGINAL-boot.img`, sha256 `c43cb88a832ed3d0e0623c1388eefbce7d52610f0f2df5aa2688d74f1b8ab856` |
+
+Before flashing, do section 0 of `docs/test7-plan.md` on the running test-6
+system. After it boots: the rest of `docs/test7-plan.md`. Other consoles,
+only if uart2 stays silent: `out/test7/plan-b/boot-planB-uart{1,3,0}.img`
+(hashes in `out/SHA256SUMS`). Check on the laptop first:
+
+```bash
+python3 tools/rkimg.py verify-android out/test7/plan-b/boot-planB-uart2.img
+```
+
+It must print `OK … rockchip id 476fd663c028d1430cfd4fa096f7196b9436a093`.
+
+**Write** (box in loader mode: hold reset while powering on; `lsusb` shows
+`2207:310b`; only the commands `r`, `w`, `b`):
+
+```bash
+rkflashtool r 0x8000 0x8000 > build/pre-test7-boot.img
+```
+
+```bash
+sha256sum build/pre-test7-boot.img
+```
+
+It must be the test-6 image, `544ac057…2a47`. If it is not, stop and keep the file.
+
+```bash
+rkflashtool w 0x8000 0x8000 < out/test7/plan-b/boot-planB-uart2.img
+```
+
+```bash
+rkflashtool r 0x8000 0x8000 > build/rb-test7-after.img
+```
+
+```bash
+sha256sum build/rb-test7-after.img out/test7/plan-b/boot-planB-uart2.img
+```
+
+Both must be `8f3a5a03…9b01`. Start the serial capture, then:
+
+```bash
+rkflashtool b
+```
+
+**Rollback to test 6**: the same three steps with
+`out/test6/plan-b/boot-planB-uart2.img` (read-back must be `544ac057…2a47`),
+then `rkflashtool b`. To the vendor system: `out/plan-b/ORIGINAL-boot.img`
+(read-back `c43cb88a…b856`).
+
+Every test-7 change is a run-time switch (`docs/test7-plan.md`); with
+`ethtool --set-priv-flags end0 vendor-qos off` the Ethernet path is the
+test-6 one except for the counters and the shared post function.
+
+## Test 6 (built 2026-12-02; runs on the box now)
 
 | | |
 |---|---|

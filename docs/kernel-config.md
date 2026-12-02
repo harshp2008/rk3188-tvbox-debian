@@ -216,3 +216,19 @@ Config changes against test 5: the name, `KUSER_HELPERS`, `POWER_RESET` +
 | patch 0009 `net-arc-emac-tx-status-counters-length-stats-tx-bounce` | `ethtool -S`: every TX BD status bit (also CRLS and the retry field, which upstream ignores), completed TX/RX frames by length, TX buffer alignment / 1 KiB crossings, live EMAC registers; private flag `tx-bounce` (copy each TX frame to a fresh 64-byte-aligned buffer); dynamic-debug lines for frames ≥ 1000 B | the box's ~1100-byte TCP segments never arrive while small frames do, and test 4 showed TX errors 0: the counters show what the MAC reported per size; `tx-bounce` separates a DMA/buffer fault from a wire fault at run time |
 | patch 0010 `net-emac-rockchip-vendor-grf-io-con3-and-glue-stats` | RK3188: GRF_IO_CON3 (GRF + 0x100) bits 3:0 set at probe, as the vendor (`rk30_vmac_register_set`: `|= 0x000f000f`); private flag `vendor-io-con3` switches it at run time; `ethtool -S` shows GRF_SOC_CON1, GRF_IO_CON3 (now and at probe), the MAC clock rate and whether its parent is `ext_rmii`, hclk | the one register difference between vendor and mainline MAC setup; bit meaning ASSUMED (pad/IO setting); A/B on the box decides |
 | patch 0011 `clk-rk3188-vendor-restart-sequence` | restart: clear GRF_SOC_CON0 bit 12 (boot-ROM remap), APLL/CPLL/GPLL slow mode (`CRU_MODE_CON = 0x33030000`), then **GLB_SRST_SND** (0xeca8); one `rk3188 restart:` line with the registers; `clk_rk3188.restart_mode` (sysfs) selects 0 mainline / 1 vendor (default) / 2 PLLs slow + FST / 3 remap clear + PLLs slow + FST | tests 4 and 5: after `reboot`, the loader prints `RK310B` in a loop. Vendor `rk30_arch_reset` (disassembled) does exactly the sequence above; mainline RK3288 also puts its PLLs in slow mode before reset. Which part matters: NOT known; the mode knob lets one box session find out. |
+
+## Test 7 additions (2026-12-02): Ethernet TX FIFO underflow
+
+Evidence: box test 6 (user report): ~6 % of TX frames > 1280 B end with UFLO,
+frames <= 1280 B never; `tx-bounce` changed nothing. Vendor kernel
+(`data/images/kernel.img`) disassembled: `rk30_map_io` programs the CPU AXI
+bus QoS. Resolved config: `kernel/config-6.18.66-kiui-test7`. Config change
+against test 6: **only the name**. Two new local patches (0012, 0013, after
+0001–0011). Record: `docs/experiments/2026-12-02_1158_eth-tx-underflow-test7.md`.
+
+| item | change | evidence / reason |
+|---|---|---|
+| `LOCALVERSION` | `-kiui-test7` | build name |
+| patch 0012 `net-arc-emac-uflo-resend-sram-tx-length-stats-pollrate` | one post function for xmit and re-send; private flags `tx-retry` (re-post a UFLO-only frame, max 3 times, under the TX lock) and `tx-sram` (copy TX frames into 16 SRAM slots, at most 15 in flight); counters `tx_uflo_*`, `tx_retry_ok`, `tx_sram_*`, `tx_err_len_min/max`, `tx_ok_len_max`; `arc_emac.pollrate` (0 = hclk MHz) | `tx-retry` hides the loss if the cause stays; `tx-sram` takes DDR out of the TX DMA path (if UFLO disappears, DDR/NoC latency is the cause). EMAC access to SRAM is NOT proven. |
+| patch 0013 `net-emac-rockchip-vendor-cpu-axi-qos` | at probe: QoS priority PERI = 0xa, DMAC/CPU0/CPU1R/CPU1W = 0, memory scheduler +0x14 = 0x3f (vendor values); private flag `vendor-qos` (default on; off = values read at probe); params `emac_rockchip.qos_peri`, `qos_cpu`, `msch_readlatency` (-1 = leave); live QoS registers in `ethtool -S` | vendor `rk30_map_io` writes exactly these at 0x10128000 + 0x1000/0x2000/0x2080/0x2100/0x4000 (+0x8) and +0x14; mainline never sets a QoS priority. GPU/LCDC QoS deliberately not touched (power domains). That QoS causes UFLO: NOT proven. |
+| DT | `syscon@10128000` (size 0x5000, ends at rk3xxx.dtsi's `qos_gpu`), SRAM partition `emac-tx-sram@1000` (0x6000, `pool`), `&emac { kiui,cpu-axi-bus; kiui,tx-sram; }` | used only by the two patches; no effect without them |
