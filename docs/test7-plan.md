@@ -60,5 +60,30 @@ after over the USB link; prints the UFLO share). What matters is the box
 | E (only if UFLO > 0 in A) | `ethtool --set-priv-flags end0 tx-retry on` | `tx_uflo_lost` about 0 |
 | F (optional) | `ethtool --set-priv-flags end0 tx-sram on` | curiosity: can the EMAC read SRAM; switch it off if traffic stops |
 
+### Results (2026-12-02, `docs/experiments/2026-12-02_1320_test7-box-validation.md`)
+
+A: 0 UFLO (20 MB); A-big: 0 UFLO (200 MB, also with the USB stick busy);
+B: 8.25 % with vendor-qos off. E and F not needed. Remaining: about 9 % of
+the box's large frames are lost *after* the MAC (TCP retransmits, ping
+1400 B 9.8 % vs 56 B 1.1 %), so box TX is still slow.
+
+### Still to run (need sysfs writes on the box, the laptop's guard refuses them)
+
+D at 120 KB, from a root shell on the box:
+```bash
+echo 120 > /sys/block/sda/queue/max_sectors_kb
+```
+then a 4 GiB read (`python3 box-usb-read.py /dev/sda 3 4`), `dmesg | tail`;
+only if clean, one 2 GiB file write on `/` and delete it; always end with:
+```bash
+echo 32 > /sys/block/sda/queue/max_sectors_kb
+```
+E (reboot): plain `reboot`; then for each `restart_mode` 0, 2, 3 (1 is the
+default; there is no 4): `echo N > /sys/module/clk_rk3188/parameters/restart_mode; reboot`;
+finally `reboot loader` and `lsusb | grep 2207` on the laptop.
+
+Next after that: the post-MAC loss. Laptop on a cable to the router (or
+another wired host) to remove Wi-Fi from the path; swap cable / router port.
+
 Several flags at once: `ethtool --set-priv-flags end0 vendor-qos on tx-retry on`.
 Send back: the serial log, `dmesg`, `diag qos`, and the before/after files per run.

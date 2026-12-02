@@ -1,0 +1,1 @@
+usb read 1073741824 bytes from /dev/sda at 2 GiB in 56.1 s, 19.1 MB/s

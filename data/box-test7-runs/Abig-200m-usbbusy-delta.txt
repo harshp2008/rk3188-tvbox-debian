@@ -1,0 +1,9 @@
+tx_bd_uflo                  0 ->        0  delta 0
+tx_ok_gt1280           245448 ->   393865  delta 148417
+tx_err_gt1280               0 ->        0  delta 0
+tx_err_le1280               0 ->        0  delta 0
+tx_timeout_restarts         0 ->        0  delta 0
+stall_restarts              0 ->        0  delta 0
+tx_uflo_lost                0 ->        0  delta 0
+tx_uflo_retried             0 ->        0  delta 0
+UFLO share of frames > 1280 B: 0.00 %

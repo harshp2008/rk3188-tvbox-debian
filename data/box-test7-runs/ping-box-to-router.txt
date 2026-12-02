@@ -1,0 +1,2 @@
+3000 packets transmitted, 562 received, 81.2667% packet loss, time 54377ms
+rtt min/avg/max/mdev = 0.820/1.121/3.704/0.173 ms

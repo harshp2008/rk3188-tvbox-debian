@@ -1,0 +1,8 @@
+[ 1915.499129] rockchip_emac 10204000.ethernet end0: AXI QoS vendor: PERI priority 4 -> a, CPU0 0, msch +0x14 3f
+[ 1915.499199] rockchip_emac 10204000.ethernet end0: private flags now 0x18 (tx-bounce off, tx-retry off, tx-sram off)
+     qos_peri_prio: 10
+     qos_cpu0_prio: 0
+     qos_cpu1r_prio: 0
+     qos_cpu1w_prio: 0
+     msch_readlatency: 63
+vendor-qos    : on

@@ -168,7 +168,7 @@ unknown; the test-5 watchdog is what saved it.
 - [x] Session 3: check C (full vendor QoS) twice: 0 UFLO; V1 (CPU 0, PERI 4) 0.72 %, V2 (PERI F, CPU loader) 0.97 %; registers restored. Test-7 defaults already = C: no rebuild.
 
 ### To do
-- [ ] Harsh: flash test 7 as built (defaults = check C) and run docs/test7-plan.md (order revised in session 3).
+- [x] Harsh flashed test 7; validation on the box: `docs/experiments/2026-12-02_1320_test7-box-validation.md` (0 UFLO in 314,498 frames; 8.25 % with vendor-qos off). New open item there: ~9 % post-MAC loss of large frames; the earlier "ssh-limited" explanation of the TX time was wrong.
 - [ ] Later: move the QoS setting out of the EMAC glue (it is SoC-wide: a boot-time QoS init or a DT-driven driver) once test 7 confirms it.
 - [ ] Unproven: CPU-side cost of CPU priority 0; behaviour with heavy USB traffic and long transfers; EMAC DMA access to SRAM (`tx-sram`, now only a curiosity); meaning of msch +0x14; the cause of the run-A TX hang.
 

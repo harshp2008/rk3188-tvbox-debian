@@ -1,0 +1,4 @@
+32
+120
+usb read 4294967296 bytes from /dev/sda at 3 GiB in 206.4 s, 20.8 MB/s
+new error lines: 0

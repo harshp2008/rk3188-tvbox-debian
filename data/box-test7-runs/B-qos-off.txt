@@ -1,0 +1,5 @@
+[ 1817.077607] rockchip_emac 10204000.ethernet end0: AXI QoS as at probe: PERI priority a -> 4, CPU0 8, msch +0x14 3f
+[ 1817.077678] rockchip_emac 10204000.ethernet end0: private flags now 0x8 (tx-bounce off, tx-retry off, tx-sram off)
+     qos_peri_prio: 4
+     qos_cpu0_prio: 8
+     qos_cpu1r_prio: 15

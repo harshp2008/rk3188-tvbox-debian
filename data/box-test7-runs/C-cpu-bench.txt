@@ -1,0 +1,19 @@
+vendor-qos on (PERI 10, CPU1R 0)
+loop 10.701 s  memcpy 8x64MiB 3.927 s (137 MB/s)
+loop 10.725 s  memcpy 8x64MiB 3.500 s (153 MB/s)
+loop 11.179 s  memcpy 8x64MiB 3.899 s (138 MB/s)
+vendor-qos off (PERI 4, CPU1R 15)
+loop 9.719 s  memcpy 8x64MiB 3.523 s (152 MB/s)
+loop 9.709 s  memcpy 8x64MiB 3.486 s (154 MB/s)
+loop 10.515 s  memcpy 8x64MiB 3.932 s (137 MB/s)
+vendor-qos on (PERI 10, CPU1R 0)
+loop 10.495 s  memcpy 8x64MiB 3.961 s (136 MB/s)
+loop 9.712 s  memcpy 8x64MiB 3.516 s (153 MB/s)
+loop 10.787 s  memcpy 8x64MiB 3.915 s (137 MB/s)
+vendor-qos off (PERI 4, CPU1R 15)
+loop 9.890 s  memcpy 8x64MiB 3.527 s (152 MB/s)
+loop 9.706 s  memcpy 8x64MiB 3.500 s (153 MB/s)
+loop 10.995 s  memcpy 8x64MiB 3.917 s (137 MB/s)
+vendor-qos    : on
+     qos_peri_prio: 10
+     qos_cpu1r_prio: 0
