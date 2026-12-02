@@ -10,6 +10,11 @@
 #   diag eth        Ethernet only
 #   diag usb        USB only
 #   diag sys        clocks, GPIOs, regulators, pinmux only
+#   diag boot       reboot path: remap bit, PMU boot flags, PLL modes (test 6)
+#
+# Test 6: also runs from Debian (PATH=/run/rk3188/bin:$PATH diag ...; init
+# copies the kit there). The Ethernet interface is eth0 in the initramfs and
+# end0 in Debian; DIAG_IF overrides the guess.
 #
 # Capture it with the serial log running; docs/live-poke-table.md says how
 # to read each value and what to try next.
@@ -21,6 +26,7 @@
 
 GRF=0x20008000
 CRU=0x20000000
+PMU=0x20004000
 GPIO0=0x2000a000
 GPIO3=0x20080000
 EMAC=0x10204000
@@ -29,6 +35,11 @@ OTG=0x10180000
 DBG=${DIAG_DEBUGFS:-/sys/kernel/debug}
 # test hook (tests/test_debugkit.py): where the platform devices are
 PLAT=${DIAG_SYSFS:-/sys}/bus/platform/devices
+# test 6: eth0 (initramfs) or end0 (Debian)
+if [ -n "$DIAG_IF" ]; then ETH=$DIAG_IF
+elif [ -e /sys/class/net/end0 ]; then ETH=end0
+else ETH=eth0
+fi
 
 hex() { printf '0x%08x' "$(($1))"; }
 # read a 32-bit register (devmem ADDR WIDTH = read; never a third argument);
@@ -66,17 +77,22 @@ head_info() {
 eth() {
 	sect "ETHERNET: link state (kernel view)"
 	for f in operstate carrier speed duplex; do
-		printf '  eth0 %-10s %s\n' "$f" "$(cat /sys/class/net/eth0/$f 2>/dev/null || echo '-')"
+		printf '  %s %-10s %s\n' "$ETH" "$f" "$(cat /sys/class/net/$ETH/$f 2>/dev/null || echo '-')"
 	done
-	ip -s link show eth0 2>/dev/null | sed 's/^/  /'
-	dmesg | grep -i -E 'rockchip_emac|eth0|phy|mdio|link is' | tail -n 8 | sed 's/^/  /'
+	ip -s -s link show "$ETH" 2>/dev/null | sed 's/^/  /'
+	dmesg | grep -i -E 'rockchip_emac|eth0|end0|phy|mdio|link is|GRF_IO_CON3' | tail -n 10 | sed 's/^/  /'
+	if command -v ethtool >/dev/null; then
+		sect "ETHERNET: driver counters (ethtool -S, test 6) and private flags"
+		ethtool -S "$ETH" 2>&1 | sed 's/^/  /'
+		ethtool --show-priv-flags "$ETH" 2>&1 | sed 's/^/  /'
+	fi
 
 	sect "ETHERNET: PHY registers (mii dump, read only)"
-	if ! ip link show eth0 2>/dev/null | grep -q '[<,]UP[,>]'; then
-		echo "  eth0 is administratively DOWN: the driver refuses MII ioctls then."
-		echo "  (diag does not change it; run 'ip link set eth0 up' and diag again)"
+	if ! ip link show "$ETH" 2>/dev/null | grep -q '[<,]UP[,>]'; then
+		echo "  $ETH is administratively DOWN: the driver refuses MII ioctls then."
+		echo "  (diag does not change it; run 'ip link set $ETH up' and diag again)"
 	elif command -v mii >/dev/null; then
-		mii -i eth0 dump 2>&1 | sed 's/^/  /'
+		mii -i "$ETH" dump 2>&1 | sed 's/^/  /'
 		echo "  (RTL8201F page 7 is NOT read here: it needs a page-select write; see 'mii page7')"
 	else
 		echo "  mii tool missing"
@@ -152,6 +168,8 @@ dwc2_regs() { # NAME BASE
 	echo "  ($n GRXSTSP 0x020 is a FIFO pop: never read)"
 	show "$n GRXFSIZ" $((b + 0x024)) ""
 	show "$n GNPTXFSIZ" $((b + 0x028)) ""
+	show "$n HPTXFSIZ" $((b + 0x100)) "host periodic TX FIFO: depth<<16 | start"
+	show "$n GDFIFOCFG" $((b + 0x05c)) "EPInfo base <<16 | total FIFO words"
 	show "$n GSNPSID" $((b + 0x040)) "expect 0x4f54xxxx"
 	show "$n GHWCFG1" $((b + 0x044)) ""
 	show "$n GHWCFG2" $((b + 0x048)) "bits2:0 op mode, bits7:6 HS PHY type (1=UTMI)"
@@ -264,13 +282,28 @@ sys() {
 	catf $DBG/regulator/regulator_summary | sed 's/^/  /'
 }
 
+# test 6: the registers the restart path (kernel patch 0011) reads or writes
+boot() {
+	sect "BOOT/REBOOT: remap, loader boot flag, PLL modes (read only)"
+	show GRF_SOC_CON0 $((GRF + 0xa0)) "bit12 = boot-ROM remap of the internal SRAM (vendor clears it before reset)"
+	[ "$V" != ERR ] && echo "      remap(bit12)=$(bit "$V" 12)"
+	show PMU_SYS_REG0 $((PMU + 0x40)) "loader boot flag: 0x5242c301 = USB download (reboot loader), 0x5242c300 = normal"
+	show PMU_SYS_REG1 $((PMU + 0x44)) "vendor kernel boot mode (6 = reboot)"
+	show PMU_SYS_REG2 $((PMU + 0x48)) ""
+	show PMU_SYS_REG3 $((PMU + 0x4c)) ""
+	show CRU_MODE_CON $((CRU + 0x40)) "PLL modes, 2 bits each: APLL 1:0, DPLL 5:4, CPLL 9:8, GPLL 13:12 (0 slow, 1 normal)"
+	[ "$V" != ERR ] && echo "      APLL=$(bits "$V" 0 2) DPLL=$(bits "$V" 4 2) CPLL=$(bits "$V" 8 2) GPLL=$(bits "$V" 12 2)"
+	catf /sys/module/clk_rk3188/parameters/restart_mode | sed 's/^/  restart_mode /'
+}
+
 head_info
 case "${1:-all}" in
 	eth) eth ;;
 	usb) usb ;;
 	sys) sys ;;
-	all) eth; usb; sys ;;
-	*) echo "usage: diag [eth|usb|sys|all]"; exit 2 ;;
+	boot) boot ;;
+	all) eth; usb; sys; boot ;;
+	*) echo "usage: diag [eth|usb|sys|boot|all]"; exit 2 ;;
 esac
 echo
 echo "===== diag done (read only; nothing was changed)"

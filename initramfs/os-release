@@ -1,6 +1,6 @@
 NAME="RK3188 test initramfs"
 ID=rk3188-test
-VERSION="test5 (2026-12-01)"
-PRETTY_NAME="RK3188 KIUI-3188 TEST 5 build - busybox initramfs - not a product"
-VARIANT="test build (Debian-capable kernel: time32 syscalls, systemd options, nftables; live debug kit: diag, mii, devmem): USB gadget usb0 192.168.7.2, Ethernet, USB host rebinds up to 180 s, 32 KiB USB request cap, e2fsck before mount, then switch_root to LABEL=rootfs on /dev/sda (Debian; second stage once if needed) or a busybox shell"
-HOME_URL="file://<repo>/docs/first-boot-checklist.md"
+VERSION="test6 (2026-12-02)"
+PRETTY_NAME="RK3188 KIUI-3188 TEST 6 build - busybox initramfs - not a product"
+VARIANT="test build (Debian-capable kernel: time32 syscalls, systemd options, nftables, kuser helpers, reboot-mode; live debug kit: diag, mii, devmem, kuser-check, also in Debian under /run/rk3188/bin): USB gadget usb0 192.168.7.2, Ethernet, USB host rebinds up to 180 s, 32 KiB USB request cap, e2fsck before mount, then switch_root to LABEL=rootfs on /dev/sda (Debian; second stage once if needed) or a busybox shell"
+HOME_URL="file://<repo>/docs/test6-plan.md"

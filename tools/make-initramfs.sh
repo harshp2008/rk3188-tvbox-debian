@@ -17,6 +17,9 @@ sh -n "$REPO/initramfs/diag"
 "$REPO/tools/build-debugkit.sh"
 MII=$REPO/build/debugkit/mii
 [ -x "$MII" ] || { echo "mii tool missing"; exit 1; }
+# test 6: kuser helper check (same build script)
+KUSER=$REPO/build/debugkit/kuser-check
+[ -x "$KUSER" ] || { echo "kuser-check missing"; exit 1; }
 # test 5: Debian's e2fsck + its libraries (root fs check before mounting)
 E2FSCK_LIST=$IRFS/e2fsck.list
 "$REPO/tools/initramfs-e2fsck.sh" > "$E2FSCK_LIST"
@@ -35,6 +38,7 @@ E2FSCK_LIST=$IRFS/e2fsck.list
   echo "file /etc/os-release $REPO/initramfs/os-release 644 0 0"
   echo "file /bin/diag $REPO/initramfs/diag 755 0 0"
   echo "file /bin/mii $MII 755 0 0"
+  echo "file /bin/kuser-check $KUSER 755 0 0"
   cat "$E2FSCK_LIST"
   # one symlink per applet, from busybox's own list (busybox.links)
   sort -u "$BBOBJ/busybox.links" | while read -r p; do

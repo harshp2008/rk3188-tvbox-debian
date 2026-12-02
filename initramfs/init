@@ -1,5 +1,5 @@
 #!/bin/sh
-# /init of the RK3188 test-5 initramfs (busybox ash).
+# /init of the RK3188 test-6 initramfs (busybox ash).
 # Built and checked on the laptop only. It never touches the box's internal
 # eMMC (that controller is disabled in the DT) or the SD card. The ONLY device
 # it may write to is the Debian root filesystem on the USB pen drive: an ext4
@@ -20,7 +20,9 @@
 #      drive's requests at 32 KiB (test 5 safety net); e2fsck -p it while it
 #      is NOT mounted (test 5); mount it read-only
 #   6. if /sbin/init is missing: debootstrap --second-stage ONCE (long!)
-#   7. switch_root to /sbin/init (systemd) - or a busybox shell on failure
+#   7. switch_root to /sbin/init (systemd) - or a busybox shell on failure;
+#      the debug kit (busybox, devmem, mii, diag, kuser-check) is copied to
+#      /run/rk3188/bin first, so Debian has it too (test 6, RAM only)
 #
 # Getting a shell instead (the init stays interruptible):
 #   - press ENTER on the serial console during any "[init] ... ENTER" window, or
@@ -500,6 +502,22 @@ finish_image() {
 	return 0
 }
 
+# Test 6: hand the debug kit to Debian in /run (tmpfs, moved into Debian by
+# switch_to_debian; nothing is written to the pen drive). Debian has no
+# devmem and no mii; the box test plan uses
+#   PATH=/run/rk3188/bin:$PATH diag eth      (and mii, devmem, kuser-check)
+tools_for_debian() {
+	b=/run/rk3188/bin
+	mkdir -p "$b" || return 0
+	for t in busybox diag mii kuser-check; do
+		cp "/bin/$t" "$b/$t" 2>/dev/null
+	done
+	for a in devmem ash; do
+		ln -sf busybox "$b/$a" 2>/dev/null
+	done
+	say "debug kit for Debian: $b ($(ls "$b" 2>/dev/null | tr '\n' ' '))"
+}
+
 switch_to_debian() {
 	say "switching to $ROOTDEV:/sbin/init ($(readlink "$R/sbin/init" 2>/dev/null || echo file))"
 	say "press ENTER within 3 s to stay in the initramfs instead"
@@ -518,6 +536,7 @@ switch_to_debian() {
 	# 115200-baud console line costs ~7 ms with interrupts off; under
 	# network load warnings printed there fed the EMAC RX stalls (test 3).
 	echo "4 4 1 7" > /proc/sys/kernel/printk
+	tools_for_debian
 	for d in dev proc sys run; do
 		[ -d "$R/$d" ] && mount --move "/$d" "$R/$d"
 	done
