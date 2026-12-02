@@ -1,6 +1,69 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 5 — current image (built 2026-12-01 late night, NOT yet tried on the box)
+## Test 6 — current image (built 2026-12-02, NOT yet tried on the box)
+
+| | |
+|---|---|
+| file to flash | `out/test6/plan-b/boot-planB-uart2.img` (console on uart2, the CN1 header) |
+| sha256 | `544ac057d6253db4d17262be4d66934318b2beb7fc063fed337153ac05592a47` |
+| Rockchip id (header id field) | `ede939608826f8628eeab57560fd2c57100f12e0` |
+| kernel | `6.18.66-kiui-test6`, zImage 6,384,384 B + DTB 24,309 B (DTB = test 5 + the reboot-mode modes); image 16,777,216 B = the whole `boot` partition |
+| where | `boot` partition: **offset 0x8000, size 0x8000** sectors (512 B) |
+| rollback file | `out/plan-b/ORIGINAL-boot.img`, sha256 `c43cb88a832ed3d0e0623c1388eefbce7d52610f0f2df5aa2688d74f1b8ab856` (vendor Android boot) |
+| softer rollback | `out/test5/plan-b/boot-planB-uart2.img`, sha256 `b9c67381c4510170e19e50a39c44da9190b1db123e8c9b3a9e05979cb35d3175` (what the box runs now) |
+
+Before flashing, do step 0 of `docs/test6-plan.md` on the running test-5
+system (two read-only commands). After it boots: the rest of
+`docs/test6-plan.md`. Other consoles, only if uart2 stays silent:
+`out/test6/plan-b/boot-planB-uart{1,3,0}.img` (hashes in `out/SHA256SUMS`).
+Check on the laptop first:
+
+```bash
+python3 tools/rkimg.py verify-android out/test6/plan-b/boot-planB-uart2.img
+```
+
+It must print `OK … rockchip id ede939608826f8628eeab57560fd2c57100f12e0`.
+
+**Write** (box in loader mode: hold reset while powering on; `lsusb` shows
+`2207:310b`; only the commands `r`, `w`, `b`):
+
+```bash
+rkflashtool r 0x8000 0x8000 > build/pre-test6-boot.img
+```
+
+```bash
+sha256sum build/pre-test6-boot.img
+```
+
+It must be the test-5 image, `b9c67381…3175`. If it is not, stop and keep the file.
+
+```bash
+rkflashtool w 0x8000 0x8000 < out/test6/plan-b/boot-planB-uart2.img
+```
+
+```bash
+rkflashtool r 0x8000 0x8000 > build/rb-test6-after.img
+```
+
+```bash
+sha256sum build/rb-test6-after.img out/test6/plan-b/boot-planB-uart2.img
+```
+
+Both must be `544ac057…2a47`. Start the serial capture, then:
+
+```bash
+rkflashtool b
+```
+
+**Rollback**: write `out/test5/plan-b/boot-planB-uart2.img` (read-back
+`b9c67381…3175`) or `out/plan-b/ORIGINAL-boot.img` (read-back
+`c43cb88a…b856`) the same way, then `rkflashtool b`.
+
+The pen drive: these steps never write it. Same as test 5 (e2fsck -p before
+mounting, 32 KiB request cap in sysfs); new: the initramfs copies its debug
+kit into `/run/rk3188/bin` (RAM) before starting Debian.
+
+## Test 5 (built 2026-12-01 late night; ran on the box: `data/serial-test7-test5kernel-uart2.log`)
 
 | | |
 |---|---|

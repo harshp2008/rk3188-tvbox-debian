@@ -195,3 +195,24 @@ are three new local patches (applied after 0001–0003 by
 Kept from test 4: `phy-supply` on the host PHY (its side effect is fixed by
 0005; the probe-order idea itself did not cure the boot debounce failure:
 dwc2 probed at 2.9 s after the PMIC and still failed at 6.3 s).
+
+## Test 6 additions (2026-12-02): follow-up to the test-5 box run
+
+Source of the evidence: `data/serial-test7-test5kernel-uart2.log` and the
+user's report of the test-5 run; the vendor kernel (`data/images/kernel.img`,
+disassembled again). Resolved config: `kernel/config-6.18.66-kiui-test6`.
+Config changes against test 5: the name, `KUSER_HELPERS`, `POWER_RESET` +
+`SYSCON_REBOOT_MODE` (+ `REBOOT_MODE`, selected). Five new local patches
+(0007–0011, applied after 0001–0006). DT: the PMU reboot-mode modes.
+
+| item | change | evidence / reason |
+|---|---|---|
+| `LOCALVERSION` | `-kiui-test6` | build name |
+| `KUSER_HELPERS` | **on** (Kconfig default, Debian's own kernels) | allnoconfig had it off; on the box something read `0xffff0ffc` (`__kuser_helper_version`) and got SIGSEGV (`CONFIG_KUSER_HELPERS disabled at 0xffff0ffc`) around the unattended-upgrades failure. Known readers of that address include Go's 64-bit atomics on linux/arm (from memory, not checked here). That it is the unattended-upgrades cause: NOT proven (the process name is in the box's dmesg). Checked in QEMU with `initramfs/kuser-check`. |
+| `POWER_RESET`, `SYSCON_REBOOT_MODE` | on | `reboot loader`: the vendor kernel's `rk30_arch_reset` writes `0x5242c301` to PMU + 0x40 for "loader"/"bootloader"; rk3xxx.dtsi already describes that register as a `syscon-reboot-mode` node, but its driver was not built. Whether the 2013 loader reads it: NOT proven. |
+| DT `&pmu { reboot-mode }` | `mode-bootloader` = BOOT_BL_DOWNLOAD (0x5242c301, as the vendor); `mode-recovery` removed (it would boot Android's recovery from the internal flash) | vendor binary; mainline maps "bootloader" to fastboot (0x...09), not known to this loader |
+| patch 0007 `usb-dwc2-host-fifo-reset-default-runtime-layout` | rockchip host FIFO sizes 0 = **hardware reset values** (292/256/256 on the box); the sum must leave one word per host channel (EPInfo); `dwc2.rk_host_fifo=rx,np,p` (sysfs, read at the next probe) picks another layout; a second info line prints GHWCFG3, GDFIFOCFG, GRXFSIZ, GNPTXFSIZ, HPTXFSIZ | test 5: `host FIFOs 512+128+256 exceed 824 words, using reset values` — the vendor layout never fitted. The vendor's `dwc_otg_core_host_init` writes its constants **unchecked** (disassembly: `mov r1,#512; str r1,[r3,#0x24]` …), i.e. 72 words past the end of the 824-word FIFO. Test 5 ran the reset layout with 0 I/O errors (cap on). Default unchanged against test 5; the knob is for the cap-less test. |
+| patch 0008 `phy-rockchip-usb-silent-probe-deferral` | `dev_err_probe()` for `failed to create PHY` | the line at 0.31 s is the deliberate deferral from `phy-supply` (test 4); the retry succeeds (USB up at ~4 s). Harmless; now silent (reason in `devices_deferred`). |
+| patch 0009 `net-arc-emac-tx-status-counters-length-stats-tx-bounce` | `ethtool -S`: every TX BD status bit (also CRLS and the retry field, which upstream ignores), completed TX/RX frames by length, TX buffer alignment / 1 KiB crossings, live EMAC registers; private flag `tx-bounce` (copy each TX frame to a fresh 64-byte-aligned buffer); dynamic-debug lines for frames ≥ 1000 B | the box's ~1100-byte TCP segments never arrive while small frames do, and test 4 showed TX errors 0: the counters show what the MAC reported per size; `tx-bounce` separates a DMA/buffer fault from a wire fault at run time |
+| patch 0010 `net-emac-rockchip-vendor-grf-io-con3-and-glue-stats` | RK3188: GRF_IO_CON3 (GRF + 0x100) bits 3:0 set at probe, as the vendor (`rk30_vmac_register_set`: `|= 0x000f000f`); private flag `vendor-io-con3` switches it at run time; `ethtool -S` shows GRF_SOC_CON1, GRF_IO_CON3 (now and at probe), the MAC clock rate and whether its parent is `ext_rmii`, hclk | the one register difference between vendor and mainline MAC setup; bit meaning ASSUMED (pad/IO setting); A/B on the box decides |
+| patch 0011 `clk-rk3188-vendor-restart-sequence` | restart: clear GRF_SOC_CON0 bit 12 (boot-ROM remap), APLL/CPLL/GPLL slow mode (`CRU_MODE_CON = 0x33030000`), then **GLB_SRST_SND** (0xeca8); one `rk3188 restart:` line with the registers; `clk_rk3188.restart_mode` (sysfs) selects 0 mainline / 1 vendor (default) / 2 PLLs slow + FST / 3 remap clear + PLLs slow + FST | tests 4 and 5: after `reboot`, the loader prints `RK310B` in a loop. Vendor `rk30_arch_reset` (disassembled) does exactly the sequence above; mainline RK3288 also puts its PLLs in slow mode before reset. Which part matters: NOT known; the mode knob lets one box session find out. |
