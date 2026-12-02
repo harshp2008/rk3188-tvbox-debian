@@ -1,0 +1,26 @@
+== e2fsck -f -n (full check, no changes)
+e2fsck 1.47.2 (1-Jan-2025)
+Pass 1: Checking inodes, blocks, and sizes
+Pass 2: Checking directory structure
+Pass 3: Checking directory connectivity
+Pass 4: Checking reference counts
+Pass 5: Checking group summary information
+emmcroot: 14401/292608 files (0.1% non-contiguous), 198564/1169664 blocks
+exit 0
+TARGET        SOURCE          FSTYPE OPTIONS
+/mnt/emmcroot /dev/mmcblk1p10 ext4   ro,noatime,stripe=1024
+entries: A 14391, B 14392; regular files A 11458 (646821895 bytes)
+xattrs on A: 13 entries carry xattrs (system.posix_acl_access, system.posix_acl_default, user.crtime_usec, user.random-seed-creditable)
+hard-link groups: A 2, B 2, identical: True
+only in A (0):
+only in B (1):
+  + etc/fstab.pendrive-orig
+differing (7):
+  ~ etc ['mtime'] {'mtime': (1796137375785763062, 1796245562037019779)}
+  ~ etc/fstab ['mtime', 'sha256', 'size'] {'mtime': (1796109493000000000, 1796245562037019779), 'sha256': ('35398ec699d56765834db53422afea9caa0a6e5d540f2e4ac2da49c15f0a1a10', '23f98aa88cbe48be6ee86dcef64c0e633034ace51d83d684d97564c8f3953e82'), 'size': (328, 489)}
+  ~ mnt/emmcroot ['mtime'] {'mtime': (1796130970390000115, 1796245543898722667)}
+  ~ run ['mtime'] {'mtime': (1796245597013480372, 1796245477651344692)}
+  ~ sys ['mtime'] {'mtime': (1796245478924841078, 3260000000)}
+  ~ var/lib/systemd/timesync/clock ['mtime'] {'mtime': (1796245601782556692, 1796245535024100000)}
+  ~ var/log/journal/83c19ff7809a425b826e14b766331e42/system.journal ['mtime', 'sha256'] {'mtime': (1796245600782748750, 1796245478281299721), 'sha256': ('0c4fa228355451187292d68bf4beaac5697c6f9d5ede076776d5ee4f27252cd5', 'aa7f709888d076ca180b0cf283cff376adf97672f1e56e9735f0072cc10dd492')}
+compare seconds 113

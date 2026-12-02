@@ -492,3 +492,13 @@ discard/write-zeroes 0; boot hash via p3 and whole disk `a1bc6498…0d99`; plain
 `CD 0`) and `reboot loader` PASS. Write refusal (after the user approved the `dd` in the command guard):
 misc with ro flag → EPERM; misc after `blockdev --setrw` → EIO (`request op 1 at sector 16384 refused`);
 whole-disk sector 0 → EIO; misc and sector 0 unchanged. PASS. Details: `experiments/2026-12-04_0000_emmc-test16-on-box.md`.
+
+### 2026-12-03: `emmcroot` formatted and the root copied (first eMMC write)
+
+On test 16, root still the pen drive. `mkfs.ext4 -L emmcroot -m 2 -E stride=128,stripe_width=1024,
+lazy_itable_init=0,lazy_journal_init=0,nodiscard` on `mmcblk1p10` (UUID `b7edd070…`), then `cp -ax /.`
+(rsync is not installed; installing it would change the pen drive): 72 s, 623 MiB. The copy's fstab uses
+`LABEL=emmcroot` with `noatime,commit=60`. `e2fsck -f` clean; full tree compare (sha256 of all 11,458
+files, metadata, xattrs/ACLs, hard links): only fstab plus volatile journal/clock differ. All other
+eMMC ranges = backup; no mmc errors. Next: initramfs tries eMMC first, pen-drive fallback and override
+file (test 17, not built). Details: `experiments/2026-12-04_0100_emmcroot-format-copy.md`.
