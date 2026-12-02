@@ -144,7 +144,7 @@ ethtool -S <laptop-lan-if> | grep -i -E 'crc|fcs|align|symbol|rx_err|length'
 Before and after the sweep. Growing CRC errors = the frames arrive damaged
 on the wire. On a Wi-Fi laptop this number is not visible; if you can, plug
 the box straight into the laptop's Ethernet port for this one test (static
-addresses, e.g. `ip addr add 10.99.0.1/24 dev <laptop-lan-if>` on the
+addresses, e.g. `sudo ip addr add 10.99.0.1/24 dev <laptop-lan-if>` on the
 laptop and `ip addr add 10.99.0.2/24 dev end0` on the box).
 
 ### 3c. Two A/B experiments **[changes, at run time only]**
@@ -183,8 +183,9 @@ On the box, 60 s:
 ip -s -s link show end0 | grep -A1 RX; timeout 60 tcpdump -ni end0 -e 'not ip and not ip6 and not arp' 2>/dev/null | awk '{print $2, $3, $4, $5, $6}' | sort | uniq -c | sort -rn | head; ip -s -s link show end0 | grep -A1 RX
 ```
 
-(`apt install tcpdump` first if it is missing; apt's downloads are mostly
-received frames, which work.) If the number of captured frames is close to
+(`apt install tcpdump` first if it is missing; apt's downloads are
+received frames, which may work since only the box's large frames are
+known to fail; if apt hangs, skip 3d.) If the number of captured frames is close to
 the growth of "dropped", the drops are LAN frames of protocols Linux does
 not handle here (LLDP, STP, IEEE 1905 from a mesh router, Realtek switch
 frames …): harmless.
