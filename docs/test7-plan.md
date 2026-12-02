@@ -299,3 +299,11 @@ then count ROM frames after `S5` (more than 24 = progress). Switch:
 2026-12-03: test 11 flashed (read-back test 10 `bb5bcbb3…d4ad` before, `443838ba…1b79`
 after), boots, Debian running. The loader's own `rkflashtool b` warm reset went
 through the ROM after 1 frame (SRX). Next: plain `reboot` on test 11.
+
+### 2026-12-03: test 11 plain `reboot`: works
+
+M2 `CD 1` (CMD0 pre-idle accepted), M3 CTYPE 0, then `S5`, **1** ROM frame,
+`DDR Version … SRX`, loader, Linux test 11; Debian running, no power cut.
+Soft reboot is fixed by the eMMC de-init. Optional next: repeat a few times;
+then, one switch at a time, check whether `restart_cpus_off=0` or `restart_mode=0`
+still work with the eMMC de-init. Details: `experiments/2026-12-03_0005_reboot-test11-works.md`.

@@ -1,0 +1,47 @@
+# Experiment: test 11 plain `reboot`: the box comes back by itself
+
+**Result: soft reboot works.** With the eMMC de-initialised before the reset
+(patch 0017: CMD0 `0xF0F0F0F0` + 1-bit + RST_n/PWREN pulse), followed by the
+CPU 1–3 power-off and the vendor loader's SRAM reset (DDR self-refresh, PLLs slow,
+SND), the boot ROM loaded the loader **on its first attempt**: **1** `RK310B`
+frame after `S5`, then `DDR Version … In / SRX`, the loader, and Linux
+`6.18.66-kiui-test11`. No power cut (no `0x00`/`0xFF` bytes in the sequence),
+Debian `running`, 4 CPUs.
+
+| | |
+|---|---|
+| Date | 2026-12-03, ≈ 00:05–00:07 IST |
+| Kernel | `6.18.66-kiui-test11` (flashed at 00:04), `restart_mode` 4, `restart_cpus_off` 1, `restart_emmc_reset` 1 |
+| Command | `systemctl reboot` over ssh |
+| Serial | `data/serial-test16-test11kernel-uart2.log`, reboot section from byte 44,103 (recorder still running) |
+| Revert point | `5ccfcb6`; prompt's named point `b0d0b5a` |
+
+## Log, in order
+
+| line | value |
+|---|---|
+| M0 | `CTRL 00000010 PWREN 00000001 CLKENA 00000001 CTYPE 00010000 STATUS 00008906 RINTSTS 00000000 RST_n 00000001` (card clock on, so M1 skipped) |
+| M2 | `CMD0 arg f0f0f0f0 (GO_PRE_IDLE): start taken yes, RINTSTS 00000004 (CD 1, HLE 0) after 1 ms, STATUS 00008906` |
+| M3 | `CTYPE 00000000 BLKSIZ 512 BYTCNT 512 INTMASK 00000000` |
+| M4 / M5 | PWREN/RST_n low 5 ms (read 0/0), then 1/1, CTYPE 0 |
+| P1–P3 | CPUs 1–3 `remove_cpu -> 0`, `PMU_PWRDN_CON 0000000e` |
+| A, G1–G4 | as in test 10 |
+| after G4 | `S5` + **1 × `\xd2RK310B\xd2`** + `DDR Version 1.04 20130517 / In / SRX / DDR3 / …` → `Boot ver: 2013-11-21#1.28` → `start_linux=====72066` → `Starting kernel...@0x60408000` → `Linux version 6.18.66-kiui-test11` |
+| box | ssh back; `uptime` 0 min; `systemctl is-system-running` = `running`; `nproc` 4 |
+
+## Cause, in one line
+
+After the vendor loader boots Linux, the eMMC is left in 8-bit mode. Linux never
+touches it (node disabled), and on a warm reset the boot ROM cannot read the IDB
+from a card in that state. It needs the eMMC returned to its reset state, which is
+what the vendor loader does before its own reset (FlashBoot 0xe148). With that
+missing, SND stopped the ROM after 24 attempts and FST left it retrying forever.
+
+## What is and is not isolated
+
+* Proven: test 11 (eMMC de-init + CPUs off + loader SRAM reset) comes back; the
+  same box with the eMMC pulse alone (live test, test 10) did not.
+* Not isolated: whether CMD0 pre-idle alone suffices, and whether the CPU
+  power-off and the DDR self-refresh are still needed. The switches allow that
+  without a flash (`restart_cpus_off`, `restart_mode`), one variable per reboot.
+* One run only; repeat runs will show whether it is reliable.
