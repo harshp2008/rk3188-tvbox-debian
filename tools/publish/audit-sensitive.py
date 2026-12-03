@@ -34,6 +34,9 @@ PATTERNS = {
     "email": (rb"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}\b", False),
 }
 HARMLESS_MACS = {b"00:00:00:00:00:00", b"ff:ff:ff:ff:ff:ff"}
+# the placeholders tools/publish/filter.py puts in (not personal data)
+PLACEHOLDERS = (b"XXXXXXXXXX", b"android-0000000000000000", b"example-ssid", b"<home>", b"<repo>",
+                b"<vendor-backup")
 
 
 def classify_ip(cat, s):
@@ -87,11 +90,15 @@ def main():
             big.extend((int(size), x) for x in paths[sha])
         if a.skip_binary and b"\0" in data:
             continue
+        if paths[sha] <= {"tools/publish/audit-sensitive.py"}:
+            continue   # its own search patterns
         for k, r in rx.items():
             for m in r.finditer(data):
                 s = m.group(0)
                 is_fatal = pats[k][1]
                 if k == "mac" and s.lower() in HARMLESS_MACS:
+                    continue
+                if any(x in s for x in PLACEHOLDERS):
                     continue
                 if is_fatal is None:
                     is_fatal = classify_ip(k, s)
