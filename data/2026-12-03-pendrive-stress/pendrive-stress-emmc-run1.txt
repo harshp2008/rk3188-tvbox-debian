@@ -1,0 +1,10 @@
+device /dev/mmcblk1p10 (mmcblk1), 4.46 GiB, max_sectors_kb 4096, start 13:02:36
+seq 1MiB O_DIRECT        4096.0 MiB in  251.4 s =  16.3 MiB/s  reads   4096  lat med 51.7 ms p99 71.9 ms max 361 ms  failed 0  kernel events 0  scsi ioerr +- iotmo +-  disk reads +4098
+rand 4KiB O_DIRECT         78.1 MiB in   14.8 s =   5.3 MiB/s  reads  20000  lat med 0.6 ms p99 1.2 ms max 20 ms  failed 0  kernel events 0  scsi ioerr +- iotmo +-  disk reads +20000
+rand 1MiB O_DIRECT       2000.0 MiB in  105.6 s =  18.9 MiB/s  reads   2000  lat med 51.7 ms p99 71.7 ms max 73 ms  failed 0  kernel events 0  scsi ioerr +- iotmo +-  disk reads +2000
+seq again (1st GiB)      1024.0 MiB in   65.9 s =  15.5 MiB/s  reads   1024  lat med 51.8 ms p99 72.4 ms max 74 ms  failed 0  kernel events 0  scsi ioerr +- iotmo +-  disk reads +1024
+CRC compare first GiB: 1021 of 1024 MiB blocks identical
+seq buffered @2GiB       1024.0 MiB in   46.8 s =  21.9 MiB/s  kernel events 0
+end 13:10:41
+[    1.276605] mmc1: kiui-cmd1: query phase: fixed arg 40300000 (core asked 00000000), timeout 1000 ms, period 1000 us
+[    1.376554] mmc1: kiui-cmd1: init phase: fixed arg 40300000 (core asked 40300000), timeout 1000 ms, period 1000 us

@@ -1,0 +1,112 @@
+#!/usr/bin/perl
+# rk3188-tty-hangup [TTY]   (default ttyGS0)
+#
+# End every session on a USB gadget console quickly; run from
+# rk3188-ttyGS0-hangup.service just before serial-getty@ttyGS0 stops.
+#
+# Two kernel facts make the plain systemd stop slow on ttyGS0 (u_serial)
+# while the laptop does not have /dev/ttyACM0 open:
+#  1. On SIGHUP, bash/readline call tcsetattr(TCSADRAIN): that waits for the
+#     gadget TX queue, which nobody drains -> bash hangs in set_termios and
+#     ignores SIGTERM: systemd's 90 s stop timeout, then SIGKILL.
+#  2. The LAST close of ttyGS0 waits up to GS_CLOSE_TIMEOUT (15 s) for the
+#     same queue; u_serial has no flush_buffer, so TCOFLUSH cannot empty it.
+#     In an exiting process that wait cannot be interrupted, and a session
+#     leader's exit (bash) vhangups the tty, which does that last close.
+#     Also PID 1's tty reset when the getty stops. Each costs 15 s.
+# Neither wait happens once the gadget is disconnected (port_usb == NULL).
+# So, at SHUTDOWN (systemctl is-system-running = stopping): soft-disconnect
+# the UDC first (USB network and console go away; they would anyway), then
+# SIGHUP / SIGKILL. Otherwise (a getty restart; USB stays up): hold our own
+# fd on the tty (then bash and login are not the last closer), SIGHUP the
+# tty's processes, SIGKILL what is left after 0.5 s, wait for every other
+# holder (login) to go, then close our fd with an alarm armed: the alarm
+# interrupts u_serial's 15 s wait (interruptible in a live process).
+# docs/experiments/2026-12-04_1300_gadget-console-and-pendrive-resets.md
+use strict;
+use warnings;
+use Fcntl;
+use Time::HiRes qw(time sleep alarm);
+
+$| = 1;
+my $tty = shift // 'ttyGS0';
+die "bad tty name\n" unless $tty =~ /^tty[A-Za-z0-9]+$/;
+my $dev = "/dev/$tty";
+my $t0 = time;
+sub ms { sprintf '%d ms', (time - $t0) * 1000 }
+
+# processes (other than us) with $dev open, and those with it as ctty
+sub holders {
+    my @p;
+    for my $d (glob '/proc/[0-9]*/fd') {
+        my ($pid) = $d =~ m{/proc/(\d+)/};
+        next if $pid == $$;
+        opendir(my $h, $d) or next;
+        for (readdir $h) {
+            my $l = readlink "$d/$_";
+            if (defined $l && $l eq $dev) { push @p, $pid; last }
+        }
+        closedir $h;
+    }
+    return @p;
+}
+sub ctty_procs { my @p = `pgrep -t $tty`; chomp @p; return @p }
+sub wait_until { my ($cond, $secs) = @_; my $end = time + $secs;
+    while (time < $end) { return 1 if $cond->(); sleep 0.1 } return $cond->() }
+
+# At shutdown: disconnect every configfs gadget's UDC (soft disconnect: the
+# pull-up goes off, the functions are disabled, u_serial drops its queue).
+my $state = `systemctl is-system-running 2>/dev/null` // '';
+chomp $state;
+if ($state eq 'stopping') {
+    for my $f (glob '/sys/kernel/config/usb_gadget/*/UDC') {
+        open(my $u, '<', $f) or next;
+        my $udc = <$u> // ''; close $u; chomp $udc;
+        next unless $udc =~ /^[\w.:-]+$/;
+        my $sc = "/sys/class/udc/$udc/soft_connect";
+        my $ok = open(my $w, '>>', $sc);
+        $ok &&= print {$w} "disconnect\n";
+        $ok &&= close $w;
+        if ($ok) {
+            print "$tty: shutdown: USB device $udc soft-disconnected after ", ms(), "\n";
+        } else {
+            print "$tty: shutdown: soft-disconnect of $udc failed ($!)\n";
+        }
+    }
+}
+
+# The open waits for the tty lock, which a concurrent close holds for up to
+# 15 s (e.g. login's vhangup right after a getty start): give it 0.5 s.
+my $hold;
+{
+    local $SIG{ALRM} = sub { };
+    alarm 0.5;
+    sysopen($hold, $dev, O_RDWR | O_NONBLOCK | O_NOCTTY)
+        or do { print "$tty: open failed ($!); killing without holding it\n"; undef $hold };
+    alarm 0;
+}
+my $outq = '';
+if ($hold) { my $q = pack('i', 0); $outq = unpack('i', $q) if ioctl($hold, 0x5411, $q) }  # TIOCOUTQ
+
+my @c = ctty_procs();
+if (!@c && !grep { 1 } holders()) { print "$tty: no session\n"; }
+else {
+    kill 'HUP', @c if @c;
+    my $clean = wait_until(sub { !ctty_procs() }, 0.5);
+    my @k = ctty_procs();
+    kill 'KILL', @k if @k;
+    wait_until(sub { !holders() }, 2);              # login exits after its shell
+    my @h = holders();
+    if (@h) { kill 'TERM', @h; wait_until(sub { !holders() }, 1); @h = holders(); kill 'KILL', @h if @h }
+    printf "%s: session ended (%s; outq %s; SIGHUP %d, SIGKILL %d%s) after %s\n", $tty,
+        $clean ? 'exited on SIGHUP' : 'needed SIGKILL', $outq eq '' ? '?' : $outq,
+        scalar @c, scalar @k, @h ? ", forced " . scalar(@h) . " holder(s)" : '', ms();
+}
+if ($hold) {
+    local $SIG{ALRM} = sub { };                      # interrupt u_serial's close wait
+    alarm 0.3;
+    close $hold;
+    alarm 0;
+}
+print "$tty: done after ", ms(), "\n";
+exit 0;

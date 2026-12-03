@@ -646,3 +646,22 @@ without a backup, re-wrote test 20 over itself, flashed the first-test profile a
 read-only, plain reboot and `reboot loader` OK, eMMC identical before and after its reboots.
 Box: test 20, eMMC root, protected areas unchanged. New `tools/publish/publish-sync.sh`.
 Details: `experiments/2026-12-04_1200_toolkit-on-box.md`, `toolkit-real-runs.md`.
+
+## 2026-12-03: ttyGS0 shutdown stall fixed (no kernel change); pen drive resets explained
+
+Box on test 20 throughout, eMMC root, pen drive plugged in, nothing flashed; only `emmcroot` written.
+**A (PASS):** the stall was two waits on the USB gadget's undrained TX queue (laptop not reading
+ttyACM0): bash hangs in `tcsetattr(TCSADRAIN)` after SIGHUP (90 s stop timeout), and u_serial's last
+close waits 15 s (inside the exiting bash's vhangup; no `flush_buffer`). Every shutdown with a live
+ttyGS0 session had that 15 s (≈ 21 s total). Fix: `rk3188-ttyGS0-hangup.service` (stopped before the
+getty; at shutdown soft-disconnects the UDC, then SIGHUP/SIGKILL; script `rk3188-tty-hangup`) +
+getty drop-in (`TimeoutStopSec=10s`) + `session-.scope.d` ordering; in `rootfs/overlay/`, installed
+with `tools/box-install-ttygs0-stop.sh`. No session killed by hand: shutdown 4.5–6.8 s, `reboot` →
+reset 7–12 s, ssh back 43–52 s, 1 ROM frame and M2 `CD 1` on all 5 final runs (3 plain incl. one with
+ttyACM0 held open, 2 `reboot loader`: 2207:310b in 9.9 / 12.9 s). Not on the pen drive's rescue root.
+**B:** 22 resets in 78 boots with the drive since the 32 KiB cap (journal), mostly within ms of
+attach; read-only stress ≈ 12 GiB / 381k requests: 2 resets, 0 failed reads, CRCs identical; eMMC
+same load 0 events. Cap active (`max_sectors_kb` 32), no over-current. Drive/USB 2.0 path behind the
+FE1.1s + dwc2, not load or data. Next: a plain USB 2.0 stick in the same socket (no build); test 21
+(dwc2 halt-reason logging) only if that still resets, not built.
+Details: `experiments/2026-12-04_1300_gadget-console-and-pendrive-resets.md`.

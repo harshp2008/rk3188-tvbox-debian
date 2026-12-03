@@ -1,0 +1,4 @@
+device /dev/sda (sda), 28.65 GiB, max_sectors_kb 32, start 13:10:49
+seq 1MiB O_DIRECT        4096.0 MiB in  219.4 s =  18.7 MiB/s  reads   4096  lat med 45.0 ms p99 47.1 ms max 60 ms  failed 0  kernel events 0  scsi ioerr +0 iotmo +0  disk reads +131072
+end 13:16:16
+ 13:16:17 up 25 min,  3 users,  load average: 2.29, 2.06, 1.55

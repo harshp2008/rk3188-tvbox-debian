@@ -76,8 +76,9 @@ tree() {
 		done
 		chown -R 0:0 "$TREE/etc/hostname" "$TREE/etc/hosts" "$TREE/etc/fstab" \
 			"$TREE/etc/systemd/network" "$TREE/etc/ssh" "$TREE/etc/systemd/system" \
-			"$TREE/etc/systemd/journald.conf.d" "$TREE/usr/local/sbin/rk3188-firstboot"
-		chmod 755 "$TREE/usr/local/sbin/rk3188-firstboot"
+			"$TREE/etc/systemd/journald.conf.d" "$TREE/usr/local/sbin/rk3188-firstboot" \
+			"$TREE/usr/local/sbin/rk3188-tty-hangup"
+		chmod 755 "$TREE/usr/local/sbin/rk3188-firstboot" "$TREE/usr/local/sbin/rk3188-tty-hangup"
 		chmod 644 "$TREE/etc/ssh/sshd_config.d/10-rk3188.conf"
 		echo "$BUILD_DATE" > "$TREE/etc/rk3188-build-date"
 		# a placeholder resolv.conf until systemd-resolved takes over

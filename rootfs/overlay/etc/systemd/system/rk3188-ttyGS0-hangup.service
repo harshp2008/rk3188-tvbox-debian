@@ -1,0 +1,20 @@
+# RK3188 box: when serial-getty@ttyGS0 stops, end the session on ttyGS0
+# first, without leaving bash or login waiting on the undrained gadget queue
+# (details in /usr/local/sbin/rk3188-tty-hangup).
+# The bash there ignores SIGTERM and can hang in tcsetattr(TCSADRAIN) on a
+# gadget TX queue nobody reads (laptop's ttyACM0 closed): without this a
+# reboot waits for the 90 s stop timeout. No tty here on purpose.
+# See serial-getty@ttyGS0.service.d/20-rk3188-stop-session.conf.
+[Unit]
+Description=End the USB console (ttyGS0) session before its getty stops
+PartOf=serial-getty@ttyGS0.service
+After=serial-getty@ttyGS0.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/true
+ExecStop=/usr/local/sbin/rk3188-tty-hangup ttyGS0
+TimeoutStopSec=10s
+StandardInput=null
+StandardOutput=journal

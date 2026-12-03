@@ -35,6 +35,7 @@ matter, grouped by problem, so you do not have to read all of them.
 | `reboot loader`, OTG USB reset | patches `0011`, `0019` |
 | last piece: the CMD0 "done" bit was eaten by dw_mmc's interrupt handler; controller interrupts off before CMD0 | patches `0026`, `0027`, `experiments/2026-12-04_0800_test19-cd0-diagnosis.md`, `…_0900_test19-variants-and-test20.md`, `…_1000_test20-on-box.md` |
 | live tests that ruled other causes out | `experiments/2026-12-02_2115_…`, `…_2125_…`, `…_2132_…`, `…_2215_…`, `…_2330_…` |
+| slow shutdowns (90 s / 15 s) from the USB console session on ttyGS0; helper unit soft-disconnects the gadget first | `rootfs/overlay/…/rk3188-ttyGS0-hangup.service`, `rk3188-tty-hangup`, `tools/box-install-ttygs0-stop.sh`, `experiments/2026-12-04_1300_gadget-console-and-pendrive-resets.md` |
 
 ## eMMC: read-only first, then a Debian root on it
 
@@ -53,6 +54,7 @@ matter, grouped by problem, so you do not have to read all of them.
 |---|---|
 | host port enumeration, PHY soft control, dwc2 FIFO layout, 32 KiB request cap | patches `0001`, `0002`, `0004`, `0005`, `0007`, `0008`; `experiments/2026-12-01_2038_usb-eth-fsck-fixes.md`, `experiments/2026-12-02_1053_eth-reboot-test5-followup.md` |
 | pen drive (USB stick) root | `pen-drive-setup.md` |
+| pen drive USB resets after the cap: evidence, stress (pen vs eMMC), next step | `experiments/2026-12-04_1300_gadget-console-and-pendrive-resets.md` |
 
 ## Board facts, kernel config, formats
 

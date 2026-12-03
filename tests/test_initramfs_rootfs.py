@@ -92,6 +92,33 @@ class TestRootfsOverlay(unittest.TestCase):
                 self.assertNotIn("PRIVATE KEY", t, p)
                 self.assertNotRegex(t, r"chpasswd|usermod -p|passwd [a-z]+ *<", p)
 
+    def test_ttygs0_stop(self):
+        # 2026-12-03: the ttyGS0 autologin session stalled reboots (90 s stop
+        # timeout; 15 s u_serial close waits). Helper unit + drop-ins + script.
+        sysd = ("rootfs", "overlay", "etc", "systemd", "system")
+        dropin = read(*sysd, "serial-getty@ttyGS0.service.d", "20-rk3188-stop-session.conf")
+        self.assertRegex(dropin, r"(?m)^Wants=rk3188-ttyGS0-hangup\.service$")
+        self.assertRegex(dropin, r"(?m)^TimeoutStopSec=10s$")
+        self.assertNotRegex(dropin, r"(?m)^ExecStop")      # would run on the stuck tty
+        unit = read(*sysd, "rk3188-ttyGS0-hangup.service")
+        for line in ("PartOf=serial-getty@ttyGS0.service", "After=serial-getty@ttyGS0.service",
+                     "Type=oneshot", "RemainAfterExit=yes", "StandardInput=null",
+                     "ExecStop=/usr/local/sbin/rk3188-tty-hangup ttyGS0"):
+            self.assertRegex(unit, r"(?m)^" + re.escape(line) + r"$")
+        self.assertNotRegex(unit, r"(?m)^(TTYPath|StandardInput=tty)")
+        scope = read(*sysd, "session-.scope.d", "20-rk3188-ttyGS0-order.conf")
+        self.assertRegex(scope, r"(?m)^Before=rk3188-ttyGS0-hangup\.service$")
+        sb = os.path.join(self.OV, "usr", "local", "sbin", "rk3188-tty-hangup")
+        self.assertTrue(os.stat(sb).st_mode & stat.S_IXUSR)
+        t = read("rootfs", "overlay", "usr", "local", "sbin", "rk3188-tty-hangup")
+        self.assertTrue(t.startswith("#!/usr/bin/perl\n"))
+        self.assertIn("is-system-running", t)
+        self.assertIn('"disconnect\\n"', t)                # only at shutdown
+        self.assertIn("O_NOCTTY", t)
+        self.assertNotIn('"connect\\n"', t)
+        b = read("tools", "build-rootfs.sh")
+        self.assertIn('chmod 755 "$TREE/usr/local/sbin/rk3188-firstboot" "$TREE/usr/local/sbin/rk3188-tty-hangup"', b)
+
     def test_firstboot(self):
         fb = os.path.join(self.OV, "usr", "local", "sbin", "rk3188-firstboot")
         self.assertTrue(os.stat(fb).st_mode & stat.S_IXUSR)
