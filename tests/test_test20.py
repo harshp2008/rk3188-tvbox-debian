@@ -88,8 +88,9 @@ class TestConfig(unittest.TestCase):
 class TestVersions(unittest.TestCase):
     def test_names(self):
         o = read("initramfs", "os-release")
-        self.assertIn('VERSION="test20', o)
-        self.assertIn('CONFIG_LOCALVERSION="-kiui-test20"', read("kernel", "rk3188-kiui.config"))
+        # test 21 renames the build (config change only, patches as test 20)
+        self.assertGreaterEqual(int(re.search(r'VERSION="test(\d+)', o).group(1)), 20)
+        self.assertRegex(read("kernel", "rk3188-kiui.config"), r'CONFIG_LOCALVERSION="-kiui-test(2\d)"')
 
 
 @unittest.skipUnless(os.path.isdir(T20), "out/test20 not built yet")

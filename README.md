@@ -145,7 +145,7 @@ cp local.env.example local.env          # put YOUR box's MAC in it (optional)
 PROFILE=firsttest tools/build-all.sh    # fetch (pinned), build, compare with reference hashes
 tools/safe/doctor.py --serial-log stock-boot.log     # box in loader mode
 tools/safe/emmc-backup.py --via loader              # read twice, must match
-tools/safe/flash-boot.py --backup backups/emmc-… out/test20-firsttest/plan-b/boot-planB-uart2.img
+tools/safe/flash-boot.py --backup backups/emmc-… out/test21-firsttest/plan-b/boot-planB-uart2.img
 rkflashtool b
 ```
 

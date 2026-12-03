@@ -7,7 +7,7 @@
 #   tools/publish/fresh-clone-check.sh [SOURCE]   # default: build/publish/clean
 # Work folder: build/publish/freshclone (must not exist); log on stdout.
 # BOARD_MAC (+ HOME_URL) in the env add a third build: with this project's box
-# values it must give the flashed test 20 hashes.
+# values it must give the flashed test 21 hashes.
 set -euo pipefail
 cd "$(dirname "$0")/../.."
 SRC=${1:-$PWD/build/publish/clean}
@@ -27,7 +27,7 @@ echo "== 1. public build (no local.env)"
 echo "== 2. first-test profile"
 "${E[@]}" PROFILE=firsttest NO_FETCH=1 tools/build-all.sh 2>&1 | grep -E 'MATCH|DIFFERENT|equal|differ|rror' || true
 if [ -n "${BOARD_MAC:-}" ]; then
-  echo "== 3. with the box MAC from the environment (expect the flashed test 20)"
+  echo "== 3. with the box MAC from the environment (expect the flashed test 21)"
   "${E[@]}" BOARD_MAC="$BOARD_MAC" HOME_URL="${HOME_URL:-}" NO_FETCH=1 tools/build-all.sh 2>&1 | grep -E 'MATCH|DIFFERENT|equal|differ|rror' || true
 fi
 echo "== 4. tests"

@@ -665,3 +665,20 @@ same load 0 events. Cap active (`max_sectors_kb` 32), no over-current. Drive/USB
 FE1.1s + dwc2, not load or data. Next: a plain USB 2.0 stick in the same socket (no build); test 21
 (dwc2 halt-reason logging) only if that still resets, not built.
 Details: `experiments/2026-12-04_1300_gadget-console-and-pendrive-resets.md`.
+
+## Test 21 = test 20 + TUN and policy routing; Tailscale on the box (2026-12-03)
+
+Config only: `NET_CORE`, `TUN`, `IP_ADVANCED_ROUTER`, `IP_MULTIPLE_TABLES`, `IPV6_MULTIPLE_TABLES` (test 20 had
+no `/dev/net/tun` and no `ip rule`); no new patch, DTBs identical, 329 tests OK. Image
+`out/test21/plan-b/boot-planB-uart2.img`, sha256 `f3ef7b019464482df61411823115c1dc39270e422aa0b7ef002709451d8956e6`,
+Rockchip id `d5ba6bf9996a9498de6e7bd5c9ac689982f18196`. Flashed with the flasher (before `6bba3d04…`, after
+`f3ef7b01…`). Tailscale 1.106.3 armhf from pkgs.tailscale.com (key `2596A99E…957F5868`, `Signed-By=`),
+`--accept-dns=false --netfilter-mode=off`, no Tailscale SSH / routes / exit node. Two drop-ins:
+`TS_DEBUG_MAX_QUEUES=1` (tailscaled crash-looped: rx queues not in sysfs with `CONFIG_RPS` off) and
+`Type=exec` (boot waited 3.7 s for it: userspace 16.6–17.5 s → 10.4–12.0 s). nftables: ssh on `tailscale0`
+only from tailnet ranges; no inbound UDP; LAN 22 open, 80/8080 dropped. ssh over the tailnet works (direct).
+5 plain reboots, `reboot loader` (12.2 s), override on/off: all back by themselves, tailscaled online
+≈ 2.5 s after ssh; shutdown 4.8–8.2 s (was 4.4–6.8), 0 timeouts; ttyGS0 fix OK; protected areas unchanged.
+Serial adapter dropped off USB at the flash: no `M2`/ROM-frame lines for test 21 yet.
+To do by hand: disable key expiry in the admin console; re-plug the CP2102.
+Details: `experiments/2026-12-04_1400_tailscale-test21.md`, how-to: `tailscale.md`.

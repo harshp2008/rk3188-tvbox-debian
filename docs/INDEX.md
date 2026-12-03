@@ -71,3 +71,9 @@ matter, grouped by problem, so you do not have to read all of them.
 
 `test5-plan.md`, `test6-plan.md`, `test7-plan.md` (the running log of tests 7–20
 and this publication step).
+
+## Remote access
+
+| | |
+|---|---|
+| `tailscale.md` | Tailscale on the box: kernel needs (test 21: TUN, policy routing), signed apt repo, two systemd drop-ins (single TUN queue, no boot wait), nftables (ssh only on `tailscale0`, no inbound UDP), joining, key expiry; personal values as placeholders. Record: `experiments/2026-12-04_1400_tailscale-test21.md` |

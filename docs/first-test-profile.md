@@ -7,21 +7,25 @@ changes on the box is the `boot` partition, written by `tools/safe/flash-boot.py
 after a verified backup.
 
 ```bash
-PROFILE=firsttest tools/build-all.sh       # -> out/test20-firsttest/plan-b/boot-planB-uart{0..3}.img
+PROFILE=firsttest tools/build-all.sh       # -> out/test21-firsttest/plan-b/boot-planB-uart{0..3}.img
 ```
+
+Since test 21 the profile builds `test21-firsttest`: the test-20 first-test image that was booted on the
+box (below) plus TUN and policy routing (five network config symbols, for Tailscale: `tailscale.md`).
+`test21-firsttest` itself has not been booted; its reference hashes are recorded for the build check.
 
 ## What it is
 
-The normal test 20 build (same 27 patches, same device tree, same initramfs)
+The normal build (test 21 now; this section was written for test 20; same 27 patches, same device tree, same initramfs)
 with a different forced kernel command line:
 
-| | normal build (test 20) | first-test profile |
+| | normal build (test 21) | first-test profile |
 |---|---|---|
 | eMMC write guard (`mmcblk.kiui_force_ro`) | on | on |
 | the one writable eMMC partition (`mmcblk.kiui_rw_part`) | `emmcroot` | **none** (empty) |
 | last eMMC partition in `blkdevparts=` | `-@2824M(emmcroot)` | `-@2824M(user)ro` |
 | root filesystem | eMMC `emmcroot`, USB stick as fallback | **USB stick only** (there is no `emmcroot`, so `/init` never picks the eMMC) |
-| kernel release | `6.18.66-kiui-test20` | `6.18.66-kiui-test20-firsttest` |
+| kernel release | `6.18.66-kiui-test21` | `6.18.66-kiui-test21-firsttest` (booted on the box: `…-test20-firsttest`) |
 
 With `kiui_rw_part` empty, patch `0023` refuses every write request to the
 eMMC, raw ioctls and discard included, as the test 14/15 kernels did (the

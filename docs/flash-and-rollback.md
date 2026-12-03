@@ -1,6 +1,20 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 20 = reboot CMD0 with controller interrupts off — current image (built 2026-12-03; runs on the box: CD 1 on every reboot)
+## Test 21 = test 20 + TUN and policy routing (for Tailscale) — current image (flashed 2026-12-03; runs on the box)
+
+| | |
+|---|---|
+| file to flash | `out/test21/plan-b/boot-planB-uart2.img` |
+| sha256 | `f3ef7b019464482df61411823115c1dc39270e422aa0b7ef002709451d8956e6` |
+| Rockchip id | `d5ba6bf9996a9498de6e7bd5c9ac689982f18196` |
+| kernel | `6.18.66-kiui-test21` = test 20 + `NET_CORE`, `TUN`, `IP_ADVANCED_ROUTER`, `IP_MULTIPLE_TABLES`, `IPV6_MULTIPLE_TABLES` (config only, no new patch); DTBs identical |
+| rollback | test 20 `6bba3d04f0bafd3af0c3d4dcaa2418313dcb25f5ad5b996e2cf007801b686cc6` (Tailscale then cannot start: no `/dev/net/tun`) |
+
+Flashed with `tools/safe/flash-boot.py` (read-back before `6bba3d04…6cc6`, after `f3ef7b01…56e6`); recorder
+`data/serial-test26-test21kernel-uart2.log` (ends at the flash: the serial adapter dropped off USB).
+Tailscale setup: `tailscale.md`.
+
+## Test 20 = reboot CMD0 with controller interrupts off (built 2026-12-03; ran on the box: CD 1 on every reboot)
 
 | | |
 |---|---|

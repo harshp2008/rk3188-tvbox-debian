@@ -1,8 +1,10 @@
 # Reference sha256 of the plan-B boot images this tree builds (tools/build-all.sh checks them).
 # variant: public = no local.env (no fixed MAC, neutral USB gadget values)
 #          flashed = the images that ran on this project's box (need its MAC in local.env;
-#                    only the author can rebuild these; test 20 uart2 = 6bba3d04...6cc6 is on the box;
-#                    test20-firsttest uart2 = 38b77ab0...7798 booted on it 2026-12-03)
+#                    only the author can rebuild these; test 20 uart2 = 6bba3d04...6cc6 ran on the box;
+#                    test20-firsttest uart2 = 38b77ab0...7798 booted on it 2026-12-03;
+#                    test 21 uart2 = f3ef7b01...56e6 is on the box since 2026-12-03 (TUN for Tailscale);
+#                    test21-firsttest was built, not booted)
 # All with KBUILD_NUMBER=22 (the default in tools/build-kernel.sh).
 # variant  sha256  file (under out/)
 public  4638377650f7215069b9e3452fb8daee6dd8e786e41452efa6e613f1bd0f7b3a  test20/plan-b/boot-planB-uart0.img
@@ -21,3 +23,19 @@ flashed  a459472edbd0e1ec38f1d731f414f12d734572a4f490b6325f1763949f303fab  test2
 flashed  b06ccced51f1cc9a3d190bc088555f55643dcee7626b126d31351c95dccf0962  test20-firsttest/plan-b/boot-planB-uart1.img
 flashed  38b77ab0ec8d47743eecbd7ede81b7aa6385efed040f0d3692a1eaa148ef7798  test20-firsttest/plan-b/boot-planB-uart2.img
 flashed  0e893606c4d7fb172f6e0c5e704855577a7ad0cce23a13552104d1edb0b5d2dd  test20-firsttest/plan-b/boot-planB-uart3.img
+public  94ef338250c26a310f4cfc233f3bae06bf0ea823046635dca1a16ffd965ae522  test21/plan-b/boot-planB-uart0.img
+public  4de69b75a2d38139386ac9932056686f2248b411ddb2d7cc8797250d64d82ec7  test21/plan-b/boot-planB-uart1.img
+public  caced6d89033adbdc8a0b42b674a6bebf3d8e76fe875b7f27389cc43470051b3  test21/plan-b/boot-planB-uart2.img
+public  4427b73d40ff4373b6786be7311b0b61a7c344f0a88b975071c0281bc913ebd8  test21/plan-b/boot-planB-uart3.img
+public  6b3ac0fb3da4bcf88f48ae44d4692225d7a6732a08bffdfc58fac8c36e487057  test21-firsttest/plan-b/boot-planB-uart0.img
+public  f4cb06af281dbc31004612d10d85ddf58c392d0ed0f62ddcc01e4ce8fc88bdb6  test21-firsttest/plan-b/boot-planB-uart1.img
+public  fbcb59d9e1f6300fffb7a0ebe8e98404c7e820b9c6369729b10b642a82e1c7c6  test21-firsttest/plan-b/boot-planB-uart2.img
+public  7d3641f807d0daba8f2ce08e50cfeba5d71b37d182831e041eb207933ce748d0  test21-firsttest/plan-b/boot-planB-uart3.img
+flashed  24aadbe3cd2977184317f72eb1696df63d63b0096319c8d2919b2696b6b28fe5  test21/plan-b/boot-planB-uart0.img
+flashed  2bb69d9adb94c255bb65ee157b952f19b8d2afc46d37f32688afafb52fdfdab0  test21/plan-b/boot-planB-uart1.img
+flashed  f3ef7b019464482df61411823115c1dc39270e422aa0b7ef002709451d8956e6  test21/plan-b/boot-planB-uart2.img
+flashed  8b60a0b7335107eaa87fb66c229741f1f385ff23a06d1da2c53953e04e8dd493  test21/plan-b/boot-planB-uart3.img
+flashed  76b4318f672fcccfac0478c4155f4ecd73d60576008cb065d7d4a66dc15bd593  test21-firsttest/plan-b/boot-planB-uart0.img
+flashed  fa09d36e5d2145f12a94d9021709831d3e665cd8105013280772e6d135798970  test21-firsttest/plan-b/boot-planB-uart1.img
+flashed  2daba08f72161d66f987ac454d8b45d163d0a2f6e81537ff864d4a320b1ebb42  test21-firsttest/plan-b/boot-planB-uart2.img
+flashed  3609f60afc4e5be118a4f8587dfb65c3a0162491d81494b2dd9ce9245998faba  test21-firsttest/plan-b/boot-planB-uart3.img

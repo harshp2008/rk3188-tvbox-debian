@@ -16,7 +16,7 @@ rollback commands, asks you to type WRITE, writes only that sector range
 (the rkflashtool wrapper refuses any other range), reads it back and compares
 sha256. It does not reboot the box: you run `rkflashtool b` yourself.
 
-  tools/safe/flash-boot.py --backup backups/emmc-...-loader out/test20-firsttest/plan-b/boot-planB-uart2.img
+  tools/safe/flash-boot.py --backup backups/emmc-...-loader out/test21-firsttest/plan-b/boot-planB-uart2.img
   tools/safe/flash-boot.py --dry-run --backup ... IMAGE     # every check and read, no write
 """
 import argparse
@@ -55,7 +55,7 @@ def check_backup(backup_dir, board):
 
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("image", help="Android boot image to write (e.g. out/test20-firsttest/plan-b/boot-planB-uart2.img)")
+    ap.add_argument("image", help="Android boot image to write (e.g. out/test21-firsttest/plan-b/boot-planB-uart2.img)")
     ap.add_argument("--backup", required=True, help="backup folder from tools/safe/emmc-backup.py")
     ap.add_argument("--board", default=rksafe.DEFAULT_BOARD)
     ap.add_argument("--dry-run", action="store_true", help="all checks and reads, no write")

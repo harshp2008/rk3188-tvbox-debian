@@ -6,7 +6,7 @@ REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 [ -f "$REPO/local.env" ] && source "$REPO/local.env"
 BOARD_MAC=${BOARD_MAC:-}
 HOME_URL=${HOME_URL:-https://github.com/harshp2008/rk3188-tvbox-debian}
-# Build profile: empty = the normal build (test 20: eMMC root, emmcroot
+# Build profile: empty = the normal build (test 21: eMMC root, emmcroot
 # writable); "firsttest" = the recommended first build for a new box (every
 # eMMC write refused, root only from the USB stick), see docs/first-test-profile.md
 PROFILE=${PROFILE:-}

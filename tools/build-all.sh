@@ -4,13 +4,13 @@
 # them with boards/kaiboer-kiui-3188/reference-hashes.txt. No sudo; everything
 # stays in this folder (src/, toolchain/, build/, out/). Writes nothing to a box.
 #
-#   tools/build-all.sh                    # normal build (test 20)  -> out/test20/
-#   PROFILE=firsttest tools/build-all.sh  # recommended FIRST build -> out/test20-firsttest/
+#   tools/build-all.sh                    # normal build (test 21)  -> out/test21/
+#   PROFILE=firsttest tools/build-all.sh  # recommended FIRST build -> out/test21-firsttest/
 #   NO_FETCH=1 tools/build-all.sh         # sources already fetched
 #
 # Without local.env the images must equal the "public" reference hashes; with
-# this project's box MAC in local.env, test 20 must equal the "flashed" ones
-# (6bba3d04...6cc6 for uart2). Any other result is reported as DIFFERENT.
+# this project's box MAC in local.env, test 21 must equal the "flashed" ones
+# (f3ef7b01...56e6 for uart2). Any other result is reported as DIFFERENT.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 source tools/env.sh
