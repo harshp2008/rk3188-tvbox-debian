@@ -573,3 +573,9 @@ On the box after flashing (pen drive plugged in, no override):
 6. Protected areas unchanged: loader area `32148783…`, misc `bb9f8df6…`, backup `1496cd6e…`, system
    `1c3764e5…`; boot = `d5991a68…ebfc`; dmesg no `refused`, no mmc errors.
 Details: `experiments/2026-12-04_0500_test18-pwren-penwait-guardmsg.md`.
+
+2026-12-03: test 18 flashed (read-back before `ef738bd4…e3f1`, after `d5991a68…ebfc`). Boots from the eMMC;
+guard line now `mmcblk1: kiui_force_ro …`; plain reboot (1 ROM frame) and `reboot loader` PASS; override both ways
+PASS; protected areas unchanged. **M2 still `CD 0`** although `M1p PWREN 00000000 -> 00000001`: PWREN is ruled
+out as the cause; the RST_n pulse still resets the card. Unplugged-pen boot time not measured yet (needs the
+drive pulled by hand). Details: `experiments/2026-12-04_0600_test18-on-box.md`.
