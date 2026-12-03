@@ -1,42 +1,168 @@
-# rk3188-box: first mainline Linux test for the KIUI-3188 TV box
+# rk3188-tvbox-debian
 
-**Built and checked on the laptop only. Nothing here has been tried on the real box.**
+Debian 13 on an old RK3188 Android TV box (Kaiboer KIUI-3188) with a current
+kernel.org kernel (6.18.66 LTS + 27 local patches). This repo is a
+**build-your-own-image toolkit and a lab notebook**, not a firmware download:
+it contains no images, no eMMC backups and no vendor binaries. You build
+everything from pinned, hash-checked sources and write it to your own box with
+tools that refuse to run without a verified backup.
 
-Goal of test 1: boot a kernel.org LTS kernel (6.18.66) on the RK3188 box to a
-busybox shell on the serial console (CN1), with Ethernet if possible and
-SD/USB storage visible. The test kernel replaces only the `kernel` partition;
-the initramfs is embedded.
+**Tested on ONE unit.** Every "works" below means "worked on that one box".
 
-| where | what |
+---
+
+## 1. Risk and recovery: read this first
+
+Writing the wrong thing to a TV box's eMMC can leave it unbootable. This
+project only ever writes the **`boot` partition** (16 MiB at eMMC sector
+0xa000), and only through `tools/safe/flash-boot.py`, which first insists on a
+verified backup and prints the rollback command. During development the box
+was also driven into **Mask ROM** twice by experimental reboot code, and came
+back each time with a power-cycle. Things you must have before you write
+anything:
+
+* a **UART serial console** on the board (3.3 V USB-serial adapter, 115200 8N1;
+  on this box the header CN1 = uart2). Without it a failed boot is a black box;
+* a micro-USB cable from the laptop to the box's **OTG** port, and
+  `rkflashtool` on the laptop (Debian/Ubuntu package `rkflashtool`);
+* a verified backup of **your own** box (`tools/safe/emmc-backup.py`).
+  **Never restore another box's image**: it can brick a different box (other
+  DDR/loader data, other layout). See `docs/backup-and-restore.md`.
+
+### Step 0: can you reach loader mode? (do this before anything else)
+
+1. Power unplugged. Micro-USB cable laptop → OTG port.
+2. Hold the **reset button**, plug in power, keep holding ≈ 3–5 s, release.
+3. `lsusb | grep 2207` must show **`2207:310b`**. Then run
+   `tools/safe/doctor.py --serial-log <your capture>`. It only reads: it checks
+   the loader answers, reads and checks the partition table, and compares it
+   and the loader's serial banner with this project's box.
+
+If `2207:310b` never appears, **stop here**: you have no way back if a boot
+goes wrong.
+
+### Recovery ladder
+
+| situation | what you see | what to do | tested here? |
+|---|---|---|---|
+| new kernel does not boot or misbehaves | serial log stops / errors | loader mode (step 0), run the rollback command `flash-boot.py` printed (`rkflashtool w 0x8000 0x8000 < …boot-before-….img`), then `rkflashtool b` | yes, many times |
+| Linux runs, want loader mode | — | `systemctl reboot --reboot-argument=loader` (test 11 and later) | yes |
+| reboot hangs in the boot ROM | endless `RK310B` frames on serial, `2207:310b` on USB, but `rkflashtool r` / `doctor.py` gets no answer from a loader | **Mask ROM**: unplug power, wait, plug in again. The loader on the eMMC is untouched, so it starts normally | yes (2026-12-02, 2026-12-03) |
+| loader area itself damaged | Mask ROM at every power-on | load a loader over USB in Mask ROM (`rkflashtool l < ddr-init`, `rkflashtool L < usb-loader`, from your box's own firmware), then restore from your backup. This project has never had to do it | **no** |
+
+What can go wrong at the bottom of that ladder is why the first build is the
+**first-test profile**: it refuses every eMMC write in the kernel and takes its
+root filesystem from a USB stick (`docs/first-test-profile.md`).
+
+Can a kernel be tried from RAM over USB without writing anything? **Not
+verified**: the loader accepts the RAM-write/execute commands, but how it
+jumps is unknown (`docs/usb-ram-boot.md`).
+
+---
+
+## 2. The box
+
+From the stock firmware's `build.prop`, its parameter block, the vendor
+kernel's `dmesg`/`cpuinfo` and our own kernel (details:
+`boards/kaiboer-kiui-3188/README.md`, `docs/hardware-from-log.md`):
+
+| | |
 |---|---|
-| `out/` | the images to flash (`kernel-uart{0..3}.img`), the rollback copy, plan-B image, checksums, versions, sizes |
-| `docs/first-boot-checklist.md` | **start here**: what to flash first, what you should see, what failures mean |
-| `docs/live-poke-table.md` | test 3: live register trials from the box shell (`diag`, `mii`, `devmem`), safe order, do-not-try list |
-| `out/test3/` | test-3 plan-B images (kernel `6.18.66-kiui-test3`, live debug kit) |
-| `out/test8/` | **test-8 plan-B images** (kernel `6.18.66-kiui-test8` = test 7 + patch 0014: the RTL8201F driver writes the RMII TX sampling offset from DT `kiui,rmii-tx-offset = <5>`; fixes the ~9 % loss of the box's large frames, verified live). Image `out/test8/plan-b/boot-planB-uart2.img`, sha256 `00a21dea7b86ae6846b8c6906110b6e474bb0532efe9e92d09fe6a007929c755`; rollback to test 7 `8f3a5a03…9b01`. Runs on the box (seen 2026-12-02 19:00). Flash: `docs/flash-and-rollback.md`, test-8 section; then `docs/test7-plan.md`, "Test 8" |
-| `out/test9/` | **test-9 plan-B images** (kernel `6.18.66-kiui-test9` = test 8 + patch 0015 + `CONFIG_HOTPLUG_CPU`: CPUs 1-3 powered off before a reboot as the vendor kernel did, the vendor reset sequence, `kiui-rst:` console lines around every write). Image `out/test9/plan-b/boot-planB-uart2.img`, sha256 `14af83b8514ac3b852110651b287ebdc04eb019a5c584ca86b2d9578afe20cdf`; rollback to test 8 `00a21dea…c755`. Runs on the box; its reboot reached the boot ROM (25 `RK310B` frames) and then hung. Flash: `docs/flash-and-rollback.md`, test-9 section; why: `docs/experiments/2026-12-02_1858_reboot-root-cause.md` |
-| `out/test10/` | **test-10 plan-B images** (kernel `6.18.66-kiui-test10` = test 9 + patch 0016: `restart_mode` 4 (default) runs the vendor loader's own reset routine from SRAM, putting DDR into self-refresh before the PLLs go slow and the SND reset; prints `S<DDR state>`). Image `out/test10/plan-b/boot-planB-uart2.img`, sha256 `bb5bcbb3640794169cad79d4d7bc63015a902fd88cdd111585f36b278eecd4ad`; rollback to test 9 `14af83b8…0cdf`. NOT yet tried on the box. Flash: `docs/flash-and-rollback.md` top section; then `docs/test7-plan.md`, "Test 10" |
-| `out/test7/` | test-7 plan-B images (runs on the box now) (kernel `6.18.66-kiui-test7`: EMAC TX underflow work — the vendor kernel's CPU AXI QoS (PERI priority 0xa) with private flag `vendor-qos` (default on) and module parameters; experiment flags `tx-retry` (re-send on UFLO) and `tx-sram` (send from on-chip SRAM); failing-frame-length counters; `pollrate` knob; `diag qos`). Image `out/test7/plan-b/boot-planB-uart2.img`, sha256 `8f3a5a032a38c440703a8e799ea09ee885ebbb0a23ab892003ce7ac384789b01`; rollback to test 6 `out/test6/plan-b/boot-planB-uart2.img`, sha256 `544ac057d6253db4d17262be4d66934318b2beb7fc063fed337153ac05592a47`. Flash: `docs/flash-and-rollback.md` top section; **then `docs/test7-plan.md`** |
-| `out/test6/` | test-6 plan-B images (kernel `6.18.66-kiui-test6`: dwc2 host FIFO back to the reset layout + run-time layout knob, silent USB PHY deferral, EMAC TX/RX counters + run-time A/B flags `tx-bounce` / `vendor-io-con3`, vendor RK3188 restart sequence + `reboot loader`, kuser helpers; init hands the debug kit to Debian in `/run/rk3188/bin`). Runs on the box now; plan `docs/test6-plan.md` |
-| `out/test5/` | test-5 plan-B images (kernel `6.18.66-kiui-test5`: dwc2 host FIFOs from the vendor kernel, USB PHY reset leak fixed, EMAC TX watchdog + counters, dynamic debug; init: host-port rebinds up to 180 s, 32 KiB USB cap, e2fsck before mount). Ran on the box: `data/serial-test7-test5kernel-uart2.log`; plan `docs/test5-plan.md` |
-| `out/test4/` | test-4 plan-B images (kernel `6.18.66-kiui-test4`: Debian 13 capable — time32 syscalls, systemd options, nftables; USB host fix + rebind fallback; EMAC stall-restart patch; new init). Ran on the box: `data/serial-test6-test4kernel-uart2.log` |
-| `tools/qemu-smoke.sh`, `tools/qemu-smoke.py` | QEMU `virt` smoke test of the same kernel config + initramfs (+ Debian second stage, systemd boot, nftables) |
-| `docs/pen-drive-setup.md` | test 2: Debian root filesystem on the 32 GB USB stick (guard, the one sudo `dd`, resize) |
-| `rootfs/`, `tools/build-rootfs.sh` | rootless Debian 13 armhf image recipe (first stage on the laptop, second stage on the box) |
-| `docs/flash-and-rollback.md` | how to write one partition and how to restore it (all UNTESTED) |
-| `docs/formats.md` | the KRNL and Android boot image containers, the eMMC finding |
-| `docs/hardware-from-log.md` | board facts: KNOWN / GUESSED / UNKNOWN |
-| `docs/kernel-config.md` | kernel options chosen and why |
-| `docs/experiments/` | the experiment record (decisions, bugs, checksums, limitations) |
-| `kernel/` | device tree sources, config fragment, final .config |
-| `initramfs/` | `/init`, DHCP script, os-release, busybox config |
-| `tools/` | `rkimg.py` (pack/unpack/verify), fetch and build scripts |
-| `tests/` | `python3 -m unittest discover -s tests -v` |
-| `data/` | serial logs, read-only ADB dumps, backup checksums |
+| model | `KIUI-3188` (stock build `rk31sdk-eng 4.2.2 JDQ39`, Feb 2014; brand Kaiboer) |
+| SoC | Rockchip RK3188: 4 × Cortex-A9 up to 1.416 GHz, Mali-400 MP4 |
+| RAM | 2 GiB DDR3 |
+| storage | 7.22 GiB eMMC |
+| Ethernet | RK3188 EMAC + Realtek RTL8201F 10/100 PHY (RMII) |
+| Wi-Fi | Realtek RTL8188EU on an internal USB hub |
+| video | HDMI (IT66121) and AV (RK1000) |
+| stock OS | Android 4.2.2 |
 
-Rebuild from scratch (no sudo; ~8 GB in `src/`, `toolchain/`, `build/`):
+## 3. What this project does
+
+* Builds a **kernel.org 6.18.66** kernel for the box (27 patches in
+  `kernel/patches/`, device tree in `kernel/dts/`) with a small **busybox
+  initramfs** inside it.
+* Packs it as the Android `boot.img` the vendor loader expects (with the
+  Rockchip id the loader checks).
+* Boots **Debian 13 "trixie"** (armhf, systemd) with its root on an eMMC
+  partition (`emmcroot`, the old Android `user` area); a USB stick with a Debian
+  root is the fallback and can be forced.
+* Keeps the vendor loader and the rest of Android's partitions as they were.
+
+### What works (on the one unit)
+
+| | | details |
+|---|---|---|
+| kernel 6.18.66, 4 CPUs, 2 GiB | yes | |
+| USB host (USB stick root) and USB OTG gadget (network + console over the cable) | yes | `docs/INDEX.md` → USB |
+| Ethernet 100 Mbit/s | yes; the large-frame loss and TX underflows are fixed | AXI QoS + RMII TX timing fixes |
+| `reboot` | yes, comes back by itself | eMMC de-init before reset, as the vendor loader does |
+| `reboot loader` (flash mode from Linux) | yes | |
+| root on the eMMC, USB-stick fallback and override | yes | test 17–20 |
+| eMMC write guard (only `emmcroot` writable; nothing in the first-test profile) | yes | patches 0020/0023 |
+
+### Not done
+
+HDMI output (planned next), Wi-Fi, sound, GPU/video acceleration, IR remote.
+The SD card slot is in the device tree but untested. Power-off halts but does
+not cut power.
+
+## 4. The boot chain in plain words
+
+1. **Boot ROM** (inside the RK3188) reads the ID block at the start of the eMMC,
+   runs its DDR init, then starts the **vendor loader** (V1.28, first 4 MiB of
+   the eMMC). Never touched by this project.
+2. The **loader** reads the **parameter block** at eMMC sector 0x2000 (the
+   partition table), then loads the **`boot` partition**: an Android boot image
+   whose id field must be the Rockchip SHA1, or it refuses it (and restores
+   `boot` from the `backup` partition). Holding reset at power-on, or
+   `reboot loader`, makes it wait for `rkflashtool` on USB instead.
+3. The loader jumps to our **kernel** (zImage with the device tree appended).
+4. The kernel runs the built-in **initramfs** `/init`: brings up the USB gadget
+   (laptop sees a network interface and a serial console), checks the root
+   filesystem with `e2fsck`, picks the root (eMMC `emmcroot`, else the USB stick)
+   and switches to **Debian**.
+5. On **reboot**, the kernel puts the eMMC back into the state the boot ROM
+   expects (CMD0 pre-idle, 1-bit bus, reset pulse) before resetting the chip;
+   without that the box hangs in the boot ROM.
+
+## 5. Using it (safe path)
 
 ```bash
-tools/fetch-sources.sh && tools/build-busybox.sh && tools/make-initramfs.sh \
-  && tools/build-kernel.sh && tools/package.sh && python3 -m unittest discover -s tests
+git clone https://github.com/harshp2008/rk3188-tvbox-debian && cd rk3188-tvbox-debian
+cp local.env.example local.env          # put YOUR box's MAC in it (optional)
+PROFILE=firsttest tools/build-all.sh    # fetch (pinned), build, compare with reference hashes
+tools/safe/doctor.py --serial-log stock-boot.log     # box in loader mode
+tools/safe/emmc-backup.py --via loader              # read twice, must match
+tools/safe/flash-boot.py --backup backups/emmc-… out/test20-firsttest/plan-b/boot-planB-uart2.img
+rkflashtool b
 ```
+
+Needs: Linux x86-64, ~10 GB free, `curl`, `gpg`, `xz`, `make`, `gcc`,
+`bison`/`flex` (or Debian/Ubuntu `apt-get` to fetch them locally), `python3`,
+`rkflashtool`, `e2fsprogs`. No sudo, nothing installed system-wide. The Debian
+root filesystem for the USB stick: `tools/build-rootfs.sh` and
+`docs/pen-drive-setup.md`. Tests: `tests/run-all.sh` (laptop only).
+
+Porting to another RK3188 box: `docs/porting.md`, and with an AI agent:
+`docs/ADAPT-WITH-CLAUDE-CODE.md`.
+
+## 6. Where things are
+
+| | |
+|---|---|
+| `docs/INDEX.md` | **docs index**: the Ethernet, reboot and eMMC fixes without reading every experiment |
+| `docs/experiments/` | the lab notebook: every test, in order, with hashes and results |
+| `boards/kaiboer-kiui-3188/` | everything specific to this board |
+| `kernel/` | patches, device tree, config fragment, resolved configs per test |
+| `initramfs/` | `/init` and helpers (busybox) |
+| `rootfs/` | Debian overlay files |
+| `tools/` | fetch/build/pack scripts, `rkimg.py`, `tools/safe/` (doctor, backup, flasher) |
+| `tests/` | laptop-only tests (`tests/run-all.sh`) |
+| `data/` | serial logs and read-only dumps from the box, personal identifiers removed |
+
+## 7. Licences
+
+Kernel patches (`kernel/patches/`) and device tree sources (`kernel/dts/`):
+**GPL-2.0-only**, like the kernel they change. Everything else written for this
+project (scripts, tools, tests, docs): **MIT**. See `LICENSE`.

@@ -1,0 +1,16 @@
+This repository uses two licences, by directory:
+
+  kernel/patches/       GPL-2.0-only    (changes to the Linux kernel, which is GPL-2.0-only)
+                                        LICENSES/GPL-2.0-only.txt
+  kernel/dts/           GPL-2.0+ OR MIT (as the SPDX line in each file says, like the
+                                        upstream Rockchip device trees)
+  everything else       MIT             (scripts, tools, tests, initramfs and rootfs
+                                        files, kernel config fragments, docs and data)
+                                        LICENSES/MIT.txt
+
+A file's own SPDX-License-Identifier line, where it has one, takes precedence.
+
+Not in this repository, on purpose: firmware images, eMMC backups, the vendor
+loader, Android partition contents and any other vendor binary. The build
+downloads the Linux kernel (GPL-2.0-only), BusyBox (GPL-2.0-only), the Arm GNU
+toolchain and Debian packages from their own sites, under their own licences.
