@@ -545,3 +545,31 @@ muxed). The ROM also sends its own CMD0. Possible hardening (test 18, not built)
 0017. `/root/nftables.conf.new` was a byte-identical staging copy of `/etc/nftables.conf` (firewall loaded
 and dropping as configured), referenced nowhere: deleted from the eMMC root. The pen drive has the same
 copy: left unchanged. Details: `experiments/2026-12-04_0400_m2-cd0-and-nft-cleanup.md`.
+
+## Test 18 = test 17 + three fixes (built 2026-12-03, NOT flashed)
+
+Patch 0024: PWREN set before the reboot pre-idle CMD0 (log `M1p PWREN 00000000 -> 00000001`, switch
+`clk_rk3188.restart_emmc_pwren`, default 1). Patch 0025: the guard's boot line printed after the disk name
+is set. Initramfs: the pen-drive look ends after 5 s if no USB disk is present at all (30 s if one is, as
+before); if the eMMC root is missing or fails and the pen drive was not found, it is waited for up to 30 s
+more. eMMC protections, config (apart from the name) and DTBs as in test 17. Image
+`out/test18/plan-b/boot-planB-uart2.img`, sha256 `d5991a6809dd71ec44fe622f67f64527623f9da8b21f371aaab87fce93d0ebfc`,
+Rockchip id `68809dee02a17442c4f2c7784440d36428dfa5c2`. Laptop: 282 tests OK (new `tests/test_test18.py`:
+13 timed initramfs cases under ash and dash), patches apply to pristine 6.18.66, no warnings, QEMU see the experiment.
+
+On the box after flashing (pen drive plugged in, no override):
+1. Serial: `mmcblk1: kiui_force_ro: read-only except partition 'emmcroot' …` (disk name now present);
+   `[init] root: pen drive /dev/sda present, no /rk3188-boot-from-pen`, `root order: emmc pen`, switch to
+   `/dev/mmcblk1p10`. In Debian: `uname -r` = test18, `findmnt /` = `/dev/mmcblk1p10`,
+   `cat /sys/module/clk_rk3188/parameters/restart_emmc_pwren` = 1, `systemd-analyze` (baseline, pen plugged).
+2. Plain `systemctl reboot`: serial `M1p PWREN 00000000 -> 00000001`, then **M2 `CD 1`** after ≈ 1 ms,
+   M4/M5 as before, back by itself on 1 ROM frame.
+3. `systemctl reboot --reboot-argument=loader` → 2207:310b, `rkflashtool b`.
+4. Pull the pen drive while Debian runs (it is not mounted), reboot:
+   `[init] root: no pen drive: no USB disk at all after 5 s (unplugged)`, eMMC root. `systemd-analyze`
+   kernel time = step 1 + about 5 s (test 17 would have added 30 s).
+5. Plug the pen drive back, override: `mount /dev/sda /mnt && touch /mnt/rk3188-boot-from-pen && umount /mnt`,
+   reboot → `override … found`, root `/dev/sda`, eMMC not mounted; `rm /rk3188-boot-from-pen`, reboot → eMMC.
+6. Protected areas unchanged: loader area `32148783…`, misc `bb9f8df6…`, backup `1496cd6e…`, system
+   `1c3764e5…`; boot = `d5991a68…ebfc`; dmesg no `refused`, no mmc errors.
+Details: `experiments/2026-12-04_0500_test18-pwren-penwait-guardmsg.md`.

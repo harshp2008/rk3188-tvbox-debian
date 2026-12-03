@@ -1,0 +1,28 @@
+--- a/drivers/mmc/core/block.c
++++ b/drivers/mmc/core/block.c
+@@ -2721,10 +2721,6 @@
+ 	md->disk->private_data = md;
+ 	md->parent = parent;
+ 	set_disk_ro(md->disk, md->read_only || default_ro);
+-	if (kiui_ro(card) && area_type == MMC_BLK_DATA_AREA_MAIN)
+-		pr_info("%s: kiui_force_ro: read-only except partition '%s' at/after sector %#lx; discard/write-zeroes off, raw ioctls refused\n",
+-			md->disk->disk_name, kiui_rw_part ? kiui_rw_part : "",
+-			kiui_rw_min_sector);
+ 	if (area_type & MMC_BLK_DATA_AREA_RPMB)
+ 		md->disk->flags |= GENHD_FL_NO_PART;
+ 
+@@ -2750,6 +2746,14 @@
+ 	pr_info("%s: %s %s %s%s\n",
+ 		md->disk->disk_name, mmc_card_id(card), mmc_card_name(card),
+ 		cap_str, md->read_only ? " (ro)" : "");
++	/*
++	 * KIUI-3188 local patch (test 18): printed here, after disk_name is
++	 * set (before, in 0023, it came out as ": kiui_force_ro: ...").
++	 */
++	if (kiui_ro(card) && area_type == MMC_BLK_DATA_AREA_MAIN)
++		pr_info("%s: kiui_force_ro: read-only except partition '%s' at/after sector %#lx; discard/write-zeroes off, raw ioctls refused\n",
++			md->disk->disk_name, kiui_rw_part ? kiui_rw_part : "",
++			kiui_rw_min_sector);
+ 
+ 	/* used in ->open, must be set before add_disk: */
+ 	if (area_type == MMC_BLK_DATA_AREA_MAIN)

@@ -1,5 +1,5 @@
 #!/bin/sh
-# /init of the RK3188 initramfs (busybox ash), test 17.
+# /init of the RK3188 initramfs (busybox ash), test 18.
 # Root (test 17, /etc/rk3188/root-choice.sh): the eMMC partition "emmcroot"
 # (/dev/mmcblk1p10, label emmcroot) first, the pen drive (LABEL=rootfs on
 # /dev/sda or /dev/sda1) as the fallback; the file /rk3188-boot-from-pen on
@@ -18,9 +18,10 @@
 #      unbind + rebind the dwc2 host controller, again every ~10 s until
 #      something enumerates or uptime reaches 180 s (test 5; log in
 #      /run/rk3188/usb-host.log, also visible from Debian)
-#   5. root choice (test 17): wait up to 30 s for the pen drive; if it has
+#   5. root choice (test 17; waits test 18): look for the pen drive (5 s
+#      if no USB disk shows up, up to 30 s if one does); if it has
 #      /rk3188-boot-from-pen use it; else the eMMC "emmcroot" (10 s), then the
-#      pen drive. For the chosen one: (pen only: cap requests at 32 KiB,
+#      pen drive (waited for up to 30 s more if not found yet). For the chosen one: (pen only: cap requests at 32 KiB,
 #      test 5 safety net); e2fsck -p while NOT mounted (test 5); mount it
 #      read-only; on any failure fall back to the next candidate
 #   6. if /sbin/init is missing: debootstrap --second-stage ONCE (long!)
@@ -535,17 +536,19 @@ else
 	say "root order: ${ROOT_ORDER:-none}"
 	if stay_requested; then
 		say "staying in the initramfs (requested)"
-	elif [ -z "$ROOT_ORDER" ]; then
+	elif mount_chosen_root; then
+		say "root: $ROOT_KIND $ROOTDEV ($(blkid "$ROOTDEV" 2>/dev/null))"
+		switch_to_debian
+		say "not switching; $ROOTDEV stays mounted on $R"
+	elif stay_requested; then
+		say "staying in the initramfs (requested)"
+	elif [ -z "$EMMC" ] && [ -z "$PEN" ]; then
 		say "NO root filesystem found (eMMC $EMMC_NAME, pen drive LABEL=rootfs). Pen drive:"
 		why_not
 		usb_report
 		say "hints: no USB devices above = host port problem (try: diag usb, then the rebind in docs/live-poke-table.md);"
 		say "       a USB device but no sdX = usb-storage/SCSI problem; sdX but no label = wrong image"
 		say "       eMMC: ls /sys/class/block/mmcblk1p10; cat /sys/class/block/mmcblk1p10/uevent; blkid $EMMC_DEV"
-	elif mount_chosen_root; then
-		say "root: $ROOT_KIND $ROOTDEV ($(blkid "$ROOTDEV" 2>/dev/null))"
-		switch_to_debian
-		say "not switching; $ROOTDEV stays mounted on $R"
 	else
 		say "no usable root (tried: $ROOT_ORDER); log $RC_RUN/root-choice.log, fsck log $FSCK_LOG"
 		dmesg | grep -i -E 'ext4|sd[a-z]|mmc1' | tail -n 10

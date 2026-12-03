@@ -68,7 +68,7 @@ def run(shell, **env):
                     "PARTNAME=%s\n" % env.pop("PARTNAME", "emmcroot"))
         e = {"PATH": os.environ["PATH"], "SCRIPT": SCRIPT, "T": t,
              "RC_SYS": t + "/sys", "RC_RUN": t + "/run", "R": t + "/newroot",
-             "PEN_WAIT": "2", "EMMC_WAIT": "2",
+             "PEN_WAIT": "2", "EMMC_WAIT": "2", "PEN_QUICK": "1", "PEN_FALLBACK_WAIT": "2",
              "FAKE_BLK": "/dev/sda /dev/mmcblk1p10", "FAKE_BLKID_SDA": PEN,
              "FAKE_BLKID_SDA1": "", "FAKE_BLKID_EMMC": EMMC}
         e.update(env)
@@ -126,14 +126,16 @@ class TestRootChoice(unittest.TestCase):
         self.assertIn("no /sbin/init", log)
 
     def test_no_pen_emmc_only(self):
+        # test 18: "pen" stays last in the order (waited for only on fallback)
         out, mounts, log = self.each(FAKE_BLK="/dev/mmcblk1p10")
-        self.assertIn("ORDER=[emmc]", out)
+        self.assertIn("ORDER=[emmc pen]", out)
         self.assertIn("RESULT=ok KIND=emmc", out)
         self.assertIn("no pen drive", log)
 
     def test_nothing(self):
+        # test 18: order "pen" (fallback wait), still nothing booted
         out, mounts, log = self.each(FAKE_BLK="")
-        self.assertIn("ORDER=[]", out)
+        self.assertIn("ORDER=[pen]", out)
         self.assertIn("RESULT=none", out)
 
     def test_emmc_needs_partition_name(self):
@@ -185,8 +187,9 @@ class TestWiring(unittest.TestCase):
         self.assertIn('rc_mount -t ext4 -o ro,noload "$1" "$m"', s)
 
     def test_no_kernel_source_change(self):
+        # test 17 itself had 23 patches; test 18 adds 0024/0025 on top
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
-        self.assertEqual(len(names), 23)
+        self.assertEqual([n[:4] for n in names][:23], ["%04d" % i for i in range(1, 24)])
 
 
 @unittest.skipUnless(os.path.exists(CFG17), "test-17 kernel not built yet")
@@ -198,8 +201,10 @@ class TestConfig(unittest.TestCase):
 
 class TestVersions(unittest.TestCase):
     def test_names(self):
-        self.assertIn('VERSION="test17', read("initramfs", "os-release"))
-        self.assertIn('CONFIG_LOCALVERSION="-kiui-test17"', read("kernel", "rk3188-kiui.config"))
+        o = read("initramfs", "os-release")
+        self.assertGreaterEqual(int(re.search(r'VERSION="test(\d+)', o).group(1)), 17)
+        if os.path.exists(CFG17):
+            self.assertIn('CONFIG_LOCALVERSION="-kiui-test17"', read("kernel", "config-6.18.66-kiui-test17"))
 
 
 @unittest.skipUnless(os.path.isdir(T17), "out/test17 not built yet")

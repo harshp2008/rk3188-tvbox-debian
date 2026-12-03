@@ -1,6 +1,24 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 17 = eMMC migration test 4 — current image (built 2026-12-03, NOT yet tried on the box)
+## Test 18 = test 17 + three fixes — current image (built 2026-12-03, NOT yet tried on the box)
+
+| | |
+|---|---|
+| file to flash | `out/test18/plan-b/boot-planB-uart2.img` (console on uart2, the CN1 header) |
+| sha256 | `d5991a6809dd71ec44fe622f67f64527623f9da8b21f371aaab87fce93d0ebfc` |
+| Rockchip id (header id field) | `68809dee02a17442c4f2c7784440d36428dfa5c2` |
+| kernel | `6.18.66-kiui-test18`: test 17 + patch 0024 (PWREN set before the reboot CMD0, switch `clk_rk3188.restart_emmc_pwren`, default 1) + patch 0025 (the guard's boot line prints `mmcblk1:`); config = test 17 except the name; DTB byte-identical. **Initramfs**: the pen-drive look takes 5 s when no USB disk is present (30 s when one is), and the pen drive is waited for 30 s more if the eMMC root is missing or fails |
+| where | `boot` partition: **offset 0x8000, size 0x8000** sectors (512 B) |
+| rollback (softer) | `out/test17/plan-b/boot-planB-uart2.img`, sha256 `ef738bd4627f255ac138f56c516b5aab5b060fd33c2152c9428418d0fa24e3f1` (what the box runs now) |
+| rollback without a flash | PWREN only: write 0 to `/sys/module/clk_rk3188/parameters/restart_emmc_pwren` before a reboot (test-17 behaviour for that reboot). Root: `/rk3188-boot-from-pen` on the pen drive, as for test 17 |
+
+Steps as for test 17: `verify-android` → `rockchip id 68809dee…a5c2`; loader mode with
+`systemctl reboot --reboot-argument=loader`; read back `boot` to `build/pre-test18-boot.img`
+(must be test 17 `ef738bd4…e3f1`); write; read back to `build/rb-test18-after.img` (must be
+`d5991a68…ebfc`); new recorder `data/serial-test21-test18kernel-uart2.log`; `rkflashtool b`.
+After boot: `docs/test7-plan.md`, "Test 18".
+
+## Test 17 = eMMC migration test 4 (built 2026-12-03; runs on the box: eMMC root, override and reboots work)
 
 | | |
 |---|---|

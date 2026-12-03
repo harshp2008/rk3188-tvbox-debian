@@ -1,0 +1,50 @@
+--- a/drivers/clk/rockchip/clk-rk3188.c
++++ b/drivers/clk/rockchip/clk-rk3188.c
+@@ -1100,6 +1100,20 @@
+ static void __iomem *kiui_emmc;
+ 
+ /*
++ * KIUI-3188 local patch (test 18): device_shutdown() -> mmc_shutdown() puts
++ * the card to sleep (CMD5) and mmc_power_off() makes dw_mmc clear PWREN
++ * before this handler runs. With PWREN 0 the controller took the pre-idle
++ * CMD0 but never reported it done (M2 "CD 0", tests 14-17), so only the
++ * RST_n pulse reset the card. Set PWREN again first, as dw_mmc's own
++ * power-up does (PWREN, then the card clock). This board has no PWREN pin
++ * and no switched eMMC supply, so the bit only matters to the controller.
++ */
++static int restart_emmc_pwren = 1;
++module_param(restart_emmc_pwren, int, 0644);
++MODULE_PARM_DESC(restart_emmc_pwren,
++		 "KIUI-3188 test 18: 1 = set the eMMC controller's PWREN before the pre-idle CMD0 at reboot (default), 0 = leave it as dw_mmc left it (test 17 behaviour)");
++
++/*
+  * KIUI-3188 local patch (eMMC migration test 1, DT node emmc enabled): with
+  * dw_mmc owning the controller, runtime PM gates SCLK_EMMC and HCLK_EMMC
+  * 50 ms after the last request (non-removable card: biu too), and
+@@ -1143,7 +1157,7 @@
+ 
+ static void rk3188_emmc_deinit(void)
+ {
+-	u32 st, ints = 0;
++	u32 st, pwren, ints = 0;
+ 	int ret, n;
+ 
+ 	if (!kiui_emmc) {
+@@ -1160,6 +1174,17 @@
+ 		return;
+ 	}
+ 
++	pwren = readl(kiui_emmc + 0x04);
++	if (!(pwren & 1) && READ_ONCE(restart_emmc_pwren)) {
++		writel(pwren | 1, kiui_emmc + 0x04);
++		mdelay(1);
++		kiui_log("M1p PWREN %08x -> %08x (dw_mmc had cleared it; set for the CMD0)",
++			 pwren, readl(kiui_emmc + 0x04));
++	} else {
++		kiui_log("M1p PWREN %08x, left as it is (%s)", pwren,
++			 (pwren & 1) ? "already on" : "restart_emmc_pwren=0");
++	}
++
+ 	/* card clock must run for the 80 init clocks + CMD0 */
+ 	if (!(readl(kiui_emmc + 0x10) & 1)) {
+ 		writel(1, kiui_emmc + 0x10);

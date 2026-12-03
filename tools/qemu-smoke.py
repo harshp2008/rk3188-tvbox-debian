@@ -201,12 +201,15 @@ def test6_kernel_checks(c, chk, kuser):
 def scenario_noroot(c, chk):
     c.expect(r"\[init\] usb: no 101c0000\.usb platform device", 300)
     chk("USB host section skipped cleanly (no such device in QEMU)", True)
-    # test 17: root choice (eMMC first, pen drive fallback); QEMU has neither
-    c.expect(r"\[init\] root: no pen drive \(LABEL=rootfs\) after 30 s", 120)
+    # test 17: root choice (eMMC first, pen drive fallback); QEMU has neither.
+    # test 18: no USB disk -> 5 s first look, 10 s eMMC, 30 s pen fallback
+    c.expect(r"\[init\] root: no pen drive: no USB disk at all after 5 s", 120)
     c.expect(r"\[init\] root: no eMMC root .* after 10 s", 60)
-    c.expect(r"\[init\] root order: none", 30)
+    c.expect(r"\[init\] root order: pen", 30)
+    c.expect(r"\[init\] eMMC root not usable: waiting for the pen drive up to 30 s", 30)
+    c.expect(r"\[init\] root: no pen drive \(LABEL=rootfs\) after the 30 s fallback wait", 90)
     c.expect(r"\[init\] NO root filesystem found", 30)
-    chk("root wait ends after 30 s (pen) + 10 s (eMMC) without a disk", True)
+    chk("root wait ends after 5 s (pen) + 10 s (eMMC) + 30 s (pen fallback) without a disk", True)
     shell_ready(c)
     kernel_checks(c, chk)
     out, rc = c.run("ls -l /init /bin/sh /sbin/switch_root /bin/busybox /bin/diag /bin/mii | wc -l")

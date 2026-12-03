@@ -65,7 +65,8 @@ class TestVersions(unittest.TestCase):
     def test_os_release(self):
         o = read("initramfs", "os-release")
         self.assertGreaterEqual(int(re.search(r'VERSION="test(\d+)', o).group(1)), 11)
-        self.assertIn("eMMC de-init (CMD0 pre-idle, 1-bit, RST_n/PWREN pulse)", o)
+        # test 18 adds "PWREN on, " (patch 0024) in front of the CMD0
+        self.assertRegex(o, r"eMMC de-init \((PWREN on, )?CMD0 pre-idle, 1-bit, RST_n/PWREN pulse\)")
 
     def test_fragment(self):
         f = read("kernel", "rk3188-kiui.config")
