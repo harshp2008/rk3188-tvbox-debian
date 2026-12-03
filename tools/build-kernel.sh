@@ -29,7 +29,10 @@ for p in "$REPO"/kernel/patches/*.patch; do
   patch -p1 --forward --dry-run < "$p" >/dev/null && patch -p1 --forward < "$p"
 done
 
-nice -n 10 make O="$KOBJ" KCONFIG_ALLCONFIG="$FRAG" allnoconfig
+# Rust is not used; hide any host rustc (e.g. ~/.cargo/bin) from Kconfig, or its
+# version ends up as CONFIG_RUSTC_* lines and the saved config differs per machine.
+NORUST=(RUSTC=rustc-not-used-by-this-build)
+nice -n 10 make O="$KOBJ" "${NORUST[@]}" KCONFIG_ALLCONFIG="$FRAG" allnoconfig
 
 # every symbol of the fragment must have ended up as asked
 bad=0
@@ -53,14 +56,14 @@ done < "$FRAG"
 # bumps build/kernel-obj*/.version on every link, so without this two builds of
 # the same tree differ. 22 is what test 20 (6bba3d04...6cc6) was built with.
 echo $(( ${KBUILD_NUMBER:-22} - 1 )) > "$KOBJ/.version"
-nice -n 10 make O="$KOBJ" -j"$JOBS" zImage
+nice -n 10 make O="$KOBJ" "${NORUST[@]}" -j"$JOBS" zImage
 ls -l "$KOBJ/arch/arm/boot/zImage"
 # saved without this checkout's absolute path, so the file is the same for everyone
 sed "s|$REPO/|<repo>/|g" "$KOBJ/.config" > "$REPO/kernel/config-$(cat "$KOBJ/include/config/kernel.release")"
 
 # DTBs: preprocess with the kernel's include paths, compile with the kernel's dtc
 DTC=$KOBJ/scripts/dtc/dtc
-[ -x "$DTC" ] || nice -n 10 make O="$KOBJ" scripts_dtc
+[ -x "$DTC" ] || nice -n 10 make O="$KOBJ" "${NORUST[@]}" scripts_dtc
 # the box's own MAC (local.env), as DT bytes, e.g. "02 11 22 33 44 55"
 MACDEF=()
 if [ -n "$BOARD_MAC" ]; then

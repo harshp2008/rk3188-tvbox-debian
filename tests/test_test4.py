@@ -35,7 +35,8 @@ def config(path):
     with open(path) as f:
         for line in f:
             m = re.match(r"^(CONFIG_\w+)=(.*)$", line.rstrip("\n"))
-            if m:
+            # CONFIG_RUSTC_* describe the build host's rustc (Rust is off), not the kernel
+            if m and not m.group(1).startswith("CONFIG_RUSTC_"):
                 d[m.group(1)] = m.group(2)
     return d
 

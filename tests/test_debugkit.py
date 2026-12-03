@@ -238,6 +238,7 @@ class TestTest3Build(unittest.TestCase):
                 t3 = f.read()
             yield n, parse_fdt(t2), parse_fdt(t3)
 
+    @unittest.skipUnless(os.path.isdir(os.path.join(ROOT, "out", "test3")), "out/test3 (old test-3 build) not here")
     def test_dtb_only_usb_host_compatible_changed(self):
         for n, a, b in self.dtb_pairs():
             with self.subTest(uart=n):
@@ -248,6 +249,7 @@ class TestTest3Build(unittest.TestCase):
                                  b"rockchip,rk3188-usb\0rockchip,rk3066-usb\0snps,dwc2\0")
                 self.assertEqual(s(a["/usb@101c0000"]["compatible"]), "snps,dwc2")
 
+    @unittest.skipUnless(os.path.isdir(os.path.join(ROOT, "out", "test3")), "out/test3 (old test-3 build) not here")
     def test_planb_images(self):
         for n in range(4):
             with self.subTest(uart=n):
@@ -266,6 +268,7 @@ class TestTest3Build(unittest.TestCase):
                                     "verify-android", p], capture_output=True, text=True)
                 self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
 
+    @unittest.skipUnless(os.path.isdir(os.path.join(ROOT, "out", "test3")), "out/test3 (old test-3 build) not here")
     def test_test2_outputs_untouched_in_sums(self):
         sums = read("out", "SHA256SUMS")
         for line in ("7b00faefefe6dbe7a9aeb88d8a397c53ab8c189215aad2994ed02e6723b074d8  plan-b/boot-planB-uart2.img",

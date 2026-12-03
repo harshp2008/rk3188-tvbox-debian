@@ -138,9 +138,9 @@ tools/safe/flash-boot.py --backup backups/emmc-… out/test20-firsttest/plan-b/b
 rkflashtool b
 ```
 
-Needs: Linux x86-64, ~10 GB free, `curl`, `gpg`, `xz`, `make`, `gcc`,
-`bison`/`flex` (or Debian/Ubuntu `apt-get` to fetch them locally), `python3`,
-`rkflashtool`, `e2fsprogs`. No sudo, nothing installed system-wide. The Debian
+Needs: Linux x86-64, ~10 GB free, `git`, `curl`, `gpg`, `xz`, `bzip2`, `make`,
+`gcc`, `bc`, `perl`, `bison`/`flex` (or Debian/Ubuntu `apt-get` to fetch them
+locally), `dpkg-deb`, `python3`, `rkflashtool`, `e2fsprogs`. No sudo, nothing installed system-wide. The Debian
 root filesystem for the USB stick: `tools/build-rootfs.sh` and
 `docs/pen-drive-setup.md`. Tests: `tests/run-all.sh` (laptop only).
 
