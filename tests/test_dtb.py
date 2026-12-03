@@ -11,6 +11,9 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import rkimg  # noqa: E402
 
+sys.path.insert(0, os.path.join(ROOT, "tests"))
+from repo_helpers import local_env  # noqa: E402
+
 UART_BASE = {0: 0x10124000, 1: 0x10126000, 2: 0x20064000, 3: 0x20068000}
 
 
@@ -105,7 +108,10 @@ class TestDtbs(unittest.TestCase):
         e = t["/ethernet@10204000"]
         self.assertEqual(s(e["status"]), "okay")
         self.assertEqual(s(e["phy-mode"]), "rmii")
-        self.assertEqual(e["local-mac-address"], bytes.fromhex("0200000000de"))
+        # out/dtb is the test-2 build: the box's own MAC (BOARD_MAC in local.env)
+        mac = local_env("BOARD_MAC")
+        if mac:
+            self.assertEqual(e["local-mac-address"], bytes.fromhex(mac.replace(":", "")))
         self.assertIn("/ethernet@10204000/mdio/ethernet-phy@0", t)
         self.check_test2(t, e)
         # nothing that drives a display/GPU/watchdog

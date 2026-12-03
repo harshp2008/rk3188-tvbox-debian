@@ -10,6 +10,9 @@ import subprocess
 import sys
 import unittest
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from repo_helpers import have_rev  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
@@ -176,6 +179,8 @@ def git_show(path):
 
 class TestInit(unittest.TestCase):
     def setUp(self):
+        if not have_rev(TEST4_COMMIT):
+            self.skipTest("commit %s not in this clone (published history has other ids)" % TEST4_COMMIT)
         self.init = git_show("initramfs/init")
         self.code = "\n".join(l for l in self.init.splitlines() if not l.lstrip().startswith("#"))
 
@@ -264,6 +269,8 @@ class TestTest4Images(unittest.TestCase):
                            "bin", "arm-none-linux-gnueabihf-gcc")
         if not (os.access(gcc, os.X_OK) and os.path.isdir(KSRC)):
             self.skipTest("toolchain or kernel source missing")
+        if not (have_rev("fb7878f") and have_rev(TEST4_COMMIT)):
+            self.skipTest("test 3/4 commits not in this clone (published history has other ids)")
         import tempfile
         with tempfile.TemporaryDirectory(dir=os.path.join(ROOT, "build")) as d:
             # test 3 (fb7878f) against test 4 as committed (TEST4_COMMIT; the

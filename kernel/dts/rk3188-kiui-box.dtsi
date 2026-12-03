@@ -214,7 +214,16 @@
 	pinctrl-0 = <&emac_xfer_clkin>, <&emac_mdio>, <&phy_rst>;
 	phy = <&phy0>;
 	phy-supply = <&vcc_rmii>;			/* VERIFIED FROM VENDOR: act_ldo5 = REG9 */
-	local-mac-address = [02 00 00 00 00 de];	/* VERIFIED: vendor read it from the IDB */
+	/*
+	 * The box's own MAC (the vendor kernel reads it from the IDB). It is a
+	 * per-unit value, so it is not kept in the repo: set BOARD_MAC in
+	 * local.env (see boards/kaiboer-kiui-3188/README.md) and
+	 * tools/build-kernel.sh passes it in as BOARD_MAC_BYTES. Without it the
+	 * driver picks a random MAC at every boot.
+	 */
+#ifdef BOARD_MAC_BYTES
+	local-mac-address = [BOARD_MAC_BYTES];
+#endif
 	assigned-clocks = <&cru SCLK_MAC>;
 	assigned-clock-parents = <&ext_rmii>;
 	/* TEST 7: vendor AXI QoS ("vendor-qos") and SRAM TX ("tx-sram") */

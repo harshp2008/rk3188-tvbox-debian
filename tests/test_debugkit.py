@@ -280,7 +280,11 @@ class TestTest3Build(unittest.TestCase):
             self.assertIn("  test3/plan-b/boot-planB-uart%d.img\n" % n, sums)
 
 
-BOOT_BK = "<vendor-backup>/boot.img"
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from repo_helpers import local_env  # noqa: E402
+
+# this box's vendor boot.img (optional: VENDOR_BACKUP_DIR in local.env)
+BOOT_BK = os.path.join(local_env("VENDOR_BACKUP_DIR") or "/nonexistent", "boot.img")
 
 
 @unittest.skipUnless(os.path.exists(BOOT_BK), "vendor backup not on this machine")

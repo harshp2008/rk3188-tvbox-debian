@@ -213,7 +213,8 @@ class TestInitramfsContents(unittest.TestCase):
                      "/usr/lib/arm-linux-gnueabihf/ld-linux-armhf.so.3"):
             self.assertRegex(lst, r"\nfile %s \S+ 7?[0-9]{3} 0 0\n" % re.escape(path))
         self.assertIn("\nslink /lib/ld-linux-armhf.so.3 /usr/lib/arm-linux-gnueabihf/ld-linux-armhf.so.3 777 0 0\n", lst)
-        self.assertIn("\nfile /init %s 755 0 0\n" % os.path.join(ROOT, "initramfs", "init"), lst)
+        # /init is the placeholder-filled copy (tools/make-initramfs.sh, BOARD_MAC)
+        self.assertIn("\nfile /init %s 755 0 0\n" % os.path.join(ROOT, "build", "initramfs", "init"), lst)
 
 
 class TestOverlay(unittest.TestCase):

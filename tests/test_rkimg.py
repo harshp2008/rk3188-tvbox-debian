@@ -15,7 +15,11 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tools"))
 import rkimg  # noqa: E402
 
-BACKUP = "<vendor-backup>"
+sys.path.insert(0, os.path.join(ROOT, "tests"))
+from repo_helpers import local_env  # noqa: E402
+
+# this box's vendor partition dumps (optional, VENDOR_BACKUP_DIR in local.env)
+BACKUP = local_env("VENDOR_BACKUP_DIR")
 
 # sha256 of the backups as recorded on 2026-12-01 (docs/formats.md)
 KNOWN = {
@@ -27,6 +31,8 @@ KNOWN = {
 
 def load(name):
     for d in (os.path.join(ROOT, "data", "images"), BACKUP):
+        if not d:
+            continue
         p = os.path.join(d, name)
         if os.path.exists(p) and os.path.getsize(p) > 0:
             with open(p, "rb") as f:

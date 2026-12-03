@@ -16,7 +16,11 @@ RELEASE=$(cat "$KOBJ/include/config/kernel.release")
 TAG=${RELEASE##*-kiui-}
 case "$TAG" in test[0-9]*) ;; *) echo "unexpected kernel release $RELEASE"; exit 1 ;; esac
 [ "$TAG" != test2 ] || { echo "test2 images are kept as built (out/plan-b); refusing to overwrite"; exit 1; }
-BACKUP=<vendor-backup>
+# Optional: the folder with this box's vendor partition dumps (kernel.img,
+# boot.img) from its own backup. Only used to keep vendor rollback copies in
+# out/ next to the test images; set VENDOR_BACKUP_DIR in local.env. Not needed
+# to build, and never published.
+VENDOR_BACKUP_DIR=${VENDOR_BACKUP_DIR:-}
 ORIG_KERNEL_SHA=b9ec1e5b3f812e6fcb2a2b6f91b3aa8137b6eeffac8e029d3627fa2f3f7fc293
 ORIG_BOOT_SHA=c43cb88a832ed3d0e0623c1388eefbce7d52610f0f2df5aa2688d74f1b8ab856
 RK="python3 -I $REPO/tools/rkimg.py"
@@ -24,13 +28,18 @@ STAGE=$REPO/build/package
 DEST=$OUT/$TAG
 mkdir -p "$STAGE" "$DEST/dtb" "$DEST/plan-b"   # files in it are overwritten, nothing deleted
 
-# --- rollback copies must still be byte-identical (never rewritten when good)
-echo "$ORIG_KERNEL_SHA  $OUT/ORIGINAL-kernel.img" | sha256sum -c --status - 2>/dev/null \
-  || cp "$BACKUP/kernel.img" "$OUT/ORIGINAL-kernel.img"
-echo "$ORIG_KERNEL_SHA  $OUT/ORIGINAL-kernel.img" | sha256sum -c -
-echo "$ORIG_BOOT_SHA  $OUT/plan-b/ORIGINAL-boot.img" | sha256sum -c --status - 2>/dev/null \
-  || cp "$BACKUP/boot.img" "$OUT/plan-b/ORIGINAL-boot.img"
-echo "$ORIG_BOOT_SHA  $OUT/plan-b/ORIGINAL-boot.img" | sha256sum -c -
+# --- vendor rollback copies (only with VENDOR_BACKUP_DIR; this box's hashes)
+if [ -n "$VENDOR_BACKUP_DIR" ]; then
+  mkdir -p "$OUT/plan-b"
+  echo "$ORIG_KERNEL_SHA  $OUT/ORIGINAL-kernel.img" | sha256sum -c --status - 2>/dev/null \
+    || cp "$VENDOR_BACKUP_DIR/kernel.img" "$OUT/ORIGINAL-kernel.img"
+  echo "$ORIG_KERNEL_SHA  $OUT/ORIGINAL-kernel.img" | sha256sum -c -
+  echo "$ORIG_BOOT_SHA  $OUT/plan-b/ORIGINAL-boot.img" | sha256sum -c --status - 2>/dev/null \
+    || cp "$VENDOR_BACKUP_DIR/boot.img" "$OUT/plan-b/ORIGINAL-boot.img"
+  echo "$ORIG_BOOT_SHA  $OUT/plan-b/ORIGINAL-boot.img" | sha256sum -c -
+else
+  echo "(no VENDOR_BACKUP_DIR: vendor rollback copies not placed in out/; your own backup is the rollback)"
+fi
 
 # --- plan B: Android boot images for the "boot" partition, one per console UART.
 # The id field must be the Rockchip SHA1 (rkimg.py rk_id), or the loader prints

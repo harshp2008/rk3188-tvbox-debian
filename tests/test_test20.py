@@ -8,6 +8,9 @@ import subprocess
 import sys
 import unittest
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from repo_helpers import have_rev  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 from test_test4 import config  # noqa: E402
@@ -67,6 +70,8 @@ class TestPatch(unittest.TestCase):
         self.assertLess(body.index("v = 2;"), body.index("if (v == 2) {"))
 
     def test_guards_unchanged(self):
+        if not have_rev("715767e"):
+            self.skipTest("commit 715767e not in this clone (published history has other ids)")
         for n in ("0020-", "0023-", "0025-"):
             name = [x for x in os.listdir(os.path.join(ROOT, "kernel", "patches")) if x.startswith(n)][0]
             r = subprocess.run(["git", "-C", ROOT, "diff", "--quiet", "715767e", "--", "kernel/patches/" + name])

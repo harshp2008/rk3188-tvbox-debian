@@ -17,6 +17,9 @@ import sys
 import tempfile
 import unittest
 
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from repo_helpers import have_rev  # noqa: E402
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "tests"))
 from test_test4 import config  # noqa: E402
@@ -288,6 +291,8 @@ class TestPatches(unittest.TestCase):
         self.assertIn("cap_str, md->read_only ? \" (ro)\" : \"\");\n+\t/*", p)
 
     def test_guards_unchanged(self):
+        if not have_rev("f44f56d"):
+            self.skipTest("commit f44f56d not in this clone (published history has other ids)")
         # 0020/0023 are as in test 16/17: committed at f44f56d (test 17)
         for n in ("0020-", "0023-"):
             r = subprocess.run(["git", "-C", ROOT, "diff", "--quiet", "f44f56d", "--", "kernel/patches/"

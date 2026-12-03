@@ -5,3 +5,12 @@ __pycache__/
 *.pyc
 data/images/*.img
 backups/
+# built images, per-unit settings and anything vendor: never committed
+/out/
+/local.env
+*.img
+*.img.gz
+*.bin
+/vendor/
+/local.scrub-literals
+/local.scrub-rules

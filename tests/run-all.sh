@@ -16,5 +16,9 @@ fi
 echo "== python tests (round trip, CRC, size limits, out/ checksums, DTB sanity)"
 python3 -W error::ResourceWarning -m unittest discover -s tests -v
 echo "== out/ checksums"
-(cd out && sha256sum -c --quiet SHA256SUMS && echo "out/SHA256SUMS: all OK")
+if [ -f out/SHA256SUMS ]; then
+  (cd out && sha256sum -c --quiet SHA256SUMS && echo "out/SHA256SUMS: all OK")
+else
+  echo "(no out/ yet: nothing built, checksum check skipped)"
+fi
 echo "ALL CHECKS PASSED"

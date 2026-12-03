@@ -278,7 +278,8 @@ class TestInitramfs(unittest.TestCase):
         o = read("initramfs", "os-release")
         m = re.search(r'VERSION="test(\d+)', o)
         self.assertGreaterEqual(int(m.group(1)), 7)
-        self.assertIn("docs/test7-plan.md", o)
+        # HOME_URL is filled in at build time (local.env), see tools/make-initramfs.sh
+        self.assertIn('HOME_URL="@HOME_URL@"', o)
 
     def test_qemu_tag(self):
         # test 7 or a later build (test_test8.py pins the current one)

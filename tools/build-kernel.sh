@@ -8,6 +8,18 @@ source "$(dirname "$0")/env.sh"
 mkdir -p "$KOBJ" "$REPO/build/dtb"
 FRAG=$REPO/build/kiui-allconfig
 cp "$REPO/kernel/rk3188-kiui.config" "$FRAG"
+if [ "$PROFILE" = firsttest ]; then
+  # First test on a new box: no eMMC partition may be written (the guard's
+  # one writable partition name is set to nothing) and there is no partition
+  # called "emmcroot", so /init never picks the eMMC as root: USB stick only.
+  # Same patches, same DT, same initramfs as the normal build.
+  FRAG=$REPO/build/kiui-allconfig-$PROFILE
+  sed -e '/^CONFIG_CMDLINE=/s/-@2824M(emmcroot)"/-@2824M(user)ro mmcblk.kiui_force_ro=1 mmcblk.kiui_rw_part="/' \
+      -e '/^CONFIG_LOCALVERSION=/s/"$/-firsttest"/' "$REPO/kernel/rk3188-kiui.config" > "$FRAG"
+  grep -q '(user)ro mmcblk.kiui_force_ro=1 mmcblk.kiui_rw_part="$' "$FRAG" || { echo "firsttest: CONFIG_CMDLINE not changed"; exit 1; }
+  grep -q '^CONFIG_LOCALVERSION=".*-firsttest"$' "$FRAG" || { echo "firsttest: LOCALVERSION not changed"; exit 1; }
+  if grep '^CONFIG_CMDLINE=' "$FRAG" | grep -q 'emmcroot'; then echo "firsttest: emmcroot still in CONFIG_CMDLINE"; exit 1; fi
+fi
 echo "CONFIG_INITRAMFS_SOURCE=\"$IRFS/initramfs.list\"" >> "$FRAG"
 
 cd "$KSRC"
@@ -37,18 +49,29 @@ while IFS= read -r line; do
 done < "$FRAG"
 [ "$bad" = 0 ] || { echo "fix kernel/rk3188-kiui.config"; exit 1; }
 
+# Pin the kernel's build counter ("#22" in the version banner). The kernel
+# bumps build/kernel-obj*/.version on every link, so without this two builds of
+# the same tree differ. 22 is what test 20 (6bba3d04...6cc6) was built with.
+echo $(( ${KBUILD_NUMBER:-22} - 1 )) > "$KOBJ/.version"
 nice -n 10 make O="$KOBJ" -j"$JOBS" zImage
 ls -l "$KOBJ/arch/arm/boot/zImage"
-cp "$KOBJ/.config" "$REPO/kernel/config-$(cat "$KOBJ/include/config/kernel.release")"
+# saved without this checkout's absolute path, so the file is the same for everyone
+sed "s|$REPO/|<repo>/|g" "$KOBJ/.config" > "$REPO/kernel/config-$(cat "$KOBJ/include/config/kernel.release")"
 
 # DTBs: preprocess with the kernel's include paths, compile with the kernel's dtc
 DTC=$KOBJ/scripts/dtc/dtc
 [ -x "$DTC" ] || nice -n 10 make O="$KOBJ" scripts_dtc
+# the box's own MAC (local.env), as DT bytes, e.g. "02 11 22 33 44 55"
+MACDEF=()
+if [ -n "$BOARD_MAC" ]; then
+  echo "$BOARD_MAC" | grep -qiE '^([0-9a-f]{2}:){5}[0-9a-f]{2}$' || { echo "BOARD_MAC '$BOARD_MAC' is not six colon-separated hex bytes"; exit 1; }
+  MACDEF=(-D"BOARD_MAC_BYTES=$(echo "$BOARD_MAC" | tr 'A-F:' 'a-f ')")
+fi
 for n in $UARTS; do
   src=$REPO/kernel/dts/rk3188-kiui-box-uart$n.dts
   pre=$REPO/build/dtb/rk3188-kiui-box-uart$n.dts.pre
   dtb=$REPO/build/dtb/rk3188-kiui-box-uart$n.dtb
-  "${CROSS_COMPILE}gcc" -E -nostdinc -undef -D__DTS__ -x assembler-with-cpp \
+  "${CROSS_COMPILE}gcc" -E -nostdinc -undef -D__DTS__ "${MACDEF[@]}" -x assembler-with-cpp \
      -I "$REPO/kernel/dts" -I "$KSRC/arch/arm/boot/dts/rockchip" \
      -I "$KSRC/scripts/dtc/include-prefixes" -I "$KSRC/include" \
      -o "$pre" "$src"
