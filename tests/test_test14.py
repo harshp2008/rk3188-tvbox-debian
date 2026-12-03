@@ -97,8 +97,10 @@ class TestVersions(unittest.TestCase):
         self.assertIn("mmcblk1", o)
 
     def test_initramfs_never_picks_the_emmc(self):
+        # held for test 14-16 (no mmcblk in /init); test 17 picks exactly the
+        # emmcroot partition (tests/test_test17.py, test_initramfs_rootfs.py)
         self.assertIn('CANDIDATES="/dev/sda /dev/sda1"', read("initramfs", "init"))
-        self.assertNotIn("mmcblk", read("initramfs", "init"))
+        self.assertIn('EMMC_DEV=${EMMC_DEV:-/dev/mmcblk1p10}', read("initramfs", "root-choice.sh"))
 
 
 @unittest.skipUnless(os.path.isdir(T14), "out/test14 not built yet")

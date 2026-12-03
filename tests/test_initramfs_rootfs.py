@@ -20,10 +20,13 @@ class TestInit(unittest.TestCase):
         self.init = read("initramfs", "init")
 
     def test_rootfs_search(self):
-        # test 4: the pen drive only (whole-device ext4 or its first partition)
+        # test 4: the pen drive (whole-device ext4 or its first partition);
+        # test 17: the search moved to root-choice.sh (eMMC first, pen fallback)
+        rc = read("initramfs", "root-choice.sh")
         self.assertIn('CANDIDATES="/dev/sda /dev/sda1"', self.init)
-        self.assertIn("WAIT=30", self.init)
-        self.assertIn('LABEL="rootfs"', self.init)
+        self.assertIn('PEN_CANDIDATES=${PEN_CANDIDATES:-"/dev/sda /dev/sda1"}', rc)
+        self.assertIn("PEN_WAIT=${PEN_WAIT:-30}", rc)
+        self.assertIn('LABEL="rootfs"', rc)
         # failure path prints USB devices and USB dmesg lines
         self.assertIn("lsusb", self.init)
         self.assertIn("/sys/bus/usb/devices", self.init)
@@ -31,11 +34,15 @@ class TestInit(unittest.TestCase):
         self.assertIn("R=/newroot", self.init)
         self.assertIn('exec switch_root "$R" /sbin/init', self.init)
 
-    def test_never_touches_emmc(self):
-        # the internal eMMC would be mmcblk1/mmcblk2; since test 4 not even the SD slot
-        self.assertNotRegex(self.init, r"mmcblk")
-        self.assertNotRegex(self.init, r"\bdd\s+(if|of)=")
-        self.assertNotRegex(self.init, r"\bmkfs|mke2fs|wipefs|fdisk|sfdisk|parted")
+    def test_emmc_only_the_emmcroot_partition(self):
+        # test 4-16: no mmcblk at all; test 17: the only eMMC device named is
+        # the emmcroot partition (the kernel guard lets only it be written),
+        # never the whole card or the SD slot; still no destructive tools
+        rc = read("initramfs", "root-choice.sh")
+        both = self.init + rc
+        self.assertEqual(set(re.findall(r"mmcblk\w*", both)), {"mmcblk1p10"})
+        self.assertNotRegex(both, r"\bdd\s+(if|of)=")
+        self.assertNotRegex(both, r"\bmkfs|mke2fs|wipefs|fdisk|sfdisk|parted")
 
     def test_gadget(self):
         self.assertIn("192.168.7.2/24", self.init)

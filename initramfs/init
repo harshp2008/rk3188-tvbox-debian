@@ -1,11 +1,13 @@
 #!/bin/sh
-# /init of the RK3188 test-6 initramfs (busybox ash).
-# Built and checked on the laptop only. It never touches the box's internal
-# eMMC (that controller is disabled in the DT) or the SD card. The ONLY device
-# it may write to is the Debian root filesystem on the USB pen drive: an ext4
-# filesystem labelled "rootfs" on /dev/sda (whole device) or /dev/sda1.
-# It writes there only to finish a first-stage Debian image (debootstrap
-# --second-stage + rk3188-firstboot, logged to /root/second-stage.log).
+# /init of the RK3188 initramfs (busybox ash), test 17.
+# Root (test 17, /etc/rk3188/root-choice.sh): the eMMC partition "emmcroot"
+# (/dev/mmcblk1p10, label emmcroot) first, the pen drive (LABEL=rootfs on
+# /dev/sda or /dev/sda1) as the fallback; the file /rk3188-boot-from-pen on
+# the pen drive forces the pen drive. The only devices it may write to are
+# those two root filesystems (e2fsck -p before mounting; the pen drive also
+# to finish a first-stage Debian image: debootstrap --second-stage +
+# rk3188-firstboot, logged to /root/second-stage.log). The kernel lets only
+# the emmcroot partition of the eMMC be written (patch 0023). Not the SD card.
 #
 # Stages (each prints a line starting with "[init]"):
 #   1. diagnostics (kernel, CPU, memory, regulators, network, last dmesg lines)
@@ -16,9 +18,11 @@
 #      unbind + rebind the dwc2 host controller, again every ~10 s until
 #      something enumerates or uptime reaches 180 s (test 5; log in
 #      /run/rk3188/usb-host.log, also visible from Debian)
-#   5. look for LABEL=rootfs on /dev/sda, /dev/sda1 (30 s); cap the pen
-#      drive's requests at 32 KiB (test 5 safety net); e2fsck -p it while it
-#      is NOT mounted (test 5); mount it read-only
+#   5. root choice (test 17): wait up to 30 s for the pen drive; if it has
+#      /rk3188-boot-from-pen use it; else the eMMC "emmcroot" (10 s), then the
+#      pen drive. For the chosen one: (pen only: cap requests at 32 KiB,
+#      test 5 safety net); e2fsck -p while NOT mounted (test 5); mount it
+#      read-only; on any failure fall back to the next candidate
 #   6. if /sbin/init is missing: debootstrap --second-stage ONCE (long!)
 #   7. switch_root to /sbin/init (systemd) - or a busybox shell on failure;
 #      the debug kit (busybox, devmem, mii, diag, kuser-check) is copied to
@@ -262,20 +266,11 @@ else
 fi
 
 # ---------------------------------------------------------------- root filesystem
-# Only the pen drive: whole-device ext4 (no partition table) or a first partition.
+# Test 17: eMMC "emmcroot" first, pen drive fallback; the logic is in
+# /etc/rk3188/root-choice.sh (initramfs/root-choice.sh in the repo).
+# The pen drive: whole-device ext4 (no partition table) or a first partition.
 CANDIDATES="/dev/sda /dev/sda1"
-WAIT=30
-
-find_rootfs() {
-	for dev in $CANDIDATES; do
-		[ -b "$dev" ] || continue
-		if blkid "$dev" 2>/dev/null | grep -q 'LABEL="rootfs"'; then
-			echo "$dev"
-			return 0
-		fi
-	done
-	return 1
-}
+. /etc/rk3188/root-choice.sh
 
 why_not() {
 	for dev in $CANDIDATES; do
@@ -310,19 +305,6 @@ ROOTDEV=""
 R=/newroot
 LOG_REL=/root/second-stage.log
 FAILED_REL=/root/second-stage.FAILED
-if ! stay_requested; then
-	say "looking for a filesystem labelled 'rootfs' on: $CANDIDATES (up to $WAIT s)"
-	say "press ENTER within that time to stay in this initramfs shell instead"
-	i=0
-	while [ "$i" -lt "$WAIT" ]; do
-		ROOTDEV=$(find_rootfs) && break
-		ROOTDEV=""
-		stay_requested && break
-		tick
-		i=$((i + 1))
-		[ $((i % 5)) = 0 ] && say "  still waiting for the pen drive (${i}s)"
-	done
-fi
 
 # Test 5 safety net for bug 1 (data/serial-test6-*): under sustained large
 # transfers (120 KiB requests) the pen drive behind the dwc2 host got "reset
@@ -548,32 +530,25 @@ switch_to_debian() {
 
 if stay_requested; then
 	say "staying in the initramfs (requested)"
-elif [ -z "$ROOTDEV" ]; then
-	say "NO filesystem labelled 'rootfs' found after ${WAIT}s. Why:"
-	why_not
-	usb_report
-	say "hints: no USB devices above = host port problem (try: diag usb, then the rebind in docs/live-poke-table.md);"
-	say "       a USB device but no sdX = usb-storage/SCSI problem; sdX but no label = wrong image"
 else
-	say "found rootfs on $ROOTDEV ($(blkid "$ROOTDEV" 2>/dev/null))"
-	usb_cap "$ROOTDEV"
-	mkdir -p "$R"
-	if ! check_rootfs "$ROOTDEV"; then
-		say "NOT mounting $ROOTDEV: e2fsck left errors (log: $FSCK_LOG)."
-		say "  fix by hand from this shell: e2fsck -f $ROOTDEV   (then reboot)"
-	elif ! mount -t ext4 -o ro "$ROOTDEV" "$R"; then
-		say "mount of $ROOTDEV (ext4, read-only) FAILED"
-		dmesg | grep -i -E 'ext4|sd[a-z]' | tail -n 10
+	choose_root_order
+	say "root order: ${ROOT_ORDER:-none}"
+	if stay_requested; then
+		say "staying in the initramfs (requested)"
+	elif [ -z "$ROOT_ORDER" ]; then
+		say "NO root filesystem found (eMMC $EMMC_NAME, pen drive LABEL=rootfs). Pen drive:"
+		why_not
+		usb_report
+		say "hints: no USB devices above = host port problem (try: diag usb, then the rebind in docs/live-poke-table.md);"
+		say "       a USB device but no sdX = usb-storage/SCSI problem; sdX but no label = wrong image"
+		say "       eMMC: ls /sys/class/block/mmcblk1p10; cat /sys/class/block/mmcblk1p10/uevent; blkid $EMMC_DEV"
+	elif mount_chosen_root; then
+		say "root: $ROOT_KIND $ROOTDEV ($(blkid "$ROOTDEV" 2>/dev/null))"
+		switch_to_debian
+		say "not switching; $ROOTDEV stays mounted on $R"
 	else
-		say "mounted $ROOTDEV read-only on $R"
-		if finish_image; then
-			if has_init; then
-				switch_to_debian
-				say "not switching; $ROOTDEV stays mounted on $R"
-			else
-				say "$ROOTDEV has no /sbin/init, not switching"
-			fi
-		fi
+		say "no usable root (tried: $ROOT_ORDER); log $RC_RUN/root-choice.log, fsck log $FSCK_LOG"
+		dmesg | grep -i -E 'ext4|sd[a-z]|mmc1' | tail -n 10
 	fi
 fi
 

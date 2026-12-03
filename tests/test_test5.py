@@ -143,10 +143,12 @@ class TestInit(unittest.TestCase):
         self.assertIn('tee -a "$USB_LOG"', snap)
 
     def test_order_cap_fsck_mount(self):
-        main = self.code[self.code.index('say "found rootfs on $ROOTDEV'):]
-        cap = main.index('usb_cap "$ROOTDEV"')
-        fsck = main.index('if ! check_rootfs "$ROOTDEV"; then')
-        mount = main.index('mount -t ext4 -o ro "$ROOTDEV" "$R"')
+        # test 17: per candidate in root-choice.sh try_root (cap only for the pen)
+        rc = code_of(read("initramfs", "root-choice.sh"))
+        main = rc[rc.index("try_root() {"):]
+        cap = main.index('[ "$kind" = pen ] && usb_cap "$dev"')
+        fsck = main.index('if ! check_rootfs "$dev"; then')
+        mount = main.index('if ! rc_mount -t ext4 -o ro "$dev" "$R"; then')
         self.assertLess(cap, fsck)
         self.assertLess(fsck, mount)
         self.assertIn("USB_CAP_KB=32", self.code)
@@ -169,8 +171,12 @@ class TestInit(unittest.TestCase):
 
     def test_only_pen_drive_and_one_rw_mount(self):
         self.assertIn('CANDIDATES="/dev/sda /dev/sda1"', self.code)
-        self.assertNotIn("mmcblk", self.init)
-        self.assertNotRegex(self.code, r"\bdd\b|mkfs|mke2fs|wipefs|fdisk|parted|tune2fs|debugfs -[wR]")
+        # test 17: the eMMC root partition is the second (and only other) root
+        rc = code_of(read("initramfs", "root-choice.sh"))
+        self.assertEqual(set(re.findall(r"mmcblk\w*", self.init + rc)), {"mmcblk1p10"})
+        self.assertNotRegex(self.code + rc, r"\bdd\b|mkfs|mke2fs|wipefs|fdisk|parted|tune2fs|debugfs -[wR]")
+        self.assertNotIn("remount,rw", rc)
+        self.assertNotRegex(rc, r"-o (rw|[^ ]*,rw)\b")
         rw = [l.strip() for l in self.code.splitlines() if "remount,rw" in l]
         self.assertEqual(rw, ['mount -o remount,rw "$R" || { say "cannot remount $ROOTDEV read-write"; return 1; }'])
         targets = set(re.findall(r'>>? *"(\$R[^"]*)"', self.code))

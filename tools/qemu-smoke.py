@@ -184,8 +184,9 @@ def test6_kernel_checks(c, chk, kuser):
     out, rc = c.run("cat /sys/module/clk_rk3188/parameters/restart_mode "
                     "/sys/module/dwc2/parameters/rk_host_fifo; echo end")
     lines = out.splitlines()
-    chk("restart_mode = 1 (vendor) and rk_host_fifo empty (reset values)",
-        rc == 0 and lines[:3] == ["1", "", "end"], out.replace("\n", " | "))
+    # test 12 made mainline FST (0) the default restart_mode (was 1 in test 6)
+    chk("restart_mode = 0 (test 12 default) and rk_host_fifo empty (reset values)",
+        rc == 0 and lines[:3] == ["0", "", "end"], out.replace("\n", " | "))
     if TAG not in ("kiui-test4", "kiui-test5", "kiui-test6"):
         # test 7: EMAC knobs exist (built in; no EMAC in QEMU, so no device)
         out, rc = c.run("cat /sys/module/emac_rockchip/parameters/qos_peri "
@@ -200,8 +201,12 @@ def test6_kernel_checks(c, chk, kuser):
 def scenario_noroot(c, chk):
     c.expect(r"\[init\] usb: no 101c0000\.usb platform device", 300)
     chk("USB host section skipped cleanly (no such device in QEMU)", True)
-    c.expect(r"\[init\] NO filesystem labelled 'rootfs' found after 30s", 120)
-    chk("rootfs wait ends after 30 s without a disk", True)
+    # test 17: root choice (eMMC first, pen drive fallback); QEMU has neither
+    c.expect(r"\[init\] root: no pen drive \(LABEL=rootfs\) after 30 s", 120)
+    c.expect(r"\[init\] root: no eMMC root .* after 10 s", 60)
+    c.expect(r"\[init\] root order: none", 30)
+    c.expect(r"\[init\] NO root filesystem found", 30)
+    chk("root wait ends after 30 s (pen) + 10 s (eMMC) without a disk", True)
     shell_ready(c)
     kernel_checks(c, chk)
     out, rc = c.run("ls -l /init /bin/sh /sbin/switch_root /bin/busybox /bin/diag /bin/mii | wc -l")
@@ -213,22 +218,33 @@ def scenario_stay(c, chk):
     c.expect(r"\[init\] press ENTER within that time to stay", 300)
     c.send("\n")
     c.expect(r"\[init\] stopped on request", 30)
-    chk("ENTER during the rootfs wait stops init", "NO filesystem labelled" not in c.buf, "")
+    chk("ENTER during the rootfs wait stops init", "NO root filesystem" not in c.buf, "")
     shell_ready(c)
     out, _ = c.run("test -e /run/stay && echo present")
     chk("/run/stay set", out.strip() == "present", out)
     c.send("poweroff -f\n")
 
 
+def pen_found(c, chk):
+    # test 17: the pen drive is found first; with /rk3188-boot-from-pen it is
+    # used at once, without it the (absent) eMMC is looked for, then the pen
+    m = c.expect(r"\[init\] root: (override /rk3188-boot-from-pen found on the pen drive /dev/sda|pen drive /dev/sda present, no /rk3188-boot-from-pen)", 300)
+    chk("pen drive /dev/sda found (LABEL=rootfs)", True, m.group(1))
+    if "override" not in m.group(1):
+        c.expect(r"\[init\] root: no eMMC root .* after 10 s", 60)
+    c.expect(r"\[init\] root order: pen", 30)
+    return "override" in m.group(1)
+
+
 def scenario_debian(c, chk):
-    c.expect(r"\[init\] found rootfs on /dev/sda", 300)
-    chk("LABEL=rootfs found on /dev/sda", True)
+    override = pen_found(c, chk)
+    chk("override file %s" % ("seen" if override else "absent"), True)
     if TAG != "kiui-test4":
         m = c.expect(r"\[init\] usb cap: sda max_sectors_kb (\d+) -> (\d+)", 60)
         chk("32 KiB request cap on sda before any I/O", m.group(2) == "32", m.group(0))
         m = c.expect(r"\[init\] fsck: exit (\d+)", 600)
         chk("e2fsck -p ran before the mount (exit 0..3)", m.group(1) in "0123", m.group(0))
-        c.expect(r"\[init\] mounted /dev/sda read-only", 60)
+        c.expect(r"\[init\] root: pen /dev/sda: checked and mounted read-only on /newroot", 60)
     m = c.expect(r"\[init\] (FIRST BOOT: /sbin/init is missing|FIRST BOOT: running rk3188-firstboot|switching to)", 120)
     if "switching" in m.group(1):
         # a disk that was finished by an earlier run: the normal second boot
@@ -324,11 +340,11 @@ def scenario_nft(c, chk):
 
 
 def scenario_fsckfix(c, chk):
-    c.expect(r"\[init\] found rootfs on /dev/sda", 300)
+    pen_found(c, chk)
     m = c.expect(r"\[init\] fsck: exit (\d+) \(([^)]*)\)", 900)
     chk("e2fsck -p repaired the damaged disk (exit 1)", m.group(1) == "1", m.group(0))
     chk("repair printed by e2fsck", re.search(r"(?i)free blocks count wrong|FIXED", c.buf) is not None)
-    c.expect(r"\[init\] mounted /dev/sda read-only", 60)
+    c.expect(r"\[init\] root: pen /dev/sda: checked and mounted read-only on /newroot", 60)
     c.expect(r"\[init\] press ENTER within 3 s to stay", 600)
     c.send("\n")
     c.expect(r"\[init\] stopped on request", 30)
@@ -341,10 +357,11 @@ def scenario_fsckfix(c, chk):
 
 
 def scenario_fsckstop(c, chk):
-    c.expect(r"\[init\] found rootfs on /dev/sda", 300)
+    pen_found(c, chk)
     m = c.expect(r"\[init\] fsck: exit (\d+)", 300)
     chk("e2fsck -p gives up on a cleared root inode (exit 4)", m.group(1) == "4", m.group(0))
-    c.expect(r"\[init\] NOT mounting /dev/sda", 30)
+    c.expect(r"\[init\] root: pen /dev/sda: e2fsck left errors, not used", 30)
+    c.expect(r"\[init\] no usable root \(tried: pen\)", 30)
     chk("init does not mount the damaged filesystem", True)
     shell_ready(c)
     out, rc = c.run("grep -c ' /newroot ' /proc/mounts; test -e /run/rk3188/fsck-root-done && echo marker")

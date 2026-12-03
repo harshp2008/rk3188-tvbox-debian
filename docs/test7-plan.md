@@ -502,3 +502,25 @@ lazy_itable_init=0,lazy_journal_init=0,nodiscard` on `mmcblk1p10` (UUID `b7edd07
 files, metadata, xattrs/ACLs, hard links): only fstab plus volatile journal/clock differ. All other
 eMMC ranges = backup; no mmc errors. Next: initramfs tries eMMC first, pen-drive fallback and override
 file (test 17, not built). Details: `experiments/2026-12-04_0100_emmcroot-format-copy.md`.
+
+## Test 17 = eMMC migration test 4: boot the eMMC root, pen drive fallback (built 2026-12-03, NOT flashed)
+
+Kernel = test 16 (only the name differs); new initramfs (`initramfs/root-choice.sh`): wait for the pen
+drive (30 s); `/rk3188-boot-from-pen` on it (looked up with `ro,noload`) → pen drive; else the eMMC
+`emmcroot` (`/dev/mmcblk1p10`, partition name and label must both be `emmcroot`) → e2fsck -p, mount ro,
+`/sbin/init`; any failure → pen drive. Log: `[init] root: …`, `/run/rk3188/root-choice(.log)`. Image
+`out/test17/plan-b/boot-planB-uart2.img`, sha256 `ef738bd4627f255ac138f56c516b5aab5b060fd33c2152c9428418d0fa24e3f1`.
+Laptop: 13 stub scenarios (ash + dash) and QEMU noroot/fsckstop/debian-with-override PASS.
+
+On the box after flashing:
+1. Serial: `root: pen drive /dev/sda present, no /rk3188-boot-from-pen`, `eMMC root /dev/mmcblk1p10 … trying it first`,
+   `fsck: exit 0`, `root: emmc /dev/mmcblk1p10: checked and mounted read-only`, `switching to /dev/mmcblk1p10:/sbin/init`.
+2. In Debian: `findmnt -n -o SOURCE,OPTIONS /` = `/dev/mmcblk1p10 rw,noatime,commit=60,…`; `cat /run/rk3188/root-choice`
+   = `root=emmc dev=/dev/mmcblk1p10`; `systemctl is-system-running`; `uname -r` = test17; `/dev/sda` not mounted;
+   `systemctl status systemd-fsck-root` skipped; dmesg: no mmc errors, no `kiui_force_ro … refused`.
+3. Plain `systemctl reboot` → back on the eMMC root by itself; `systemctl reboot --reboot-argument=loader` →
+   2207:310b, `rkflashtool b`.
+4. Override: `mount /dev/sda /mnt && touch /mnt/rk3188-boot-from-pen && umount /mnt`, reboot → root `/dev/sda`
+   (`root=pen`); then `rm /rk3188-boot-from-pen`, reboot → back to `/dev/mmcblk1p10`.
+5. The fallback branches (eMMC fsck errors, no `/sbin/init`) are covered on the laptop only; testing them on the
+   box would mean damaging `emmcroot` on purpose. Not planned.

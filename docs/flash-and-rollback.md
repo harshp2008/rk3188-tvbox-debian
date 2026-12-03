@@ -1,6 +1,24 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 16 = eMMC migration test 3 — current image (built 2026-12-03; runs on the box: partitions OK, reboots OK)
+## Test 17 = eMMC migration test 4 — current image (built 2026-12-03, NOT yet tried on the box)
+
+| | |
+|---|---|
+| file to flash | `out/test17/plan-b/boot-planB-uart2.img` (console on uart2, the CN1 header) |
+| sha256 | `ef738bd4627f255ac138f56c516b5aab5b060fd33c2152c9428418d0fa24e3f1` |
+| Rockchip id (header id field) | `28e83714112ea5e71f6232baff7a39cbf27e6735` |
+| kernel | `6.18.66-kiui-test17`: kernel source and config of test 16 (only the name differs), DTB byte-identical. **New initramfs**: root = eMMC `emmcroot` (`/dev/mmcblk1p10`) first, pen drive (`LABEL=rootfs`) as fallback; `/rk3188-boot-from-pen` on the pen drive forces the pen drive |
+| where | `boot` partition: **offset 0x8000, size 0x8000** sectors (512 B) |
+| rollback (softer) | `out/test16/plan-b/boot-planB-uart2.img`, sha256 `a1bc6498483b6cacf4e51e11894ab99694a35199846d987557af1bba487b0d99` (what the box runs now; pen-drive-only initramfs) |
+| rollback without a flash | create `/rk3188-boot-from-pen` on the pen drive (from the eMMC system: `mount /dev/sda /mnt && touch /mnt/rk3188-boot-from-pen && umount /mnt`; or on the laptop), reboot |
+
+Steps as for test 16: `verify-android` → `rockchip id 28e83714…6735`; loader mode with
+`systemctl reboot --reboot-argument=loader`; read back `boot` to `build/pre-test17-boot.img`
+(must be test 16 `a1bc6498…0d99`); write; read back to `build/rb-test17-after.img` (must be
+`ef738bd4…e3f1`); new recorder `data/serial-test20-test17kernel-uart2.log`; `rkflashtool b`.
+After boot: `docs/test7-plan.md`, "Test 17".
+
+## Test 16 = eMMC migration test 3 (built 2026-12-03; runs on the box: partitions OK, reboots OK)
 
 | | |
 |---|---|
