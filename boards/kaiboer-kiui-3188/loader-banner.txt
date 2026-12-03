@@ -1,0 +1,13 @@
+# Fields of the vendor loader's serial banner that this project relies on.
+# Format: label | Python regex | required (yes/no) | why it matters
+# tools/safe/doctor.py --serial-log FILE checks each line against a capture of
+# the box's serial console (115200 8N1) taken during a power-on.
+DDR init        | DDR Version 1\.04 20130517       | yes | the loader DDR init every test ran with
+DDR type        | \bDDR3\b                         | yes | memory type the loader set up
+DDR size        | Size=2048MB                      | yes | the device tree memory node says 2 GiB at 0x60000000
+DDR bus         | Bus Width=32                     | no  | 32-bit DDR bus, 2 ranks on this board
+eMMC found      | SdmmcInit=2 0                    | yes | eMMC on controller 2 (mmcblk1 in our device tree) answered
+Part offset     | FwPartOffset=2000\b              | yes | rkflashtool offset 0 = eMMC sector 0x2000; the flasher's offsets assume it
+Loader version  | Boot ver: 2013-11-21#1\.28       | yes | the V1.28 loader: its boot.img id (SHA) check and reset path were matched
+Secure boot     | SecureBootEn = 0\b               | yes | unsigned boot images are accepted
+eMMC capacity   | UserCapSize: ?0x?e70800          | no  | 7.22 GiB card (only some loader builds print it)
