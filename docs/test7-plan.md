@@ -524,3 +524,11 @@ On the box after flashing:
    (`root=pen`); then `rm /rk3188-boot-from-pen`, reboot → back to `/dev/mmcblk1p10`.
 5. The fallback branches (eMMC fsck errors, no `/sbin/init`) are covered on the laptop only; testing them on the
    box would mean damaging `emmcroot` on purpose. Not planned.
+
+2026-12-03: test 17 flashed (read-back before `a1bc6498…0d99`, after `ef738bd4…e3f1`). **Debian boots from
+the eMMC**: `root order: emmc pen`, `fsck: exit 0`, switch to `/dev/mmcblk1p10`; in Debian `/` =
+`/dev/mmcblk1p10 rw,noatime,commit=60`, `root=emmc`, running, 0 failed units, pen drive not mounted (only a
+read-only no-journal look for the override). Plain reboot (1 ROM frame) and `reboot loader` work from the eMMC
+root. Override: `/rk3188-boot-from-pen` on the pen drive → next boot on `/dev/sda` with the eMMC not mounted;
+removed → back on the eMMC. Protected areas unchanged, no mmc errors.
+Details: `experiments/2026-12-04_0300_emmc-root-test17-on-box.md`.
