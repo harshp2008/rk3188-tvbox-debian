@@ -682,3 +682,20 @@ only from tailnet ranges; no inbound UDP; LAN 22 open, 80/8080 dropped. ssh over
 Serial adapter dropped off USB at the flash: no `M2`/ROM-frame lines for test 21 yet.
 To do by hand: disable key expiry in the admin console; re-plug the CP2102.
 Details: `experiments/2026-12-04_1400_tailscale-test21.md`, how-to: `tailscale.md`.
+
+## 2026-12-03: the box as an always-on MCP hub (no build, nothing flashed; test 21)
+
+mcp-gateway hub role on the box as unprivileged user `mcpgw` (linger, user services, `Restart=always`), whole
+user capped (MemoryHigh 192M / MemoryMax 256M, TasksMax 256, CPUWeight 50); `mcpproxyd` cross-compiled for armv7
+(no Go/git/dcg on the box; the hub has no backends of its own = no shell on the box). Funnel from the box (no admin
+click needed: policy already grants it), only the MCP/OAuth paths; tailnet port 8766 for devices and approvals.
+New in the gateway: remote approver (popups for the headless hub on the PC; `POST /approvals/<id>/trust`),
+armv7/prebuilt installer path, hub-with-no-backends installer fix. On the box: `rk3188-tailnet-hosts` (tailnet
+names in `/etc/hosts`; `--accept-dns=false` sent them to public DNS = the laptop's Funnel address). Main laptop
+paired; via the public URL: fail closed without the PC, offline message 0.3 s, a hung laptop never froze the hub
+(call fails after 60 s; status lags, L17), broken backend named with its reason. Old laptop offline all session:
+not paired, per-chat choice not exercised. 5 plain reboots, `reboot loader` (13.3 s), override on/off: back by
+themselves, hub up ≈ 4 s after ssh, 0 restarts; `multi-user.target` and ssh as before, "Startup finished"
+10.9 → ≈ 16 s (the `mcpgw` user manager), shutdown 5.6–6.7 s, 0 kills; ttyGS0 fix OK; memory 110 → ≈ 130 MiB used
+(hub user 27 MiB); nftables unchanged; protected areas unchanged. No serial (CP2102 disconnected).
+Details: `experiments/2026-12-04_1500_mcp-hub-on-box.md`, how-to: `mcp-hub.md`.

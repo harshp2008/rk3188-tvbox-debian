@@ -1,0 +1,11 @@
+[Unit]
+Description=Tailnet device names in /etc/hosts (Tailscale runs with --accept-dns=false)
+Documentation=file:///usr/local/sbin/rk3188-tailnet-hosts
+After=tailscaled.service
+Wants=tailscaled.service
+
+[Service]
+Type=oneshot
+# Tailscale not up yet is not an error (exit 0, block left as it is); the timer runs this again.
+ExecStart=/usr/local/sbin/rk3188-tailnet-hosts
+TimeoutStartSec=60

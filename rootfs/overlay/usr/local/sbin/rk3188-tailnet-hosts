@@ -1,0 +1,69 @@
+#!/usr/bin/python3 -I
+# Keep the tailnet's device names resolvable on a box that runs Tailscale with
+# --accept-dns=false (its own DNS server stays in charge of everything else).
+#
+# Why: without MagicDNS, "<device>.<tailnet>.ts.net" goes to public DNS, which
+# answers with the device's PUBLIC Funnel address (if it has Funnel on) or
+# nothing; the MCP hub must reach its devices over the tailnet instead
+# (docs/mcp-hub.md). This writes one marked block into /etc/hosts:
+#   <tailnet IPv4>  <device>.<tailnet>.ts.net
+# for this machine and every peer, from `tailscale status --json`. Nothing
+# outside the block is touched; the file is replaced atomically. Run by
+# rk3188-tailnet-hosts.service (after tailscaled, and every 5 min by its timer).
+import json, os, subprocess, sys, tempfile
+
+HOSTS = "/etc/hosts"
+BEGIN = "# BEGIN rk3188-tailnet-hosts (generated; edits inside are lost)"
+END = "# END rk3188-tailnet-hosts"
+
+
+def entries():
+    # Tailscale not (yet) up: keep the last block (it survives reboots) and exit 0; the timer retries.
+    r = subprocess.run(["tailscale", "status", "--json"], capture_output=True, text=True, timeout=30)
+    if r.returncode != 0:
+        print(f"tailscale status failed ({r.stderr.strip()[:100]}); block left as it is")
+        sys.exit(0)
+    st = json.loads(r.stdout)
+    if st.get("BackendState") != "Running":
+        print(f"tailscale is {st.get('BackendState')}; block left as it is")
+        sys.exit(0)
+    suffix = (st.get("MagicDNSSuffix") or "").rstrip(".")
+    out = {}
+    for n in [st.get("Self") or {}] + list((st.get("Peer") or {}).values()):
+        name = (n.get("DNSName") or "").rstrip(".")
+        v4 = [ip for ip in n.get("TailscaleIPs") or [] if ip.count(".") == 3]
+        # only names of this tailnet (shared-in nodes from other tailnets keep public DNS)
+        if name and v4 and suffix and name.endswith("." + suffix):
+            out[name] = v4[0]
+    return out
+
+
+def main():
+    want = entries()
+    old = open(HOSTS).read().splitlines()
+    keep, inside = [], False
+    for line in old:
+        if line == BEGIN:
+            inside = True
+        elif line == END:
+            inside = False
+        elif not inside:
+            keep.append(line)
+    while keep and keep[-1] == "":
+        keep.pop()
+    block = [BEGIN] + [f"{ip}\t{name}" for name, ip in sorted(want.items())] + [END]
+    new = "\n".join(keep + [""] + block) + "\n"
+    if new == "\n".join(old) + "\n":
+        return
+    fd, tmp = tempfile.mkstemp(dir="/etc", prefix=".hosts.")
+    with os.fdopen(fd, "w") as f:
+        f.write(new)
+        f.flush()
+        os.fsync(f.fileno())
+    os.chmod(tmp, 0o644)
+    os.replace(tmp, HOSTS)
+    print(f"{HOSTS}: {len(want)} tailnet names")
+
+
+if __name__ == "__main__":
+    main()

@@ -76,4 +76,5 @@ and this publication step).
 
 | | |
 |---|---|
+| `mcp-hub.md` | the box as an always-on MCP hub (mcp-gateway hub role): unprivileged user, memory cap, Funnel from the box, approvals on the PC, tailnet names without Tailscale DNS, what the hub can and cannot reach. Record: `experiments/2026-12-04_1500_mcp-hub-on-box.md` |
 | `tailscale.md` | Tailscale on the box: kernel needs (test 21: TUN, policy routing), signed apt repo, two systemd drop-ins (single TUN queue, no boot wait), nftables (ssh only on `tailscale0`, no inbound UDP), joining, key expiry; personal values as placeholders. Record: `experiments/2026-12-04_1400_tailscale-test21.md` |

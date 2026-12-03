@@ -1,0 +1,13 @@
+[Unit]
+Description=Refresh the tailnet names in /etc/hosts
+
+[Timer]
+# The block in /etc/hosts survives reboots, so nothing waits for this at boot. First run 2 minutes
+# after power-on: an earlier run (20 s) fell inside this box's boot (≈ 16 s kernel + 11 s userspace)
+# and kept "Startup finished" open for ≈ 9 s. Then every 5 minutes.
+OnBootSec=2min
+OnUnitActiveSec=5min
+AccuracySec=30s
+
+[Install]
+WantedBy=timers.target
