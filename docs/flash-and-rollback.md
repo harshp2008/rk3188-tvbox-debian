@@ -1,6 +1,25 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 18 = test 17 + three fixes — current image (built 2026-12-03, NOT yet tried on the box)
+## Test 20 = reboot CMD0 with controller interrupts off — current image (built 2026-12-03, NOT yet tried on the box)
+
+| | |
+|---|---|
+| file to flash | `out/test20/plan-b/boot-planB-uart2.img` |
+| sha256 | `6bba3d04f0bafd3af0c3d4dcaa2418313dcb25f5ad5b996e2cf007801b686cc6` |
+| Rockchip id | `d22ffb9d9602735ac7ca93e6536238c7c1aabe0e` |
+| kernel | `6.18.66-kiui-test20` = test 19 + patch 0027 (`clk_rk3188.restart_emmc_variant` default 2: controller interrupts off before the reboot CMD0; 0 and 3 selectable; controller reset removed). Config = test 19 except the name; DTBs identical |
+| rollback | test 19 `40c1315f889f6e6d13b7e8cf040b6cbc8d32f72887eda7a6b95a30570c920580` (what the box runs), test 18 `d5991a68…ebfc`; without a flash: write 0 to `/sys/module/clk_rk3188/parameters/restart_emmc_variant` before a reboot |
+
+Steps as for test 18 (read back must be test 19 `40c1315f…0580` before, `6bba3d04…6cc6` after); recorder
+`data/serial-test23-test20kernel-uart2.log`. **Never set `restart_emmc_variant` to 1 or 4 on test 19**
+(controller reset: that reboot fails into Mask ROM; test 20 refuses them).
+
+## Test 19 = diagnostic (flashed 2026-12-03; runs on the box)
+
+`out/test19/plan-b/boot-planB-uart2.img`, sha256 `40c1315f889f6e6d13b7e8cf040b6cbc8d32f72887eda7a6b95a30570c920580`,
+Rockchip id `8321627305b89384d57cafe0a4e4e6fd3f59260b`. Default (variant 0) = test 18 behaviour.
+
+## Test 18 = test 17 + three fixes (built 2026-12-03; ran on the box)
 
 | | |
 |---|---|

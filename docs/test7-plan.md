@@ -596,3 +596,20 @@ acks CMD_DONE before the poll; that is the whole `CD 0`; the CMD0 works. Variant
 sent (irq +0) → **reboot failed** (5,315+ ROM frames, then Mask ROM): the CMD0, not RST_n, resets the card.
 **Box in Mask ROM, needs a power-cycle.** Variants 2–4 not run; never run 1 or 4 again.
 Details: `experiments/2026-12-04_0800_test19-cd0-diagnosis.md`.
+
+### 2026-12-03: after the power-cycle: override PASS, variant 2 = CD 1
+
+Back on test 19, eMMC root, pen drive plugged in. Override on → `/dev/sda`, off → eMMC: PASS. Pen plugged: 15.6 s
+kernel + 10.3 s userspace = 25.9 s, ssh 61 s after `systemctl reboot` (57–62 s over 3); unplugged was 20.5 + 10.6 =
+31.1 s, ssh 52 s (ssh time includes the shutdown, which varies). Variant 2 (controller interrupts off before the
+CMD0): **`CD 1` after 1 ms, irq +0, 3 of 3 reboots**, 1 ROM frame each; variant 3: `CD 0`, irq +1. One slow
+shutdown (149 s) = a root login on ttyGS0 ignoring SIGTERM until systemd's 90 s timeout, not the eMMC.
+Details: `experiments/2026-12-04_0900_test19-variants-and-test20.md`.
+
+## Test 20 = test 19 + interrupts off before the reboot CMD0 by default (built 2026-12-03, NOT flashed)
+
+Patch 0027: `restart_emmc_variant` default 2; 0/3 selectable; controller reset removed, other values refused (→ 2).
+Image `out/test20/plan-b/boot-planB-uart2.img`, sha256 `6bba3d04f0bafd3af0c3d4dcaa2418313dcb25f5ad5b996e2cf007801b686cc6`,
+Rockchip id `d22ffb9d9602735ac7ca93e6536238c7c1aabe0e`. 0 warnings, config = test 19 except the name, 27 patches
+apply to pristine, 301 tests OK. On the box after flashing: `M1v interrupts off`, M2 `CD 1` after 1 ms on every
+reboot, 1 ROM frame; `reboot loader`; override; protected areas unchanged.

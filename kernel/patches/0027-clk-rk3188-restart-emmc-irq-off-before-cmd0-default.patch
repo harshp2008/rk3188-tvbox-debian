@@ -1,0 +1,68 @@
+--- a/drivers/clk/rockchip/clk-rk3188.c
++++ b/drivers/clk/rockchip/clk-rk3188.c
+@@ -1155,18 +1155,22 @@
+  * the interrupt count across the CMD0. restart_emmc_variant picks what is
+  * done right before the CMD0 (one variant per reboot):
+  *   0 = nothing more (test 18),
+- *   1 = controller + FIFO + DMA reset (CTRL bits 0-2, wait until clear),
+  *   2 = controller interrupts off (INTMASK 0, CTRL int_enable 0), so a
+  *       still-registered dw_mmc interrupt handler cannot see/ack it,
+- *   3 = card clock off + update, on + update, each update checked,
+- *   4 = 1, then 3, then 2.
++ *   3 = card clock off + update, on + update, each update checked.
++ * Test 19 on the box: with 0 and 3 the dw_mmc interrupt fires once during
++ * the CMD0 and its handler acks CMD_DONE ("CD 0"); with 2, "CD 1" after
++ * 1 ms (3 of 3 reboots). Test 20 (patch 0027): 2 is the default. The
++ * former 1 (controller/FIFO/DMA reset) kept the CMD0 from being sent and
++ * that reboot never came back (Mask ROM); 1 and 4 (= 1+3+2) are removed
++ * and refused: the CMD0 is what resets the card at reboot.
+  * dw_mmc: CLKDIV 0x08, CLKSRC 0x0c, TMOUT 0x14, MINTSTS 0x40, FIFOTH 0x4c,
+  * CDETECT 0x50, UHS_REG 0x74, BMOD 0x80; CTRL bit 4 int_enable, 5 dma_enable.
+  */
+-static int restart_emmc_variant;
++static int restart_emmc_variant = 2;
+ module_param(restart_emmc_variant, int, 0644);
+ MODULE_PARM_DESC(restart_emmc_variant,
+-		 "KIUI-3188 test 19 (diagnostic): before the reboot CMD0, 0 = nothing more (default), 1 = controller/FIFO/DMA reset, 2 = controller interrupts off, 3 = checked clock off/on updates, 4 = 1+3+2");
++		 "KIUI-3188 test 20: before the reboot CMD0, 2 = controller interrupts off (default), 0 = nothing more (test 18), 3 = checked clock off/on updates (diagnostic); anything else is refused and 2 is used");
+ 
+ static int kiui_emmc_irq;
+ 
+@@ -1228,16 +1232,13 @@
+ 
+ static void kiui_emmc_variant_prep(int v)
+ {
+-	int n, r1, r2;
++	int r1, r2;
+ 
+-	if (v == 1 || v == 4) {
+-		writel(readl(kiui_emmc + 0x00) | 0x7, kiui_emmc + 0x00);
+-		for (n = 0; n < 10000 && (readl(kiui_emmc + 0x00) & 0x7); n++)
+-			udelay(1);
+-		kiui_log("M1v reset: CTRL %08x after %d us (bits 2:0 must be 0), STATUS %08x",
+-			 readl(kiui_emmc + 0x00), n, readl(kiui_emmc + 0x48));
++	if (v != 0 && v != 2 && v != 3) {
++		kiui_log("M1v variant %d refused (only 0, 2, 3; a controller reset keeps the CMD0 from running): using 2", v);
++		v = 2;
+ 	}
+-	if (v == 3 || v == 4) {
++	if (v == 3) {
+ 		writel(0xffffffff, kiui_emmc + 0x44);
+ 		writel(0, kiui_emmc + 0x10);
+ 		r1 = kiui_emmc_cmd(DWMMC_CMD_UPD_CLK | DWMMC_CMD_PRV_DAT_WAIT, 0);
+@@ -1248,14 +1249,12 @@
+ 			 readl(kiui_emmc + 0x10), readl(kiui_emmc + 0x44),
+ 			 !!(readl(kiui_emmc + 0x44) & DWMMC_INT_HLE));
+ 	}
+-	if (v == 2 || v == 4) {
++	if (v == 2) {
+ 		writel(0, kiui_emmc + 0x24);
+ 		writel(readl(kiui_emmc + 0x00) & ~BIT(4), kiui_emmc + 0x00);
+ 		kiui_log("M1v interrupts off: INTMASK %08x CTRL %08x",
+ 			 readl(kiui_emmc + 0x24), readl(kiui_emmc + 0x00));
+ 	}
+-	if (v < 0 || v > 4)
+-		kiui_log("M1v variant %d unknown: nothing done", v);
+ }
+ 
+ static void rk3188_emmc_deinit(void)
