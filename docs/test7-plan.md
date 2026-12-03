@@ -619,3 +619,16 @@ reboot, 1 ROM frame; `reboot loader`; override; protected areas unchanged.
 `reboot loader` → 2207:310b; override PASS both ways; protected areas unchanged. ttyGS0 shell stopped before each
 reboot (no shutdown stalls; loader entry 15–20 s). Side note: two USB resets with a retried sector-0 read on the
 pen drive (not mounted, nothing written). Details: `experiments/2026-12-04_1000_test20-on-box.md`.
+
+## 2026-12-03: publication prep (no box work; private GitHub repo only)
+
+Audit of all history: Android serial/id/BT address, home Wi-Fi name, the home network's global IPv6
+prefixes, the box MAC, laptop paths, and 22 commits of built + vendor images under `out/`.
+History rewritten with git-filter-repo (every blob scrubbed, `out/` dropped), re-audit clean,
+pushed to the PRIVATE repo `harshp2008/rk3188-tvbox-debian`. Per-unit values now come from
+git-ignored `local.env`; the kernel build counter is pinned (`KBUILD_NUMBER` 22) and **test 20
+rebuilds byte-identical** (`6bba3d04…6cc6`). New: `tools/safe/` (read-only doctor, double-read
+backup, boot-only flasher; tested on a fake rkflashtool, not on the box), first-test profile
+(`PROFILE=firsttest`: no writable eMMC partition, USB-stick root; built, not booted),
+`boards/kaiboer-kiui-3188/`, porting docs, licences. RAM boot over USB: not verified.
+Details: `experiments/2026-12-04_1100_publish-prep.md`.
