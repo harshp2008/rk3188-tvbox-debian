@@ -58,7 +58,28 @@ Then take the whole-card backup from Linux if you want the loader area too:
 
 ## Reference hashes
 
-`boards/kaiboer-kiui-3188/reference-hashes.txt`, lines `test20-firsttest/...`
-(built without `local.env`, i.e. no fixed MAC). **Built on the laptop; this
-profile has NOT been booted on the box yet.** It differs from test 20, which
-did run, only in the command line and the release name above.
+`boards/kaiboer-kiui-3188/reference-hashes.txt`, lines `test20-firsttest/...`:
+`public` = built without `local.env` (no fixed MAC); `flashed` = with this box's
+MAC (uart2 `38b77ab0…7798`). It differs from test 20 only in the command line and
+the release name above.
+
+## On the real box (2026-12-03)
+
+Flashed with `tools/safe/flash-boot.py`, booted: root `/dev/sda` (USB stick),
+`mmcblk1: kiui_force_ro: read-only except partition ''`, `kiui_rw_part` empty,
+all ten partitions `ro` = 1, nothing from the eMMC mounted. A plain `reboot`
+came back by itself (reboot eMMC reset `CD 1`), `reboot loader` reached loader
+mode in ≈ 12 s. A whole-card backup taken while it ran and another one after
+the session are identical in every range (`toolkit-real-runs.md`): it wrote
+nothing to the eMMC. Then test 20 was flashed back with the same tool.
+
+Caveats seen on the box:
+
+* `/init` waits `EMMC_WAIT` (10 s) for an `emmcroot` that this profile does not
+  have before it takes the USB stick: boot is ≈ 10 s slower than test 20.
+* Without `BOARD_MAC` in `local.env` the USB gadget uses `02:00:00:00:00:01/02`,
+  so the laptop sees a different network interface than with test 20; build the
+  profile with the same `local.env` as your other images to keep ssh over USB
+  working.
+* Writes were not attempted (the laptop's command guard blocks `dd` to a
+  device); the proof is the read-only flags and the unchanged backups.

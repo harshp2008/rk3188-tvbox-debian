@@ -1,6 +1,6 @@
 # rk3188-tvbox-debian
 
-Debian 13 on an old RK3188 Android TV box (Kaiboer KIUI-3188) with a current
+Debian 13 on an old RK3188 Android TV box (KIUI-3188, sold as Kaiboer) with a current
 kernel.org kernel (6.18.66 LTS + 27 local patches). This repo is a
 **build-your-own-image toolkit and a lab notebook**, not a firmware download:
 it contains no images, no eMMC backups and no vendor binaries. You build
@@ -68,7 +68,7 @@ kernel's `dmesg`/`cpuinfo` and our own kernel (details:
 
 | | |
 |---|---|
-| model | `KIUI-3188` (stock build `rk31sdk-eng 4.2.2 JDQ39`, Feb 2014; brand Kaiboer) |
+| model | `KIUI-3188`: sold as Kaiboer (per the owner); the firmware itself only says `KIUI-3188` (stock build `rk31sdk-eng 4.2.2 JDQ39`, Feb 2014, manufacturer field `rockchip`) |
 | SoC | Rockchip RK3188: 4 × Cortex-A9 up to 1.416 GHz, Mali-400 MP4 |
 | RAM | 2 GiB DDR3 |
 | storage | 7.22 GiB eMMC |
@@ -76,6 +76,17 @@ kernel's `dmesg`/`cpuinfo` and our own kernel (details:
 | Wi-Fi | Realtek RTL8188EU on an internal USB hub |
 | video | HDMI (IT66121) and AV (RK1000) |
 | stock OS | Android 4.2.2 |
+
+### Why "kiui" everywhere
+
+`kiui` is the board's own name from its stock firmware: `ro.product.model=KIUI-3188`
+in Android's `build.prop` and `MACHINE_MODEL:KIUI-3188` in the loader's parameter
+block. The project uses it on purpose for everything that is specific to this
+board: file names (`rk3188-kiui-box.dts`), device-tree properties (`kiui,rmii-tx-offset`),
+kernel parameters (`mmcblk.kiui_force_ro`), log prefixes (`kiui-rst:`) and the
+kernel release (`6.18.66-kiui-test20`). It is kept as is: renaming would change
+every image hash, including the one of the image that ran on the box. A port to
+another board would use that board's own name the same way (`docs/porting.md`).
 
 ## 3. What this project does
 
@@ -143,6 +154,23 @@ Needs: Linux x86-64, ~10 GB free, `git`, `curl`, `gpg`, `xz`, `bzip2`, `make`,
 locally), `dpkg-deb`, `python3`, `rkflashtool`, `e2fsprogs`. No sudo, nothing installed system-wide. The Debian
 root filesystem for the USB stick: `tools/build-rootfs.sh` and
 `docs/pen-drive-setup.md`. Tests: `tests/run-all.sh` (laptop only).
+
+### Which tools have run on real hardware
+
+On this project's one box, 2026-12-03 (output and details: `docs/toolkit-real-runs.md`):
+
+| | real box | notes |
+|---|---|---|
+| `tools/safe/doctor.py` | **validated** | reported the box as matching; a block-size bug found on the box was fixed |
+| `tools/safe/emmc-backup.py --via loader` | **validated** | two runs, both reads matched each time; ≈ 25 min |
+| `tools/safe/emmc-backup.py --via ssh` | **validated** | under the first-test profile; whole card incl. loader area |
+| `tools/safe/compare-backups.py` | **validated** | |
+| `tools/safe/flash-boot.py` | **validated** | refuses without a backup; flashed test 20, the first-test profile and test 20 again; read-backs matched |
+| first-test profile | **validated** | booted from the USB stick, eMMC unchanged, reboot and `reboot loader` work |
+| `tools/build-all.sh` | **validated** | fresh clone reproduces every reference hash |
+| restore from a backup | not run | `docs/backup-and-restore.md` |
+| `doctor.py` on a box that differs, flasher read-back mismatch | fake device only | `tests/test_safe_tools.py` |
+| RAM boot over USB | not verified | `docs/usb-ram-boot.md` |
 
 Porting to another RK3188 box: `docs/porting.md`, and with an AI agent:
 `docs/ADAPT-WITH-CLAUDE-CODE.md`.

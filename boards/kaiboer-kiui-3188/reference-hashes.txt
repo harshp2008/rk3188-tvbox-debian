@@ -1,7 +1,8 @@
 # Reference sha256 of the plan-B boot images this tree builds (tools/build-all.sh checks them).
 # variant: public = no local.env (no fixed MAC, neutral USB gadget values)
 #          flashed = the images that ran on this project's box (need its MAC in local.env;
-#                    only the author can rebuild these; test 20 uart2 = 6bba3d04...6cc6 is on the box)
+#                    only the author can rebuild these; test 20 uart2 = 6bba3d04...6cc6 is on the box;
+#                    test20-firsttest uart2 = 38b77ab0...7798 booted on it 2026-12-03)
 # All with KBUILD_NUMBER=22 (the default in tools/build-kernel.sh).
 # variant  sha256  file (under out/)
 public  4638377650f7215069b9e3452fb8daee6dd8e786e41452efa6e613f1bd0f7b3a  test20/plan-b/boot-planB-uart0.img
@@ -16,3 +17,7 @@ flashed  607c7b817445fd5a9969ee3cf4ca98c3ec9464fcc491038ce2f537a1c97d4bcd  test2
 flashed  fadde4ebd19e6d03df2f7c19800ca5ef5bb1c4b495141edea55544601aa57c96  test20/plan-b/boot-planB-uart1.img
 flashed  6bba3d04f0bafd3af0c3d4dcaa2418313dcb25f5ad5b996e2cf007801b686cc6  test20/plan-b/boot-planB-uart2.img
 flashed  5d615054b73536b735875782ad41480329858dbfae0375e7eac145110bab49c5  test20/plan-b/boot-planB-uart3.img
+flashed  a459472edbd0e1ec38f1d731f414f12d734572a4f490b6325f1763949f303fab  test20-firsttest/plan-b/boot-planB-uart0.img
+flashed  b06ccced51f1cc9a3d190bc088555f55643dcee7626b126d31351c95dccf0962  test20-firsttest/plan-b/boot-planB-uart1.img
+flashed  38b77ab0ec8d47743eecbd7ede81b7aa6385efed040f0d3692a1eaa148ef7798  test20-firsttest/plan-b/boot-planB-uart2.img
+flashed  0e893606c4d7fb172f6e0c5e704855577a7ad0cce23a13552104d1edb0b5d2dd  test20-firsttest/plan-b/boot-planB-uart3.img

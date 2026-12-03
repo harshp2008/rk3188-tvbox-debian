@@ -1,4 +1,6 @@
-# Board: Kaiboer KIUI-3188 (RK3188 TV box)
+# Board: KIUI-3188 (RK3188 TV box), sold as Kaiboer
+
+The firmware only calls it `KIUI-3188`; "Kaiboer" is the brand it was sold under, per the owner.
 
 The one board this project was built and tested on (**one unit**). This folder
 names every board-specific piece, so a port to another RK3188 box knows what
@@ -41,7 +43,7 @@ Chip-level pieces (any RK3188) and generic tooling are listed in `docs/porting.m
 ## Files in this folder
 
 * `board.conf` — values read by `tools/safe/*.py`.
-* `parameter.txt` — the parameter block text from this box (read with `rkflashtool r 0 8`, CRC checked).
+* `parameter.txt` — the parameter block text from this box (read with `rkflashtool r 0 0x20`, CRC checked).
 * `loader-banner.txt` — loader serial banner fields `tools/safe/doctor.py --serial-log` checks.
 * `reference-hashes.txt` — sha256 of the images the current tree builds (public defaults, first-test
   profile, and the flashed test 20 that needs this box's MAC).

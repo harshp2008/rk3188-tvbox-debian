@@ -11,6 +11,7 @@ matter, grouped by problem, so you do not have to read all of them.
 | `../README.md` | risk, recovery ladder, step 0 (loader mode) |
 | `first-test-profile.md` | the recommended first build: eMMC writes all refused, root on a USB stick |
 | `backup-and-restore.md` | backup of your own eMMC (read twice), restore, why never another box's image |
+| `toolkit-real-runs.md` | what `tools/safe/` did on the real box, with output; what is not validated |
 | `usb-ram-boot.md` | can a kernel be tried from RAM over USB? (not verified) |
 | `flash-and-rollback.md` | every image that was flashed on the box, with hashes and rollbacks |
 | `first-boot-checklist.md`, `test6-checklist.md` | step-by-step checklists used on the box |
@@ -62,6 +63,7 @@ matter, grouped by problem, so you do not have to read all of them.
 | `formats.md` | KRNL and Android boot image containers, the Rockchip id |
 | `live-poke-table.md` | register pokes from the box shell (debug kit) |
 | `porting.md` | chip vs board vs generic pieces; how to check a change |
+| `publishing.md` | how the GitHub copy is scrubbed and kept in step (`publish-sync.sh`) |
 
 ## Plans and running log
 

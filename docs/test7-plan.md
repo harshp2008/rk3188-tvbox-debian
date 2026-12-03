@@ -632,3 +632,17 @@ backup, boot-only flasher; tested on a fake rkflashtool, not on the box), first-
 (`PROFILE=firsttest`: no writable eMMC partition, USB-stick root; built, not booted),
 `boards/kaiboer-kiui-3188/`, porting docs, licences. RAM boot over USB: not verified.
 Details: `experiments/2026-12-04_1100_publish-prep.md`.
+
+## 2026-12-03: safe-test toolkit on the box (test 20 at start and end)
+
+`publish-prep` merged into `master` (old master tagged `pre-publish-merge`); test 20 still rebuilds
+byte-identical. The merge deleted the untracked-now built images in `out/` from disk: restored from
+the tag, all hashes verified. On the box: `doctor` PASS after a fix (rkflashtool 5.2 reads/writes
+whole 16 KiB blocks; reads now rounded and trimmed, writes only whole aligned blocks, the flasher
+writes the whole boot partition); loader-way and ssh-way backups PASS (read twice each); against
+`b1f20ad0…` every range except boot and `emmcroot` matches, loader area included; flasher refuses
+without a backup, re-wrote test 20 over itself, flashed the first-test profile and test 20 back
+(read-backs OK, rollback printed first). First-test profile: root on the pen drive, eMMC fully
+read-only, plain reboot and `reboot loader` OK, eMMC identical before and after its reboots.
+Box: test 20, eMMC root, protected areas unchanged. New `tools/publish/publish-sync.sh`.
+Details: `experiments/2026-12-04_1200_toolkit-on-box.md`, `toolkit-real-runs.md`.
