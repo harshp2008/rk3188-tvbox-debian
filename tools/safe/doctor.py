@@ -3,7 +3,7 @@
 """doctor: READ-ONLY check of an RK3188 box before you write anything.
 
   1. Is a Rockchip device in rockusb mode on USB (lsusb 2207:310b)?
-  2. Read the parameter block (partition table) with `rkflashtool r 0 8` and
+  2. Read the parameter block (partition table) with `rkflashtool r 0 0x20` and
      check its CRC; print the layout in rkflashtool offsets and eMMC sectors.
   3. Compare it with this project's known layout (boards/<board>/parameter.txt)
      partition by partition: MATCH / DIFFERS / MISSING / EXTRA.
@@ -73,7 +73,7 @@ def main():
     else:
         rk = rksafe.Rk(allowed={"v", "r"})
         try:
-            ver = rk.read(["v"]).decode(errors="replace").strip()
+            ver = rk.version()
             print("[chip] %s" % (ver or "(no output)"))
         except SafetyError as e:
             print("[chip] version read failed: %s" % e)
@@ -96,7 +96,7 @@ def main():
     print("Compared with %s:" % os.path.relpath(os.path.join(board["dir"], "parameter.txt"), rksafe.REPO))
     rows = rksafe.compare_layout(found, board["parts"])
     for n, st, f, k in rows:
-        line = "  %-10s %-8s" % (n, st)
+        line = "  %-13s %-8s" % (n, st)
         if st == "DIFFERS":
             line += " box: %s | known: %s" % (rksafe.fmt_part(f, fw), rksafe.fmt_part(k, fw))
         print(line)
@@ -105,10 +105,10 @@ def main():
     ff, kf = rksafe.parameter_fields(text), rksafe.parameter_fields(board["parameter"])
     for key in ("MACHINE_MODEL", "MACHINE", "KERNEL_IMG", "ATAG"):
         if ff.get(key) != kf.get(key):
-            print("  %-10s DIFFERS  box: %r | known: %r" % (key, ff.get(key), kf.get(key)))
+            print("  %-13s DIFFERS  box: %r | known: %r" % (key, ff.get(key), kf.get(key)))
             problems.append("%s differs" % key)
         else:
-            print("  %-10s MATCH    %s" % (key, ff.get(key)))
+            print("  %-13s MATCH    %s" % (key, ff.get(key)))
     bo = [p for p in found if p[0] == board["BOOT_NAME"]]
     boot_ok = bool(bo) and bo[0][1:] == (board["BOOT_OFFSET"], board["BOOT_SECTORS"])
     print("  -> boot partition at the flasher's range 0x%x+0x%x: %s"

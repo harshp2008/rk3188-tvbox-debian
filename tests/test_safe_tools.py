@@ -113,7 +113,7 @@ class TestDoctor(SafeToolsBase):
                                       "0x%08x@0x%08x(boot)" % (BOOT_CNT, 0x50)))
         rc, o = self.run_tool("doctor.py")
         self.assertEqual(rc, 3, o)
-        self.assertIn("boot       DIFFERS", o)
+        self.assertRegex(o, r"\n  boot +DIFFERS")
         self.assertNotIn("w", self.commands())
 
     def test_bad_crc(self):
@@ -223,6 +223,26 @@ class TestFlash(SafeToolsBase):
         self.assertEqual(self.disk_bytes(), before)
         self.assertNotIn("w", self.commands())
 
+    def test_same_image_is_a_no_op_unless_asked(self):
+        _, _, out = self.make_backup()
+        self.assertEqual(self.flash(out, "--confirm", "WRITE")[0], 0)
+        open(self.log, "w").close()
+        rc, o = self.flash(out, "--confirm", "WRITE")
+        self.assertEqual(rc, 0, o)
+        self.assertIn("already holds exactly this image", o)
+        self.assertNotIn("w", self.commands())
+        rc, o = self.flash(out, "--confirm", "WRITE", "--write-anyway")
+        self.assertEqual(rc, 0, o)
+        self.assertLess(o.index("ROLLBACK"), o.index("$ rkflashtool w"))
+        self.assertIn("read-back sha256", o)
+
+    def test_odd_read_sizes(self):
+        """rkflashtool returns whole 16 KiB blocks; read_range trims."""
+        from unittest import mock
+        with mock.patch.dict(os.environ, {k: v for k, v in self.env.items() if k.startswith(("FAKE_", "RKFLASH"))}):
+            rk = rksafe.Rk(allowed={"r"}, log=lambda *a: None)
+            self.assertEqual(rk.read_range(0x3, 0x5), self.disk_bytes()[(FW + 3) * 512:(FW + 8) * 512])
+
     def test_not_confirmed(self):
         _, _, out = self.make_backup()
         before = self.disk_bytes()
@@ -242,8 +262,9 @@ class TestFlash(SafeToolsBase):
         self.assertEqual(after[e:], before[e:])
         img = open(self.img, "rb").read()
         self.assertEqual(after[s:s + len(img)], img)
+        self.assertEqual(after[s + len(img):e], b"\0" * (e - s - len(img)))   # rest of boot zeroed
         writes = [l.split() for l in open(self.log) if l.startswith("w ")]
-        self.assertEqual(writes, [["w", "0x40", hex(len(img) // 512)]])
+        self.assertEqual(writes, [["w", "0x40", "0x100"]])                    # whole partition
         # the printed rollback puts the old partition back
         line = [l for l in o.splitlines() if "to what is there now" in l][0]
         pre = line.split("< ")[1].strip()
@@ -268,6 +289,10 @@ class TestWrapper(unittest.TestCase):
         with self.assertRaises(rksafe.SafetyError):
             rk._check(["P"])
         rk._check(["w", "0x8000", "0x8000"])
+        with self.assertRaises(rksafe.SafetyError):
+            rk._check(["w", "0x8000", "0x10"])                     # not whole 16 KiB blocks
+        with self.assertRaises(rksafe.SafetyError):
+            rk._check(["w", "0x8010", "0x20"])
         ro = rksafe.Rk(allowed={"v", "r"}, log=lambda *a: None)
         with self.assertRaises(rksafe.SafetyError):
             ro._check(["w", "0x8000", "0x1"])

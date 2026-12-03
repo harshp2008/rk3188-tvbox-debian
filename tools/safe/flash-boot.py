@@ -59,6 +59,8 @@ def main():
     ap.add_argument("--backup", required=True, help="backup folder from tools/safe/emmc-backup.py")
     ap.add_argument("--board", default=rksafe.DEFAULT_BOARD)
     ap.add_argument("--dry-run", action="store_true", help="all checks and reads, no write")
+    ap.add_argument("--write-anyway", action="store_true",
+                    help="write even if the partition already holds this image (tests the tool)")
     ap.add_argument("--confirm", help=argparse.SUPPRESS)   # tests: skip the typed prompt
     a = ap.parse_args()
 
@@ -78,11 +80,15 @@ def main():
         rkimg.verify_android_bytes(data, partition_size=part_bytes)
     except Exception as e:  # rkimg raises RkImgError with the reason
         raise SafetyError("%s is not a boot image the loader accepts: %s" % (a.image, e))
-    if len(data) % SECTOR:
-        data += b"\0" * (SECTOR - len(data) % SECTOR)
-    nsec = len(data) // SECTOR
+    img_sha = rksafe.sha256_bytes(data)
+    img_len = len(data)
+    # always the whole partition (image + zeros): rkflashtool writes whole 16 KiB
+    # blocks, and the loader's partition is then exactly what was checked
+    data += b"\0" * (part_bytes - len(data))
+    nsec = bcnt
     want = rksafe.sha256_bytes(data)
-    print("[image] OK: %s, %d sectors, sha256 %s" % (a.image, nsec, want))
+    print("[image] OK: %s, %d bytes, sha256 %s; written as the whole partition (0x%x sectors, sha256 %s)"
+          % (a.image, img_len, img_sha, nsec, want))
 
     # 3. box
     if not rksafe.usb_devices(board["USB_ID"]):
@@ -103,9 +109,11 @@ def main():
     with open(pre, "wb") as f:
         f.write(cur)
     print("[box] current boot partition saved: %s (sha256 %s)" % (pre, rksafe.sha256_bytes(cur)))
-    if cur[:len(data)] == data:
-        print("[box] the box already has this image in the boot partition; nothing to do.")
-        return 0
+    if cur == data:
+        print("[box] the boot partition already holds exactly this image (a write would change nothing).")
+        if not a.write_anyway:
+            print("Nothing written. (--write-anyway writes it again, e.g. to test this tool.)")
+            return 0
 
     # 5. rollback, printed BEFORE anything is written
     print()

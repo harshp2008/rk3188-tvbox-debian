@@ -26,6 +26,7 @@ if cmd == "v":
     print("chip version: 31 38 31 33 (fake RK3188)")
 elif cmd == "r":
     off, cnt = int(args[1], 0), int(args[2], 0)
+    cnt = -(-cnt // 0x20) * 0x20     # like rkflashtool 5.2 on the box: whole 16 KiB blocks
     with open(disk, "rb") as f:
         f.seek((fw + off) * 512)
         data = bytearray(f.read(cnt * 512))
@@ -39,6 +40,8 @@ elif cmd == "r":
     sys.stdout.buffer.write(data)
 elif cmd == "w":
     off, cnt = int(args[1], 0), int(args[2], 0)
+    if off % 0x20 or cnt % 0x20:
+        sys.exit("fake: unaligned write (real rkflashtool behaviour unknown)")
     data = sys.stdin.buffer.read()
     if len(data) != cnt * 512:
         sys.exit("fake: short write input")

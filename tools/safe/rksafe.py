@@ -19,6 +19,10 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
 DEFAULT_BOARD = os.path.join(REPO, "boards", "kaiboer-kiui-3188")
 SECTOR = 512
+# rkflashtool 5.2 moves data in 16 KiB blocks: on the real box `r 0 8` returned
+# 32 sectors (2026-12-03). Reads are rounded up and trimmed here; writes must be
+# whole, aligned blocks so nothing past the requested range can be written.
+RK_BLOCK = 0x20
 
 # rkflashtool commands by effect (rkflashtool v5.2 usage text)
 READ_ONLY_CMDS = {"v", "n", "p", "r"}          # chip version, flash info, parameters, read flash
@@ -183,6 +187,8 @@ class Rk:
             if cnt <= 0 or off < 0:
                 raise SafetyError("bad range %s %s" % (args[1], args[2]))
             if cmd == "w":
+                if off % RK_BLOCK or cnt % RK_BLOCK:
+                    raise SafetyError("write 0x%x+0x%x is not whole 0x%x-sector blocks" % (off, cnt, RK_BLOCK))
                 first, count = self._wrange
                 if off < first or off + cnt > first + count:
                     raise SafetyError("write 0x%x+0x%x lies outside the allowed range 0x%x+0x%x"
@@ -203,10 +209,20 @@ class Rk:
         return None if out_path else p.stdout
 
     def read_range(self, off, cnt):
-        data = self.read(["r", "0x%x" % off, "0x%x" % cnt])
-        if len(data) != cnt * SECTOR:
-            raise SafetyError("read 0x%x+0x%x returned %d bytes, expected %d" % (off, cnt, len(data), cnt * SECTOR))
-        return data
+        """Exactly cnt sectors from offset off (rkflashtool returns whole blocks)."""
+        want = -(-cnt // RK_BLOCK) * RK_BLOCK
+        data = self.read(["r", "0x%x" % off, "0x%x" % want])
+        if len(data) != want * SECTOR:
+            raise SafetyError("read 0x%x+0x%x returned %d bytes, expected %d" % (off, want, len(data), want * SECTOR))
+        return data[:cnt * SECTOR]
+
+    def version(self):
+        """'chip version: ...' (rkflashtool prints it on stderr)."""
+        self._check(["v"])
+        self.log("  $ %s v" % os.path.basename(self.exe))
+        p = subprocess.run([self.exe, "v"], capture_output=True, text=True)
+        lines = [l for l in (p.stdout + p.stderr).splitlines() if "chip version" in l]
+        return lines[-1].split("info:", 1)[-1].strip() if lines else ""
 
     def write_range(self, off, data):
         if len(data) % SECTOR:
@@ -221,7 +237,7 @@ class Rk:
                               % (" ".join(args), p.returncode, p.stderr.decode(errors="replace").strip()[-300:]))
 
 
-def read_parm(rk, sectors=8):
+def read_parm(rk, sectors=RK_BLOCK):
     """Parameter text from rkflashtool offset 0 (raw PARM block, CRC checked)."""
     raw = rk.read_range(0, sectors)
     text, crc_ok, stored, calc = parse_parm_block(raw)
