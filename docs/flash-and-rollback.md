@@ -1,6 +1,6 @@
 # Flashing a test kernel and rolling back (KIUI-3188 / RK3188)
 
-## Test 20 = reboot CMD0 with controller interrupts off — current image (built 2026-12-03, NOT yet tried on the box)
+## Test 20 = reboot CMD0 with controller interrupts off — current image (built 2026-12-03; runs on the box: CD 1 on every reboot)
 
 | | |
 |---|---|

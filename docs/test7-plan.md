@@ -613,3 +613,9 @@ Image `out/test20/plan-b/boot-planB-uart2.img`, sha256 `6bba3d04f0bafd3af0c3d4dc
 Rockchip id `d22ffb9d9602735ac7ca93e6536238c7c1aabe0e`. 0 warnings, config = test 19 except the name, 27 patches
 apply to pristine, 301 tests OK. On the box after flashing: `M1v interrupts off`, M2 `CD 1` after 1 ms on every
 reboot, 1 ROM frame; `reboot loader`; override; protected areas unchanged.
+
+2026-12-03: test 20 flashed (read-back before `40c1315f…0580`, after `6bba3d04…6cc6`). **M2 `CD 1` after 1 ms,
++0 dw_mmc interrupts, on all 6 test-20 reboots** (3 plain, `reboot loader`, override on/off), 1 ROM frame each;
+`reboot loader` → 2207:310b; override PASS both ways; protected areas unchanged. ttyGS0 shell stopped before each
+reboot (no shutdown stalls; loader entry 15–20 s). Side note: two USB resets with a retried sector-0 read on the
+pen drive (not mounted, nothing written). Details: `experiments/2026-12-04_1000_test20-on-box.md`.
