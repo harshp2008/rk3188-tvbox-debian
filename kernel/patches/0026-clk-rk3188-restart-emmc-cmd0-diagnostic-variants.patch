@@ -1,0 +1,161 @@
+--- a/drivers/clk/rockchip/clk-rk3188.c
++++ b/drivers/clk/rockchip/clk-rk3188.c
+@@ -10,9 +10,13 @@
+ #include <linux/cpumask.h>
+ #include <linux/delay.h>
+ #include <linux/io.h>
++#include <linux/kernel_stat.h>
+ #include <linux/moduleparam.h>
+ #include <linux/of.h>
+ #include <linux/of_address.h>
++#include <linux/of_irq.h>
++#include <linux/of_platform.h>
++#include <linux/platform_device.h>
+ #include <linux/printk.h>
+ #include <linux/reboot.h>
+ #include <asm/fncpy.h>
+@@ -1143,6 +1147,73 @@
+ 		 (g5 & BIT(12)) ? "GATED" : "on");
+ }
+ 
++/*
++ * KIUI-3188 local patch (test 19, diagnostic): why does the pre-idle CMD0
++ * never report command-done (M2 "CD 0") since dw_mmc owns the controller,
++ * even with PWREN 1 (test 18)? M0x logs the rest of the controller state,
++ * the dw_mmc device's runtime-PM state and its interrupt count; M2x logs
++ * the interrupt count across the CMD0. restart_emmc_variant picks what is
++ * done right before the CMD0 (one variant per reboot):
++ *   0 = nothing more (test 18),
++ *   1 = controller + FIFO + DMA reset (CTRL bits 0-2, wait until clear),
++ *   2 = controller interrupts off (INTMASK 0, CTRL int_enable 0), so a
++ *       still-registered dw_mmc interrupt handler cannot see/ack it,
++ *   3 = card clock off + update, on + update, each update checked,
++ *   4 = 1, then 3, then 2.
++ * dw_mmc: CLKDIV 0x08, CLKSRC 0x0c, TMOUT 0x14, MINTSTS 0x40, FIFOTH 0x4c,
++ * CDETECT 0x50, UHS_REG 0x74, BMOD 0x80; CTRL bit 4 int_enable, 5 dma_enable.
++ */
++static int restart_emmc_variant;
++module_param(restart_emmc_variant, int, 0644);
++MODULE_PARM_DESC(restart_emmc_variant,
++		 "KIUI-3188 test 19 (diagnostic): before the reboot CMD0, 0 = nothing more (default), 1 = controller/FIFO/DMA reset, 2 = controller interrupts off, 3 = checked clock off/on updates, 4 = 1+3+2");
++
++static int kiui_emmc_irq;
++
++static unsigned int kiui_emmc_irqcount(void)
++{
++	return kiui_emmc_irq > 0 ? kstat_irqs_usr(kiui_emmc_irq) : 0;
++}
++
++static void kiui_emmc_state(void)
++{
++	struct device_node *np;
++	struct platform_device *pdev = NULL;
++	struct resource r;
++	const char *rpm = "?";
++	int usage = -1;
++
++	for_each_compatible_node(np, NULL, "rockchip,rk2928-dw-mshc") {
++		if (of_address_to_resource(np, 0, &r) || r.start != RK3188_EMMC_BASE)
++			continue;
++		if (kiui_emmc_irq <= 0)
++			kiui_emmc_irq = irq_of_parse_and_map(np, 0);
++		pdev = of_find_device_by_node(np);
++		of_node_put(np);
++		break;
++	}
++#ifdef CONFIG_PM
++	if (pdev) {
++		static const char * const st[] = { "active", "resuming", "suspended", "suspending" };
++		unsigned int s = pdev->dev.power.runtime_status;
++
++		rpm = s < ARRAY_SIZE(st) ? st[s] : "?";
++		usage = atomic_read(&pdev->dev.power.usage_count);
++	}
++#endif
++	kiui_log("M0x CLKDIV %08x CLKSRC %08x TMOUT %08x INTMASK %08x MINTSTS %08x CMDARG %08x CMD %08x FIFOTH %08x CDETECT %08x UHS %08x BMOD %08x",
++		 readl(kiui_emmc + 0x08), readl(kiui_emmc + 0x0c), readl(kiui_emmc + 0x14),
++		 readl(kiui_emmc + 0x24), readl(kiui_emmc + 0x40), readl(kiui_emmc + 0x28),
++		 readl(kiui_emmc + 0x2c), readl(kiui_emmc + 0x4c), readl(kiui_emmc + 0x50),
++		 readl(kiui_emmc + 0x74), readl(kiui_emmc + 0x80));
++	kiui_log("M0x dw_mmc device %s, driver %s, runtime PM %s (usage %d), irq %d count %u; variant %d",
++		 pdev ? dev_name(&pdev->dev) : "NOT FOUND",
++		 (pdev && pdev->dev.driver) ? pdev->dev.driver->name : "none", rpm, usage,
++		 kiui_emmc_irq, kiui_emmc_irqcount(), READ_ONCE(restart_emmc_variant));
++	if (pdev)
++		put_device(&pdev->dev);
++}
++
+ /* start a command, wait until the controller has taken it; returns 0 or -1 */
+ static int kiui_emmc_cmd(u32 cmd, u32 arg)
+ {
+@@ -1155,9 +1226,42 @@
+ 	return n ? 0 : -1;
+ }
+ 
++static void kiui_emmc_variant_prep(int v)
++{
++	int n, r1, r2;
++
++	if (v == 1 || v == 4) {
++		writel(readl(kiui_emmc + 0x00) | 0x7, kiui_emmc + 0x00);
++		for (n = 0; n < 10000 && (readl(kiui_emmc + 0x00) & 0x7); n++)
++			udelay(1);
++		kiui_log("M1v reset: CTRL %08x after %d us (bits 2:0 must be 0), STATUS %08x",
++			 readl(kiui_emmc + 0x00), n, readl(kiui_emmc + 0x48));
++	}
++	if (v == 3 || v == 4) {
++		writel(0xffffffff, kiui_emmc + 0x44);
++		writel(0, kiui_emmc + 0x10);
++		r1 = kiui_emmc_cmd(DWMMC_CMD_UPD_CLK | DWMMC_CMD_PRV_DAT_WAIT, 0);
++		writel(1, kiui_emmc + 0x10);
++		r2 = kiui_emmc_cmd(DWMMC_CMD_UPD_CLK | DWMMC_CMD_PRV_DAT_WAIT, 0);
++		kiui_log("M1v clock: off+update %d, on+update %d; CLKDIV %08x CLKSRC %08x CLKENA %08x RINTSTS %08x (HLE %d)",
++			 r1, r2, readl(kiui_emmc + 0x08), readl(kiui_emmc + 0x0c),
++			 readl(kiui_emmc + 0x10), readl(kiui_emmc + 0x44),
++			 !!(readl(kiui_emmc + 0x44) & DWMMC_INT_HLE));
++	}
++	if (v == 2 || v == 4) {
++		writel(0, kiui_emmc + 0x24);
++		writel(readl(kiui_emmc + 0x00) & ~BIT(4), kiui_emmc + 0x00);
++		kiui_log("M1v interrupts off: INTMASK %08x CTRL %08x",
++			 readl(kiui_emmc + 0x24), readl(kiui_emmc + 0x00));
++	}
++	if (v < 0 || v > 4)
++		kiui_log("M1v variant %d unknown: nothing done", v);
++}
++
+ static void rk3188_emmc_deinit(void)
+ {
+ 	u32 st, pwren, ints = 0;
++	unsigned int irq0, irq1;
+ 	int ret, n;
+ 
+ 	if (!kiui_emmc) {
+@@ -1169,6 +1273,7 @@
+ 		 readl(kiui_emmc + 0x00), readl(kiui_emmc + 0x04), readl(kiui_emmc + 0x10),
+ 		 readl(kiui_emmc + 0x18), readl(kiui_emmc + 0x48), readl(kiui_emmc + 0x44),
+ 		 readl(kiui_emmc + 0x78));
++	kiui_emmc_state();
+ 	if (!READ_ONCE(restart_emmc_reset)) {
+ 		kiui_log("M1 restart_emmc_reset=0: eMMC left alone");
+ 		return;
+@@ -1192,6 +1297,8 @@
+ 		kiui_log("M1 card clock was off: CLKENA = 1, update-clock command -> %d", ret);
+ 	}
+ 
++	kiui_emmc_variant_prep(READ_ONCE(restart_emmc_variant));
++	irq0 = kiui_emmc_irqcount();
+ 	writel(0xffffffff, kiui_emmc + 0x44);			/* clear RINTSTS */
+ 	ret = kiui_emmc_cmd(DWMMC_CMD_INIT | DWMMC_CMD_PRV_DAT_WAIT | 0 /* CMD0 */,
+ 			    0xf0f0f0f0);
+@@ -1205,6 +1312,10 @@
+ 	kiui_log("M2 CMD0 arg f0f0f0f0 (GO_PRE_IDLE): start taken %s, RINTSTS %08x (CD %d, HLE %d) after %d ms, STATUS %08x",
+ 		 ret ? "NO (timeout)" : "yes", ints, !!(ints & DWMMC_INT_CD),
+ 		 !!(ints & DWMMC_INT_HLE), n, st);
++	irq1 = kiui_emmc_irqcount();
++	kiui_log("M2x variant %d: dw_mmc irq %d count %u -> %u (+%u) during the CMD0; MINTSTS %08x INTMASK %08x CTRL %08x",
++		 READ_ONCE(restart_emmc_variant), kiui_emmc_irq, irq0, irq1, irq1 - irq0,
++		 readl(kiui_emmc + 0x40), readl(kiui_emmc + 0x24), readl(kiui_emmc + 0x00));
+ 	writel(0xffffffff, kiui_emmc + 0x44);
+ 
+ 	writel(0, kiui_emmc + 0x18);				/* CTYPE: 1-bit */

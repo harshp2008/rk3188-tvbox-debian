@@ -579,3 +579,20 @@ guard line now `mmcblk1: kiui_force_ro …`; plain reboot (1 ROM frame) and `reb
 PASS; protected areas unchanged. **M2 still `CD 0`** although `M1p PWREN 00000000 -> 00000001`: PWREN is ruled
 out as the cause; the RST_n pulse still resets the card. Unplugged-pen boot time not measured yet (needs the
 drive pulled by hand). Details: `experiments/2026-12-04_0600_test18-on-box.md`.
+
+### 2026-12-03: test 18 with the pen drive unplugged (no flash)
+
+`no USB disk at all after 5 s (unplugged)` → eMMC root; 20.5 s kernel + 10.6 s userspace = 31.1 s (plugged:
+15.8 + 10.3 = 26.1 s); ssh 52 s after `systemctl reboot`. `reboot loader` PASS; protected areas unchanged. Pen drive
+back + override: open. Details: `experiments/2026-12-04_0700_test18-unplugged-boot.md`.
+
+## Test 19 = test 18 + reboot CMD0 diagnostics (patch 0026; flashed 2026-12-03)
+
+`clk_rk3188.restart_emmc_variant` (0 = test 18; 1 controller reset; 2 interrupts off; 3 checked clock updates;
+4 = 1+3+2), M0x/M2x logs incl. the dw_mmc irq count. Image `out/test19/plan-b/boot-planB-uart2.img`, sha256
+`40c1315f889f6e6d13b7e8cf040b6cbc8d32f72887eda7a6b95a30570c920580`, Rockchip id `8321627305b89384d57cafe0a4e4e6fd3f59260b`.
+Flashed (read-backs OK). Variant 0: **dw_mmc irq 37 +1 during the CMD0**: the still-registered dw_mmc handler
+acks CMD_DONE before the poll; that is the whole `CD 0`; the CMD0 works. Variant 1: controller reset → CMD0 not
+sent (irq +0) → **reboot failed** (5,315+ ROM frames, then Mask ROM): the CMD0, not RST_n, resets the card.
+**Box in Mask ROM, needs a power-cycle.** Variants 2–4 not run; never run 1 or 4 again.
+Details: `experiments/2026-12-04_0800_test19-cd0-diagnosis.md`.

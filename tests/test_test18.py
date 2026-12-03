@@ -251,7 +251,8 @@ def added(p):
 class TestPatches(unittest.TestCase):
     def test_order_and_count(self):
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
-        self.assertEqual([n[:4] for n in names], ["%04d" % i for i in range(1, 26)])
+        # test 18 had 0001-0025; later builds add on top
+        self.assertEqual([n[:4] for n in names][:25], ["%04d" % i for i in range(1, 26)])
 
     def test_0024_pwren(self):
         p = patch("0024-")
@@ -304,8 +305,10 @@ class TestConfig(unittest.TestCase):
 
 class TestVersions(unittest.TestCase):
     def test_names(self):
-        self.assertIn('VERSION="test18', read("initramfs", "os-release"))
-        self.assertIn('CONFIG_LOCALVERSION="-kiui-test18"', read("kernel", "rk3188-kiui.config"))
+        o = read("initramfs", "os-release")
+        self.assertGreaterEqual(int(re.search(r'VERSION="test(\d+)', o).group(1)), 18)
+        if os.path.exists(CFG18):
+            self.assertIn('CONFIG_LOCALVERSION="-kiui-test18"', read("kernel", "config-6.18.66-kiui-test18"))
 
 
 @unittest.skipUnless(os.path.isdir(T18), "out/test18 not built yet")
