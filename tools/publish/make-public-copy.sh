@@ -20,7 +20,7 @@ BRANCH=${1:-$(git rev-parse --abbrev-ref HEAD)}
 RULES=$REPO/local.scrub-rules
 LITERALS=$REPO/local.scrub-literals
 PY=${FILTER_PY:-$REPO/build/publish/venv/bin/python3}   # a python with git_filter_repo
-DEST=$REPO/build/publish/clean
+DEST=${DEST:-$REPO/build/publish/clean}
 
 [ -s "$RULES" ] || { echo "no $RULES"; exit 1; }
 [ -s "$LITERALS" ] || { echo "no $LITERALS"; exit 1; }
