@@ -532,3 +532,16 @@ read-only no-journal look for the override). Plain reboot (1 ROM frame) and `reb
 root. Override: `/rk3188-boot-from-pen` on the pen drive → next boot on `/dev/sda` with the eMMC not mounted;
 removed → back on the eMMC. Protected areas unchanged, no mmc errors.
 Details: `experiments/2026-12-04_0300_emmc-root-test17-on-box.md`.
+
+### 2026-12-03: M2 `CD 0` explained; stray nft file removed (no flash)
+
+M2 `CD 0` (tests 14–17, 13 of 13 reboots, every one back on 1 ROM frame; tests 11–13: 18 × `CD 1`): before
+our restart-prepare hook runs, `device_shutdown()` → `mmc_shutdown()` puts the card to sleep (CMD5, STATUS
+response index 5; eMMC 4.41, no power-off notify), and dw_mmc's power-off clears CLKENA and **PWREN**. M1
+turns the clock back on, but PWREN stays 0, and the controller never reports the CMD0 done (most likely
+cause; not proven). Harmless so far: all I/O is done and the card is asleep, there is no vmmc and no PWREN
+pin (the card stays powered), and M4's RST_n pulse resets the card (`RST_n_FUNCTION` = 1, `emmc-rst`
+muxed). The ROM also sends its own CMD0. Possible hardening (test 18, not built): PWREN = 1 before the CMD0 in
+0017. `/root/nftables.conf.new` was a byte-identical staging copy of `/etc/nftables.conf` (firewall loaded
+and dropping as configured), referenced nowhere: deleted from the eMMC root. The pen drive has the same
+copy: left unchanged. Details: `experiments/2026-12-04_0400_m2-cd0-and-nft-cleanup.md`.
