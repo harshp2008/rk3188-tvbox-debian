@@ -111,6 +111,8 @@ another board would use that board's own name the same way (`docs/porting.md`).
 | `reboot loader` (flash mode from Linux) | yes | |
 | root on the eMMC, USB-stick fallback and override | yes | test 17–20 |
 | eMMC write guard (only `emmcroot` writable; nothing in the first-test profile) | yes | patches 0020/0023 |
+| Tailscale (remote ssh without opening a port) | yes, since test 21 | `docs/tailscale.md` |
+| always-on use: the box runs the hub of [mcp-gateway](https://github.com/harshp2008/mcp-gateway), fronting the owner's laptops | yes, since test 21 (3 Dec 2026), running day to day | `docs/mcp-hub.md` |
 
 ### Not done
 
