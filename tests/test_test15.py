@@ -52,6 +52,9 @@ class TestPatch0022(unittest.TestCase):
     def test_mainline_path_kept(self):
         # arg 0 = the unchanged mainline poll, with the configurable timeout
         self.assertIn("err = __mmc_poll_for_busy(host, MMC_OP_COND_PERIOD_US, tmo,", self.a)
+
+    @unittest.skipUnless(os.path.isdir(os.path.join(ROOT, "src", "linux-6.18.66")), "kernel source not fetched")
+    def test_mainline_path_kept_in_source(self):
         self.assertIn("cmd->arg = cmd->resp[0] | BIT(30);", read("src", "linux-6.18.66", "drivers", "mmc", "core", "mmc_ops.c"))
 
     def test_fixed_argument_used_for_every_cmd1(self):

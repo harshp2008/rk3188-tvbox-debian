@@ -21,6 +21,11 @@ stand-ins, not what the box printed:
 | `example-ssid` | the Wi-Fi network name the stock Android joined |
 | `XXXXXXXXXX`, `android-0000000000000000`, `02:00:00:00:00:b7` | the Android serial number, Android id hostname, Bluetooth address |
 | `<repo>`, `<home>`, `<vendor-backup>` | paths on the build laptop |
+| `000000000000`, `<usb-stick-serial>` after `SerialNumber:` | USB serial strings of the Wi-Fi adapter and the pen drive (replaced when the capture was committed) |
+
+A line `[... this shell prompt repeated N times ...]` marks a stretch where a
+shell printed its prompt in a loop (55 MB in the test 9 kernel's capture); only
+the repeats were removed.
 
 The private RFC 1918 addresses (192.168.1.x on the home LAN, 192.168.7.x on
 the USB link) are left as they were.

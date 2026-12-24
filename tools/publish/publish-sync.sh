@@ -5,7 +5,12 @@
 #
 #   tools/publish/publish-sync.sh            # scrub master, audit, push (fast-forward only)
 #   tools/publish/publish-sync.sh --dry-run  # everything except the push
-#   BRANCH=x REMOTE=https://github.com/... tools/publish/publish-sync.sh
+#   BRANCH=x tools/publish/publish-sync.sh   # scrub branch x, push it as branch x
+#                                            # (for a pull request; main is not touched)
+#   PUSH_AS=name REMOTE=https://github.com/... tools/publish/publish-sync.sh
+#
+# Only BRANCH=master goes to the remote main by default. Any other branch is
+# pushed under its own name; PUSH_AS overrides the remote branch name.
 #
 # How it stays in step: tools/publish/make-public-copy.sh rewrites the local
 # branch with git-filter-repo and the same git-ignored rules every time.
@@ -20,6 +25,7 @@ set -euo pipefail
 cd "$(dirname "$0")/../.."
 REPO=$PWD
 BRANCH=${BRANCH:-master}
+if [ "$BRANCH" = master ]; then PUSH_AS=${PUSH_AS:-main}; else PUSH_AS=${PUSH_AS:-$BRANCH}; fi
 REMOTE=${REMOTE:-https://github.com/harshp2008/rk3188-tvbox-debian.git}
 DEST=$REPO/build/publish/sync
 DRY=0
@@ -52,9 +58,10 @@ if git ls-remote --exit-code origin refs/heads/main >/dev/null 2>&1; then
 else
   echo "remote has no main yet: first push"
 fi
-if command -v gh >/dev/null; then
+echo "push: $BRANCH -> remote branch $PUSH_AS"
+if command -v gh >/dev/null && [ "${REMOTE#https://github.com/}" != "$REMOTE" ]; then
   echo "visibility: $(gh repo view "${REMOTE%.git}" --json visibility -q .visibility 2>/dev/null || echo unknown)"
 fi
 if [ "$DRY" = 1 ]; then echo "DRY RUN: not pushed"; exit 0; fi
-git push origin main
-echo "pushed: $(git rev-parse main)"
+git push origin "main:refs/heads/$PUSH_AS"
+echo "pushed: $(git rev-parse main) to $PUSH_AS"

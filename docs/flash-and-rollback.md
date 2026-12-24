@@ -49,7 +49,7 @@ Steps as for test 17: `verify-android` → `rockchip id 68809dee…a5c2`; loader
 `systemctl reboot --reboot-argument=loader`; read back `boot` to `build/pre-test18-boot.img`
 (must be test 17 `ef738bd4…e3f1`); write; read back to `build/rb-test18-after.img` (must be
 `d5991a68…ebfc`); new recorder `data/serial-test21-test18kernel-uart2.log`; `rkflashtool b`.
-After boot: `docs/test7-plan.md`, "Test 18".
+After boot: `docs/archive/test7-plan.md`, "Test 18".
 
 ## Test 17 = eMMC migration test 4 (built 2026-12-03; runs on the box: eMMC root, override and reboots work)
 
@@ -67,7 +67,7 @@ Steps as for test 16: `verify-android` → `rockchip id 28e83714…6735`; loader
 `systemctl reboot --reboot-argument=loader`; read back `boot` to `build/pre-test17-boot.img`
 (must be test 16 `a1bc6498…0d99`); write; read back to `build/rb-test17-after.img` (must be
 `ef738bd4…e3f1`); new recorder `data/serial-test20-test17kernel-uart2.log`; `rkflashtool b`.
-After boot: `docs/test7-plan.md`, "Test 17".
+After boot: `docs/archive/test7-plan.md`, "Test 17".
 
 ## Test 16 = eMMC migration test 3 (built 2026-12-03; runs on the box: partitions OK, reboots OK)
 
@@ -85,7 +85,7 @@ Steps as for test 15: `verify-android` → `rockchip id 370ef1d1…bdda`; loader
 `systemctl reboot --reboot-argument=loader`; read back `boot` to `build/pre-test16-boot.img`
 (must be test 15 `cc11811d…85cb`); write; read back to `build/rb-test16-after.img` (must be
 `a1bc6498…0d99`); new recorder `data/serial-test19-test16kernel-uart2.log`; `rkflashtool b`.
-After boot: `docs/test7-plan.md`, "Test 16".
+After boot: `docs/archive/test7-plan.md`, "Test 16".
 
 ## Test 15 = eMMC migration test 2 (built 2026-12-03; runs on the box: eMMC read-only works, reboots work)
 
@@ -104,7 +104,7 @@ Steps as for test 14: `verify-android` → `rockchip id 67328d02…8fc9`; loader
 `systemctl reboot --reboot-argument=loader`; read back `boot` to `build/pre-test15-boot.img`
 (must be test 14 `41a1e236…613f`); write; read back to `build/rb-test15-after.img` (must be
 `cc11811d…85cb`); new recorder `data/serial-test18-test15kernel-uart2.log`; `rkflashtool b`.
-After boot: `docs/test7-plan.md`, "Test 15".
+After boot: `docs/archive/test7-plan.md`, "Test 15".
 
 ## Test 14 = eMMC migration test 1 (built 2026-12-03; runs on the box: boots, reboots, eMMC CMD1 stall)
 
@@ -131,7 +131,7 @@ Recorder: `cat /dev/ttyUSB0 >> data/serial-test17-test14kernel-uart2.log` (stop 
    `41a1e236…613f`.
 6. `rkflashtool b`.
 
-After boot (all read-only; full list and why: `docs/test7-plan.md`, "Test 14"):
+After boot (all read-only; full list and why: `docs/archive/test7-plan.md`, "Test 14"):
 `uname -r` = `6.18.66-kiui-test14`; root still `/dev/sda`;
 `cat /sys/module/mmcblk/parameters/kiui_force_ro` = `Y`;
 `dmesg | grep -E 'mmc1|mmcblk1'` shows the card and `mmcblk1: … (ro)`;
@@ -237,7 +237,7 @@ Steps as for test 7 below, with these names: check with
 write `out/test10/plan-b/boot-planB-uart2.img`; read back to
 `build/rb-test10-after.img`, which must be `bb5bcbb3…d4ad`; `rkflashtool b`.
 After boot: `dmesg | grep kiui-rst` must print `test-10: restart_mode 4, DDR_PCTL STAT 00000003, PMU_SYS_REG2 00006aa1, …`.
-Then the reboot test: `docs/test7-plan.md`, "Test 10". Rollback: test 9 as
+Then the reboot test: `docs/archive/test7-plan.md`, "Test 10". Rollback: test 9 as
 above (read-back `14af83b8…0cdf`); without reflashing, test-9 reboot
 behaviour is `echo 1 > /sys/module/clk_rk3188/parameters/restart_mode`.
 
@@ -267,7 +267,7 @@ Steps as for test 7 below, with these names: check with
 write `out/test9/plan-b/boot-planB-uart2.img`; read back to
 `build/rb-test9-after.img`, which must be `14af83b8…0cdf`; `rkflashtool b`.
 After boot: `dmesg | grep kiui-rst` must print `test-9 restart path ready: console UART 2 …, restart-prepare registered, cpus 4, CPU hotplug on`.
-Then the reboot test: `docs/test7-plan.md`, "Test 9". Rollback: test 8 as
+Then the reboot test: `docs/archive/test7-plan.md`, "Test 9". Rollback: test 8 as
 above (read-back `00a21dea…c755`); without reflashing, test-8 reboot
 behaviour is `echo 0 > /sys/module/clk_rk3188/parameters/restart_cpus_off`.
 
@@ -293,7 +293,7 @@ Save the serial log as `data/serial-test9-test8kernel-uart2.log`.
 After boot: `dmesg | grep RMSR` must print `RMSR 0ffa -> 05fa (RMII tx offset 5, rx offset 15)`.
 Rollback: test 7 as above (read-back `8f3a5a03…9b01`). Live override
 without reflashing, both directions: `/root/rmii/mii -i end0 pw 7 16 0x0ffa`
-(test-7 behaviour) or `0x05fa`. See `docs/test7-plan.md`, "Test 8".
+(test-7 behaviour) or `0x05fa`. See `docs/archive/test7-plan.md`, "Test 8".
 
 ## Test 7 (built 2026-12-02; runs on the box now)
 
@@ -307,8 +307,8 @@ without reflashing, both directions: `/root/rmii/mii -i end0 pw 7 16 0x0ffa`
 | rollback (softer) | `out/test6/plan-b/boot-planB-uart2.img`, sha256 `544ac057d6253db4d17262be4d66934318b2beb7fc063fed337153ac05592a47` (what the box runs now) |
 | rollback (vendor) | `out/plan-b/ORIGINAL-boot.img`, sha256 `c43cb88a832ed3d0e0623c1388eefbce7d52610f0f2df5aa2688d74f1b8ab856` |
 
-Before flashing, do section 0 of `docs/test7-plan.md` on the running test-6
-system. After it boots: the rest of `docs/test7-plan.md`. Other consoles,
+Before flashing, do section 0 of `docs/archive/test7-plan.md` on the running test-6
+system. After it boots: the rest of `docs/archive/test7-plan.md`. Other consoles,
 only if uart2 stays silent: `out/test7/plan-b/boot-planB-uart{1,3,0}.img`
 (hashes in `out/SHA256SUMS`). Check on the laptop first:
 
@@ -354,7 +354,7 @@ rkflashtool b
 then `rkflashtool b`. To the vendor system: `out/plan-b/ORIGINAL-boot.img`
 (read-back `c43cb88a…b856`).
 
-Every test-7 change is a run-time switch (`docs/test7-plan.md`); with
+Every test-7 change is a run-time switch (`docs/archive/test7-plan.md`); with
 `ethtool --set-priv-flags end0 vendor-qos off` the Ethernet path is the
 test-6 one except for the counters and the shared post function.
 
@@ -370,9 +370,9 @@ test-6 one except for the counters and the shared post function.
 | rollback file | `out/plan-b/ORIGINAL-boot.img`, sha256 `c43cb88a832ed3d0e0623c1388eefbce7d52610f0f2df5aa2688d74f1b8ab856` (vendor Android boot) |
 | softer rollback | `out/test5/plan-b/boot-planB-uart2.img`, sha256 `b9c67381c4510170e19e50a39c44da9190b1db123e8c9b3a9e05979cb35d3175` (what the box runs now) |
 
-Before flashing, do step 0 of `docs/test6-plan.md` on the running test-5
+Before flashing, do step 0 of `docs/archive/test6-plan.md` on the running test-5
 system (two read-only commands). After it boots: the rest of
-`docs/test6-plan.md`. Other consoles, only if uart2 stays silent:
+`docs/archive/test6-plan.md`. Other consoles, only if uart2 stays silent:
 `out/test6/plan-b/boot-planB-uart{1,3,0}.img` (hashes in `out/SHA256SUMS`).
 Check on the laptop first:
 

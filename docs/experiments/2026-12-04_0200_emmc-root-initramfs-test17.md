@@ -76,7 +76,7 @@ drive present, the override look is one read-only mount and unmount.
 
 ## On the box after flashing (not done)
 
-See `docs/test7-plan.md`, "Test 17". Short version: boot → `findmnt /` = `/dev/mmcblk1p10`,
+See `docs/archive/test7-plan.md`, "Test 17". Short version: boot → `findmnt /` = `/dev/mmcblk1p10`,
 `/run/rk3188/root-choice` = `root=emmc …`; plain reboot and `reboot loader` still work from the eMMC
 root; then the override test (create `/rk3188-boot-from-pen` on the pen drive → next boot is the pen
 drive; remove it → back to the eMMC); then one fallback test.

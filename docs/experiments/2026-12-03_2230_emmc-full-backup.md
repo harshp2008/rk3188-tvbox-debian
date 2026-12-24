@@ -44,7 +44,7 @@ No slow region was noticed; per-sector timing was not measured.
 | `userdata-0x82000.img` | 0x82000 | 0x400000 | `ccaef238…f8a6` |
 | `user-0x584000.img` | 0x584000 | 0x8ec800 | `c07080d0…527c` |
 
-Full sector map and how to put one range back (not run): `docs/emmc-backup-and-restore.md`.
+Full sector map and how to put one range back (not run): `docs/backup-and-restore.md`.
 
 ## Notes
 

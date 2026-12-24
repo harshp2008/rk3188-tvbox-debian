@@ -98,7 +98,7 @@ remains the ~9 % post-MAC loss of large frames.
 
 ### 2026-12-02: the post-MAC loss = RMII TX sampling point in the PHY (CC-eth-phy-timing)
 
-Record: `experiments/2026-12-02_1555_eth-rmii-tx-timing.md`; data
+Record: `../experiments/2026-12-02_1555_eth-rmii-tx-timing.md`; data
 `data/2026-12-02-rmii-timing/`. Nothing flashed; every register restored.
 
 * **Cause:** the RTL8201F samples the SoC's TXD at a bad point with its eFuse
@@ -158,7 +158,7 @@ printed by the ROM itself, so test 4's `RK310B` loop is a failure inside the
 ROM. The vendor loader also powers CPUs 1–3 off (PMU_PWRDN_CON = 0xe) and
 clears SRAM word 0. The rest of the vendor sequence was already in patch 0011,
 except PMU_SYS_REG1 = 6 and the fact that the vendor never follows SND with an
-FST reset. Details: `experiments/2026-12-02_1858_reboot-root-cause.md`.
+FST reset. Details: `../experiments/2026-12-02_1858_reboot-root-cause.md`.
 
 Test 9 = test 8 + patch 0015 + `CONFIG_HOTPLUG_CPU=y`: CPUs 1–3 offlined and
 powered off before the reset, the vendor register sequence exactly (mode 1),
@@ -188,7 +188,7 @@ reset (`rkflashtool b`, test 2) needed 7,423 frames, then came back by itself
 with `SRX`. The DDR-init blob takes its `SRX` (self-refresh exit) path after
 every reset that keeps the PMU, because PMU_SYS_REG2 holds the saved DDR
 config (`0x6aa1`). Only the loader's routine puts DDR into self-refresh first;
-the vendor kernel and test 9 do not. Details: `experiments/2026-12-02_1858_reboot-root-cause.md`, "Follow-up".
+the vendor kernel and test 9 do not. Details: `../experiments/2026-12-02_1858_reboot-root-cause.md`, "Follow-up".
 
 Test 10 = test 9 + patch 0016: `restart_mode` 4 (default) runs the loader's
 routine from SRAM: DDR self-refresh, all PLLs slow, remap clear, SND. It
@@ -214,7 +214,7 @@ reset sequence (DDR or not) is not the cause. Shared by tests 9 and 10, and by
 neither good warm reset (test 2 loader, test 4 mainline): mainline's CPU kill
 **asserts the CPU 1–3 soft resets** (CRU_SOFTRST_CON0 bits 4–6) and leaves them
 asserted. The vendor kernel and loader only power the cores off. Details and
-the outcome table: `experiments/2026-12-02_1858_reboot-root-cause.md`, last follow-up.
+the outcome table: `../experiments/2026-12-02_1858_reboot-root-cause.md`, last follow-up.
 
 Live test on test 10, no flash, recorder running into a new file
 (`data/serial-test12-test10kernel-uart2.log`):
@@ -237,7 +237,7 @@ On test 10, no flash: CPUs 1–3 offlined (`chcpu -d 1-3`), CRU_SOFTRST_CON0 rea
 `0x40` (only CPU3's reset held), released to `0x0`, PMU_PWRDN_CON `0xE`, reboot:
 `S5`, **24** ROM frames, stuck (power cycle needed). The held resets are not the
 cause. Next, no flash: `restart_cpus_off=0` with mode 4. Details:
-`experiments/2026-12-02_2115_reboot-live-core-reset-test.md`.
+`../experiments/2026-12-02_2115_reboot-live-core-reset-test.md`.
 
 ### 2026-12-02: live test, CPUs left powered: still 24 frames
 
@@ -246,7 +246,7 @@ released), `restart_mode` 4, reboot: `S5`, **24** ROM frames, stuck (power cycle
 needed). Four runs now stop at exactly 24, whatever the CPUs, core resets, DDR
 state or SND sequence. The only Linux reset that ever came back (test 4) used
 FST. Next, no flash: `restart_mode` 0 (mainline FST) or 2 (PLLs slow + FST),
-waiting while frames arrive. Details: `experiments/2026-12-02_2125_reboot-live-cpus-powered-test.md`.
+waiting while frames arrive. Details: `../experiments/2026-12-02_2125_reboot-live-cpus-powered-test.md`.
 
 ### 2026-12-02: live test, restart_mode 0 (FST): ROM keeps retrying, no boot in 30 min
 
@@ -254,7 +254,7 @@ On test 10, no flash: `restart_mode` 0, reboot. The ROM did **not** stop at 24:
 **17,607** frames in 30 min (~10/s), `lsusb` shows `2207:310b` Mask ROM, no
 `DDR Version`. So SND makes the ROM stop after 24 attempts, and FST makes it
 retry forever without finding the eMMC loader. Power cycle needed. Details:
-`experiments/2026-12-02_2132_reboot-live-mode0-fst-test.md`.
+`../experiments/2026-12-02_2132_reboot-live-mode0-fst-test.md`.
 
 ### 2026-12-02: USB VBUS check (read only): switch exists, not the cause
 
@@ -264,7 +264,7 @@ from USB: the loader comes from the **eMMC** (`SdmmcInit=2 0`), and the failures
 are in the ROM before the DDR blob. The pen drive is the mounted root fs, so it was
 not toggled live. Next: the eMMC side (the loader's `emmc reset for reinit`
 path; pin mux/RSTn/power that survive a warm reset). Details:
-`experiments/2026-12-02_2215_reboot-usb-vbus-check.md`.
+`../experiments/2026-12-02_2215_reboot-usb-vbus-check.md`.
 
 ### 2026-12-02: vendor loader's eMMC reset before its warm reset (disassembled)
 
@@ -277,7 +277,7 @@ Before its own soft reset the loader de-inits the eMMC:
 It also does the pulse before every eMMC init (`emmc reset for reinit` is the retry).
 Our reboots never do this, which fits every failure. Proposed live test (not run):
 pulse 0x1021c004/0x1021c078 low with devmem, then `reboot`. Details:
-`experiments/2026-12-02_2235_loader-emmc-reset-path.md`.
+`../experiments/2026-12-02_2235_loader-emmc-reset-path.md`.
 
 ### 2026-12-02: live test, eMMC RST_n + PWREN pulse before reboot: still 24 frames
 
@@ -286,7 +286,7 @@ On test 10, no flash: eMMC controller regs readable; the loader left
 1 s, then `reboot`: `S5`, **24** frames, stuck (power cycle needed). The pulse
 alone is not enough. Next: CMD0 0xF0F0F0F0 (pre-idle) and a 1-bit bus as the
 loader does, best as a kernel change (test 11). Details:
-`experiments/2026-12-02_2330_reboot-live-emmc-pulse-test.md`.
+`../experiments/2026-12-02_2330_reboot-live-emmc-pulse-test.md`.
 
 ## Test 11: eMMC de-init before reboot (built 2026-12-02, NOT flashed)
 
@@ -306,7 +306,7 @@ M2 `CD 1` (CMD0 pre-idle accepted), M3 CTYPE 0, then `S5`, **1** ROM frame,
 `DDR Version … SRX`, loader, Linux test 11; Debian running, no power cut.
 Soft reboot is fixed by the eMMC de-init; 5 repeat reboots also all came back (6 of 6, 1 ROM frame each). Optional next:
 then, one switch at a time, check whether `restart_cpus_off=0` or `restart_mode=0`
-still work with the eMMC de-init. Details: `experiments/2026-12-03_0005_reboot-test11-works.md`.
+still work with the eMMC de-init. Details: `../experiments/2026-12-03_0005_reboot-test11-works.md`.
 
 ### 2026-12-03: reduction: the eMMC de-init alone fixes reboot
 
@@ -355,7 +355,7 @@ Proposed **migration test 1**: `&emmc` on (8-bit, ≤ 37.5 MHz, alias `mmc1` →
 `/dev/mmcblk1`), new patch 0020 creates the disk read-only (`kiui_force_ro=1`),
 root still on the pen drive. Check: size 15140864, `boot` read at sector 0xa000 hashes to
 the test-13 image `146880a5…9bf3`, EXT_CSD/wear/WP, and both reboots still work.
-Details: `experiments/2026-12-03_0105_emmc-migration-scope.md`.
+Details: `../experiments/2026-12-03_0105_emmc-migration-scope.md`.
 
 ## Test 14 = eMMC migration test 1: see and read the eMMC, read-only (built 2026-12-03, NOT flashed)
 
@@ -395,7 +395,7 @@ Debian running, root `/dev/sda`. **The eMMC card does not initialise**: `Card st
 400/300/200/100 kHz, then `Failed to initialize a non-removable card`, so there is no `/dev/mmcblk1`. Checks:
 size FAIL, boot-hash FAIL (no device), plain reboot comes back (1 ROM frame, `M0g` shows both
 eMMC clocks were gated, but M2 `CD 0`), `reboot loader` PASS. Details:
-`experiments/2026-12-03_1950_emmc-test14-on-box.md`.
+`../experiments/2026-12-03_1950_emmc-test14-on-box.md`.
 
 ### 2026-12-03: test 14 eMMC init diagnosis (read-only, no flash)
 
@@ -405,7 +405,7 @@ answers every CMD1 with OCR `0x40ff8080` (busy bit 31 never set), so "stuck bein
 the CMD1 power-up poll timing out, not DAT0. 6.18 echoes the full OCR including the 1.8 V bit
 (`0x40ff8080`); the vendor kernel narrowed it to 3.3 V (`0x40300000`). Test 15 candidate:
 CMD1 with the 3.3 V window (+ longer timeout), not a pin-mux change. A manual CMD1 probe that
-would confirm it was not run. Details: `experiments/2026-12-03_2015_emmc-init-diagnosis.md`.
+would confirm it was not run. Details: `../experiments/2026-12-03_2015_emmc-init-diagnosis.md`.
 
 ## Test 15 = eMMC migration test 2: CMD1 switches (built 2026-12-03, NOT flashed)
 
@@ -448,7 +448,7 @@ works read-only**: CMD1 arg `0x40300000` → ready after 3 CMD1 (40–80 ms, OCR
 7.22 GiB (ro). Size 15140864 PASS; `boot` read at 0xa000 = `cc11811d…85cb` PASS (and `system` =
 `_bk/system.img`); plain reboot PASS (1 ROM frame; M2 still `CD 0`); `reboot loader` PASS. EXT_CSD:
 eMMC 4.41, no write protection, RST_n enabled, no wear info. Sector 0 is empty. Root uses 627 MiB.
-Details: `experiments/2026-12-03_2205_emmc-test15-on-box.md`.
+Details: `../experiments/2026-12-03_2205_emmc-test15-on-box.md`.
 
 ### 2026-12-03: full eMMC backup (read-only)
 
@@ -456,7 +456,7 @@ Whole card (15,140,864 sectors) imaged to `backups/emmc-2026-12-03/emmc-full-151
 (git-ignored), sha256 `b1f20ad0…debd8`; a second read hashed on the box matches. Cross-check:
 misc, boot (test 15), recovery, backup, kpanic, system match; kernel differs as expected (test-1
 image, `b170663e…`). Cuts of loader area, cache, userdata, user saved with hashes. Restore note:
-`docs/emmc-backup-and-restore.md`. Details: `experiments/2026-12-03_2230_emmc-full-backup.md`.
+`docs/backup-and-restore.md`. Details: `../experiments/2026-12-03_2230_emmc-full-backup.md`.
 
 ## Test 16 = eMMC migration test 3: cmdline partitions, only `emmcroot` writable (built 2026-12-03, NOT flashed)
 
@@ -472,7 +472,7 @@ failed guard would change nothing; the backup is `backups/emmc-2026-12-03`):
    `kiui_force_ro: read-only except partition 'emmcroot' at/after sector 0x584000 …`.
 2. Partition names and sizes against the vendor table:
    `for p in /sys/class/block/mmcblk1p*; do echo $(basename $p) $(grep PARTNAME $p/uevent) $(cat $p/start $p/size $p/ro); done`
-   must give exactly the table in `experiments/2026-12-03_2330_emmc-partitions-test16.md`
+   must give exactly the table in `../experiments/2026-12-03_2330_emmc-partitions-test16.md`
    (p10 `emmcroot` 5783552 9357312 **0**, all others ro 1); `cat /sys/block/mmcblk1/queue/discard_max_bytes` = 0.
 3. Boot hash: `sha256sum /dev/mmcblk1p3` and `dd if=/dev/mmcblk1 bs=512 skip=$((0xa000)) count=$((0x8000)) status=none | sha256sum`
    both = `a1bc6498…0d99`.
@@ -491,7 +491,7 @@ Partitions p1–p10 exactly as the vendor table, p10 `emmcroot` 5783552 + 935731
 discard/write-zeroes 0; boot hash via p3 and whole disk `a1bc6498…0d99`; plain reboot (1 ROM frame, M2
 `CD 0`) and `reboot loader` PASS. Write refusal (after the user approved the `dd` in the command guard):
 misc with ro flag → EPERM; misc after `blockdev --setrw` → EIO (`request op 1 at sector 16384 refused`);
-whole-disk sector 0 → EIO; misc and sector 0 unchanged. PASS. Details: `experiments/2026-12-04_0000_emmc-test16-on-box.md`.
+whole-disk sector 0 → EIO; misc and sector 0 unchanged. PASS. Details: `../experiments/2026-12-04_0000_emmc-test16-on-box.md`.
 
 ### 2026-12-03: `emmcroot` formatted and the root copied (first eMMC write)
 
@@ -501,7 +501,7 @@ lazy_itable_init=0,lazy_journal_init=0,nodiscard` on `mmcblk1p10` (UUID `b7edd07
 `LABEL=emmcroot` with `noatime,commit=60`. `e2fsck -f` clean; full tree compare (sha256 of all 11,458
 files, metadata, xattrs/ACLs, hard links): only fstab plus volatile journal/clock differ. All other
 eMMC ranges = backup; no mmc errors. Next: initramfs tries eMMC first, pen-drive fallback and override
-file (test 17, not built). Details: `experiments/2026-12-04_0100_emmcroot-format-copy.md`.
+file (test 17, not built). Details: `../experiments/2026-12-04_0100_emmcroot-format-copy.md`.
 
 ## Test 17 = eMMC migration test 4: boot the eMMC root, pen drive fallback (built 2026-12-03, NOT flashed)
 
@@ -531,7 +531,7 @@ the eMMC**: `root order: emmc pen`, `fsck: exit 0`, switch to `/dev/mmcblk1p10`;
 read-only no-journal look for the override). Plain reboot (1 ROM frame) and `reboot loader` work from the eMMC
 root. Override: `/rk3188-boot-from-pen` on the pen drive → next boot on `/dev/sda` with the eMMC not mounted;
 removed → back on the eMMC. Protected areas unchanged, no mmc errors.
-Details: `experiments/2026-12-04_0300_emmc-root-test17-on-box.md`.
+Details: `../experiments/2026-12-04_0300_emmc-root-test17-on-box.md`.
 
 ### 2026-12-03: M2 `CD 0` explained; stray nft file removed (no flash)
 
@@ -544,7 +544,7 @@ pin (the card stays powered), and M4's RST_n pulse resets the card (`RST_n_FUNCT
 muxed). The ROM also sends its own CMD0. Possible hardening (test 18, not built): PWREN = 1 before the CMD0 in
 0017. `/root/nftables.conf.new` was a byte-identical staging copy of `/etc/nftables.conf` (firewall loaded
 and dropping as configured), referenced nowhere: deleted from the eMMC root. The pen drive has the same
-copy: left unchanged. Details: `experiments/2026-12-04_0400_m2-cd0-and-nft-cleanup.md`.
+copy: left unchanged. Details: `../experiments/2026-12-04_0400_m2-cd0-and-nft-cleanup.md`.
 
 ## Test 18 = test 17 + three fixes (built 2026-12-03, NOT flashed)
 
@@ -572,19 +572,19 @@ On the box after flashing (pen drive plugged in, no override):
    reboot → `override … found`, root `/dev/sda`, eMMC not mounted; `rm /rk3188-boot-from-pen`, reboot → eMMC.
 6. Protected areas unchanged: loader area `32148783…`, misc `bb9f8df6…`, backup `1496cd6e…`, system
    `1c3764e5…`; boot = `d5991a68…ebfc`; dmesg no `refused`, no mmc errors.
-Details: `experiments/2026-12-04_0500_test18-pwren-penwait-guardmsg.md`.
+Details: `../experiments/2026-12-04_0500_test18-pwren-penwait-guardmsg.md`.
 
 2026-12-03: test 18 flashed (read-back before `ef738bd4…e3f1`, after `d5991a68…ebfc`). Boots from the eMMC;
 guard line now `mmcblk1: kiui_force_ro …`; plain reboot (1 ROM frame) and `reboot loader` PASS; override both ways
 PASS; protected areas unchanged. **M2 still `CD 0`** although `M1p PWREN 00000000 -> 00000001`: PWREN is ruled
 out as the cause; the RST_n pulse still resets the card. Unplugged-pen boot time not measured yet (needs the
-drive pulled by hand). Details: `experiments/2026-12-04_0600_test18-on-box.md`.
+drive pulled by hand). Details: `../experiments/2026-12-04_0600_test18-on-box.md`.
 
 ### 2026-12-03: test 18 with the pen drive unplugged (no flash)
 
 `no USB disk at all after 5 s (unplugged)` → eMMC root; 20.5 s kernel + 10.6 s userspace = 31.1 s (plugged:
 15.8 + 10.3 = 26.1 s); ssh 52 s after `systemctl reboot`. `reboot loader` PASS; protected areas unchanged. Pen drive
-back + override: open. Details: `experiments/2026-12-04_0700_test18-unplugged-boot.md`.
+back + override: open. Details: `../experiments/2026-12-04_0700_test18-unplugged-boot.md`.
 
 ## Test 19 = test 18 + reboot CMD0 diagnostics (patch 0026; flashed 2026-12-03)
 
@@ -595,7 +595,7 @@ Flashed (read-backs OK). Variant 0: **dw_mmc irq 37 +1 during the CMD0**: the st
 acks CMD_DONE before the poll; that is the whole `CD 0`; the CMD0 works. Variant 1: controller reset → CMD0 not
 sent (irq +0) → **reboot failed** (5,315+ ROM frames, then Mask ROM): the CMD0, not RST_n, resets the card.
 **Box in Mask ROM, needs a power-cycle.** Variants 2–4 not run; never run 1 or 4 again.
-Details: `experiments/2026-12-04_0800_test19-cd0-diagnosis.md`.
+Details: `../experiments/2026-12-04_0800_test19-cd0-diagnosis.md`.
 
 ### 2026-12-03: after the power-cycle: override PASS, variant 2 = CD 1
 
@@ -604,7 +604,7 @@ kernel + 10.3 s userspace = 25.9 s, ssh 61 s after `systemctl reboot` (57–62 s
 31.1 s, ssh 52 s (ssh time includes the shutdown, which varies). Variant 2 (controller interrupts off before the
 CMD0): **`CD 1` after 1 ms, irq +0, 3 of 3 reboots**, 1 ROM frame each; variant 3: `CD 0`, irq +1. One slow
 shutdown (149 s) = a root login on ttyGS0 ignoring SIGTERM until systemd's 90 s timeout, not the eMMC.
-Details: `experiments/2026-12-04_0900_test19-variants-and-test20.md`.
+Details: `../experiments/2026-12-04_0900_test19-variants-and-test20.md`.
 
 ## Test 20 = test 19 + interrupts off before the reboot CMD0 by default (built 2026-12-03, NOT flashed)
 
@@ -618,7 +618,7 @@ reboot, 1 ROM frame; `reboot loader`; override; protected areas unchanged.
 +0 dw_mmc interrupts, on all 6 test-20 reboots** (3 plain, `reboot loader`, override on/off), 1 ROM frame each;
 `reboot loader` → 2207:310b; override PASS both ways; protected areas unchanged. ttyGS0 shell stopped before each
 reboot (no shutdown stalls; loader entry 15–20 s). Side note: two USB resets with a retried sector-0 read on the
-pen drive (not mounted, nothing written). Details: `experiments/2026-12-04_1000_test20-on-box.md`.
+pen drive (not mounted, nothing written). Details: `../experiments/2026-12-04_1000_test20-on-box.md`.
 
 ## 2026-12-03: publication prep (no box work; private GitHub repo only)
 
@@ -631,7 +631,7 @@ rebuilds byte-identical** (`6bba3d04…6cc6`). New: `tools/safe/` (read-only doc
 backup, boot-only flasher; tested on a fake rkflashtool, not on the box), first-test profile
 (`PROFILE=firsttest`: no writable eMMC partition, USB-stick root; built, not booted),
 `boards/kaiboer-kiui-3188/`, porting docs, licences. RAM boot over USB: not verified.
-Details: `experiments/2026-12-04_1100_publish-prep.md`.
+Details: `../experiments/2026-12-04_1100_publish-prep.md`.
 
 ## 2026-12-03: safe-test toolkit on the box (test 20 at start and end)
 
@@ -645,7 +645,7 @@ without a backup, re-wrote test 20 over itself, flashed the first-test profile a
 (read-backs OK, rollback printed first). First-test profile: root on the pen drive, eMMC fully
 read-only, plain reboot and `reboot loader` OK, eMMC identical before and after its reboots.
 Box: test 20, eMMC root, protected areas unchanged. New `tools/publish/publish-sync.sh`.
-Details: `experiments/2026-12-04_1200_toolkit-on-box.md`, `toolkit-real-runs.md`.
+Details: `../experiments/2026-12-04_1200_toolkit-on-box.md`, `toolkit-real-runs.md`.
 
 ## 2026-12-03: ttyGS0 shutdown stall fixed (no kernel change); pen drive resets explained
 
@@ -664,7 +664,7 @@ attach; read-only stress ≈ 12 GiB / 381k requests: 2 resets, 0 failed reads, C
 same load 0 events. Cap active (`max_sectors_kb` 32), no over-current. Drive/USB 2.0 path behind the
 FE1.1s + dwc2, not load or data. Next: a plain USB 2.0 stick in the same socket (no build); test 21
 (dwc2 halt-reason logging) only if that still resets, not built.
-Details: `experiments/2026-12-04_1300_gadget-console-and-pendrive-resets.md`.
+Details: `../experiments/2026-12-04_1300_gadget-console-and-pendrive-resets.md`.
 
 ## Test 21 = test 20 + TUN and policy routing; Tailscale on the box (2026-12-03)
 
@@ -681,7 +681,7 @@ only from tailnet ranges; no inbound UDP; LAN 22 open, 80/8080 dropped. ssh over
 ≈ 2.5 s after ssh; shutdown 4.8–8.2 s (was 4.4–6.8), 0 timeouts; ttyGS0 fix OK; protected areas unchanged.
 Serial adapter dropped off USB at the flash: no `M2`/ROM-frame lines for test 21 yet.
 To do by hand: disable key expiry in the admin console; re-plug the CP2102.
-Details: `experiments/2026-12-04_1400_tailscale-test21.md`, how-to: `tailscale.md`.
+Details: `../experiments/2026-12-04_1400_tailscale-test21.md`, how-to: `tailscale.md`.
 
 ## 2026-12-03: the box as an always-on MCP hub (no build, nothing flashed; test 21)
 
@@ -698,4 +698,4 @@ not paired, per-chat choice not exercised. 5 plain reboots, `reboot loader` (13.
 themselves, hub up ≈ 4 s after ssh, 0 restarts; `multi-user.target` and ssh as before, "Startup finished"
 10.9 → ≈ 16 s (the `mcpgw` user manager), shutdown 5.6–6.7 s, 0 kills; ttyGS0 fix OK; memory 110 → ≈ 130 MiB used
 (hub user 27 MiB); nftables unchanged; protected areas unchanged. No serial (CP2102 disconnected).
-Details: `experiments/2026-12-04_1500_mcp-hub-on-box.md`, how-to: `mcp-hub.md`.
+Details: `../experiments/2026-12-04_1500_mcp-hub-on-box.md`, how-to: `mcp-hub.md`.

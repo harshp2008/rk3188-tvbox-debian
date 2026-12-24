@@ -9,6 +9,12 @@ tools that refuse to run without a verified backup.
 
 **Tested on ONE unit.** Every "works" below means "worked on that one box".
 
+**Where it stands (as of 25 December 2026):** the box runs test 21
+(`6.18.66-kiui-test21`, Debian 13, root on the eMMC) and is the always-on hub of
+[mcp-gateway](https://github.com/harshp2008/mcp-gateway), in daily use. One
+hardware issue is open: occasional USB resets of the pen drive
+([below](#open-issues)).
+
 ---
 
 ## 1. Risk and recovery: read this first
@@ -84,7 +90,7 @@ in Android's `build.prop` and `MACHINE_MODEL:KIUI-3188` in the loader's paramete
 block. The project uses it on purpose for everything that is specific to this
 board: file names (`rk3188-kiui-box.dts`), device-tree properties (`kiui,rmii-tx-offset`),
 kernel parameters (`mmcblk.kiui_force_ro`), log prefixes (`kiui-rst:`) and the
-kernel release (`6.18.66-kiui-test20`). It is kept as is: renaming would change
+kernel release (`6.18.66-kiui-test21`). It is kept as is: renaming would change
 every image hash, including the one of the image that ran on the box. A port to
 another board would use that board's own name the same way (`docs/porting.md`).
 
@@ -109,10 +115,41 @@ another board would use that board's own name the same way (`docs/porting.md`).
 | Ethernet 100 Mbit/s | yes; the large-frame loss and TX underflows are fixed | AXI QoS + RMII TX timing fixes |
 | `reboot` | yes, comes back by itself | eMMC de-init before reset, as the vendor loader does |
 | `reboot loader` (flash mode from Linux) | yes | |
-| root on the eMMC, USB-stick fallback and override | yes | test 17–20 |
+| root on the eMMC, USB-stick fallback and override | yes | since test 17 |
 | eMMC write guard (only `emmcroot` writable; nothing in the first-test profile) | yes | patches 0020/0023 |
 | Tailscale (remote ssh without opening a port) | yes, since test 21 | `docs/tailscale.md` |
 | always-on use: the box runs the hub of [mcp-gateway](https://github.com/harshp2008/mcp-gateway), fronting the owner's laptops | yes, since test 21 (3 Dec 2026), running day to day | `docs/mcp-hub.md` |
+
+### Tests 17 to 21
+
+All on the box on 3 December 2026 (the dates inside the records; some of their
+file names say `2026-12-04`).
+
+| test | change | result on the box | record in `docs/experiments/` |
+|---|---|---|---|
+| 17 | initramfs roots from the eMMC (`emmcroot`), pen drive as fallback | **passed**: flashed, Debian boots from the eMMC, override file and reboots work | `2026-12-04_0300_emmc-root-test17-on-box.md` |
+| 18 | SD/eMMC controller's PWREN set before the reboot CMD0; 5 s pen-drive wait | passed, except that PWREN did not change the missing CMD0 "done" | `…_0600_test18-on-box.md`, `…_0700_test18-unplugged-boot.md` |
+| 19 | diagnostics only | found the cause: dw_mmc's interrupt handler ate the CMD0 "done". One trial variant left the box in Mask ROM; a power-cycle recovered it | `…_0800_test19-cd0-diagnosis.md`, `…_0900_test19-variants-and-test20.md` |
+| 20 | controller interrupts off before the CMD0 | passed: "done" reported on every reboot | `…_1000_test20-on-box.md` |
+| 21 | TUN and policy routing, for Tailscale | passed; Tailscale runs at boot | `…_1400_tailscale-test21.md` |
+
+After test 21 the box was set up as the MCP hub, with nothing flashed
+(`…_1500_mcp-hub-on-box.md`, `docs/mcp-hub.md`).
+
+### Open issues
+
+* **Pen drive USB resets.** The stick (a USB 3.2 drive running at USB 2.0
+  behind the on-board hub) is sometimes reset by the host, mostly right after
+  it is detected: 12 of 78 boots with the drive since the 32 KiB request cap.
+  In a 12 GiB read-only stress run it reset twice with no failed read and
+  identical checksums; the eMMC had no events. It only carries the rescue
+  system now. Next step: try a different drive in the same socket
+  (`docs/experiments/2026-12-04_1300_gadget-console-and-pendrive-resets.md`).
+* The pen drive's rescue system does not have the fix for the slow shutdown
+  caused by a login on the USB console.
+* The automatic fallbacks from a damaged or missing eMMC root are tested on
+  the laptop only.
+* Restoring from an eMMC backup has never been run on the box.
 
 ### Not done
 
@@ -183,6 +220,7 @@ Porting to another RK3188 box: `docs/porting.md`, and with an AI agent:
 |---|---|
 | `docs/INDEX.md` | **docs index**: the Ethernet, reboot and eMMC fixes without reading every experiment |
 | `docs/experiments/` | the lab notebook: every test, in order, with hashes and results |
+| `docs/archive/` | finished test plans and checklists |
 | `boards/kaiboer-kiui-3188/` | everything specific to this board |
 | `kernel/` | patches, device tree, config fragment, resolved configs per test |
 | `initramfs/` | `/init` and helpers (busybox) |

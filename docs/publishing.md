@@ -25,12 +25,36 @@ What it does:
 4. fetches the remote `main` and refuses unless it is an ancestor of the new
    `main`: git-filter-repo is deterministic, so already-published commits come
    out with the same ids and only the new ones are added;
-5. `git push origin main`. It never force-pushes and never changes the
-   repository's visibility.
+5. pushes: `master` to the remote `main`, any other `BRANCH=` to a remote
+   branch of the same name (`PUSH_AS=` renames it). It never force-pushes and
+   never changes the repository's visibility.
 
 If step 4 refuses, the rules or the history changed (for example a new
 replacement rule): published commits would get new ids. Decide on purpose;
 the script will not do it.
+
+## Review a change as a pull request first
+
+```bash
+BRANCH=my-branch tools/publish/publish-sync.sh      # remote branch my-branch; main untouched
+gh pr create -R harshp2008/rk3188-tvbox-debian --draft --base main --head my-branch
+```
+
+**Do not press GitHub's merge button** (merge, squash or rebase): it makes a
+commit on the public `main` that the working repository does not have, and every
+later sync is then refused. Merge in the working repository instead, and sync:
+
+```bash
+git merge --ff-only my-branch        # on master
+tools/publish/publish-sync.sh        # public main fast-forwards; GitHub marks the PR merged
+```
+
+If `master` got commits after the branch was pushed, `--ff-only` refuses: use a
+plain `git merge my-branch`. The sync still fast-forwards. Do not rebase a
+branch that is already pushed (its commits would get new ids).
+
+If the button was pressed anyway: nothing is lost, but the public `main` must
+then be reconciled by hand (decide on purpose).
 
 ## Files that must stay local (git-ignored)
 
@@ -40,6 +64,11 @@ the script will not do it.
 | `local.scrub-rules` | `literal==>replacement` / `regex:…==>…` lines: what gets replaced |
 | `local.scrub-literals` | one string per line that must never appear in a published blob |
 | `build/publish/venv` | `python3 -m venv build/publish/venv && build/publish/venv/bin/pip install git-filter-repo` |
+
+In a `git worktree` these ignored files are not there: link the two
+`local.scrub-*` files into it and point `FILTER_PY` at the venv's `python3`.
+`tests/test_publish_sync.py` checks the push targets against a local bare
+repository (skipped without git-filter-repo).
 
 Placeholders the rules put in, as readers see them: `data/README.md`.
 

@@ -99,4 +99,4 @@ databook is not at hand.
 * `python3 -m unittest discover -s tests`: 240 OK (5 skipped as before); new `tests/test_test16.py`
   (13), including the layout derived independently from the vendor `mtdparts`.
 
-Not checked: anything on the box. The on-box checks are in `docs/test7-plan.md`, "Test 16".
+Not checked: anything on the box. The on-box checks are in `docs/archive/test7-plan.md`, "Test 16".

@@ -14,7 +14,7 @@ matter, grouped by problem, so you do not have to read all of them.
 | `toolkit-real-runs.md` | what `tools/safe/` did on the real box, with output; what is not validated |
 | `usb-ram-boot.md` | can a kernel be tried from RAM over USB? (not verified) |
 | `flash-and-rollback.md` | every image that was flashed on the box, with hashes and rollbacks |
-| `first-boot-checklist.md`, `test6-checklist.md` | step-by-step checklists used on the box |
+| `first-boot-checklist.md`, `archive/test6-checklist.md` | step-by-step checklists used on the box |
 
 ## Ethernet (RK3188 EMAC + RTL8201F): from "no link" to no loss
 
@@ -44,7 +44,7 @@ matter, grouped by problem, so you do not have to read all of them.
 | scope and plan | `experiments/2026-12-03_0105_emmc-migration-scope.md` |
 | write guard (everything read-only) | patch `0020`, `experiments/2026-12-03_1950_emmc-test14-on-box.md` |
 | card stuck in power-up busy: CMD1 argument `0x40300000` | patch `0022`, `experiments/2026-12-03_2015_emmc-init-diagnosis.md`, `…_2110_emmc-cmd1-test15.md`, `…_2205_emmc-test15-on-box.md` |
-| full backup (read twice) | `experiments/2026-12-03_2230_emmc-full-backup.md`, `emmc-backup-and-restore.md` |
+| full backup (read twice) | `experiments/2026-12-03_2230_emmc-full-backup.md`, `backup-and-restore.md` |
 | partitions from the cmdline, only `emmcroot` writable | patch `0023`, `experiments/2026-12-03_2330_emmc-partitions-test16.md`, `…_0000_emmc-test16-on-box.md` |
 | Debian copied to `emmcroot`, initramfs root choice | `experiments/2026-12-04_0100_emmcroot-format-copy.md`, `…_0200_emmc-root-initramfs-test17.md`, `…_0300_emmc-root-test17-on-box.md` |
 
@@ -65,12 +65,12 @@ matter, grouped by problem, so you do not have to read all of them.
 | `formats.md` | KRNL and Android boot image containers, the Rockchip id |
 | `live-poke-table.md` | register pokes from the box shell (debug kit) |
 | `porting.md` | chip vs board vs generic pieces; how to check a change |
-| `publishing.md` | how the GitHub copy is scrubbed and kept in step (`publish-sync.sh`) |
+| `publishing.md` | how the GitHub copy is scrubbed and kept in step (`publish-sync.sh`), and how to review a change as a pull request. Last run: `experiments/2026-12-25_0031_publish-sync.md` |
 
-## Plans and running log
+## Finished plans
 
-`test5-plan.md`, `test6-plan.md`, `test7-plan.md` (the running log of tests 7–20
-and this publication step).
+`test5-plan.md` (finished). Older finished plans and the running log of tests
+7–21 are in `archive/` (`archive/README.md`).
 
 ## Remote access
 

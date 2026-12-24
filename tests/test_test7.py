@@ -210,6 +210,7 @@ def dts_tree(text):
 
 
 class TestDT(unittest.TestCase):
+    @unittest.skipUnless(os.path.isdir(ARC), "kernel source not fetched")
     def test_source(self):
         d = read("kernel", "dts", "rk3188-kiui-box.dtsi")
         self.assertIn('cpu_axi_bus: syscon@10128000 {\n\t\tcompatible = "kiui,rk3188-cpu-axi-bus", "syscon";\n'
