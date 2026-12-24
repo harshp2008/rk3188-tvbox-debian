@@ -118,6 +118,18 @@ class TestPublishSync(unittest.TestCase):
         self.assertIn("REFUSED", r.stdout)
         self.assertEqual(self.rev("main"), before)
 
+    def test_public_address_stops_the_push(self):
+        # the two dropped-character forms of 192.168.7.2 are let through ...
+        self.commit("serial.log", "2.168.7.2, Ethernet\n92.168.7.2/24\n", "captures")
+        r = self.sync()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        before = self.rev("main")
+        # ... any other public address is not
+        public = ".".join(("93", "184", "216", "34"))  # joined here: the audit reads this file too
+        self.commit("addr.txt", "seen from %s\n" % public, "address")
+        self.assertNotEqual(self.sync().returncode, 0)
+        self.assertEqual(self.rev("main"), before)
+
     def test_leftover_literal_stops_the_push(self):
         self.write("local.scrub-literals", "%s\njoined\n" % SECRET)
         r = self.sync()

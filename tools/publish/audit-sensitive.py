@@ -34,6 +34,9 @@ PATTERNS = {
     "email": (rb"[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[a-z]{2,}\b", False),
 }
 HARMLESS_MACS = {b"00:00:00:00:00:00", b"ff:ff:ff:ff:ff:ff"}
+# well-known resolvers, a version number, and 192.168.7.2 (the box on the USB
+# link) with leading characters lost in two serial captures: exact strings only
+HARMLESS_IPV4 = {b"1.1.1.1", b"8.8.8.8", b"9.9.9.9", b"49.0.0.0", b"92.168.7.2", b"2.168.7.2"}
 # the placeholders tools/publish/filter.py puts in (not personal data)
 PLACEHOLDERS = (b"XXXXXXXXXX", b"android-0000000000000000", b"example-ssid", b"<home>", b"<repo>",
                 b"<vendor-backup")
@@ -46,7 +49,7 @@ def classify_ip(cat, s):
     except ValueError:
         return None
     if cat == "ipv4":
-        if not a.is_global or s in (b"1.1.1.1", b"8.8.8.8", b"9.9.9.9", b"49.0.0.0"):
+        if not a.is_global or s in HARMLESS_IPV4:
             return False
         return True
     return a.is_global and not s.lower().startswith(b"2001:db8")
