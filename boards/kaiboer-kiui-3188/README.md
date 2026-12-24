@@ -46,4 +46,4 @@ Chip-level pieces (any RK3188) and generic tooling are listed in `docs/porting.m
 * `parameter.txt` — the parameter block text from this box (read with `rkflashtool r 0 0x20`, CRC checked).
 * `loader-banner.txt` — loader serial banner fields `tools/safe/doctor.py --serial-log` checks.
 * `reference-hashes.txt` — sha256 of the images the current tree builds (public defaults, first-test
-  profile, and the flashed test 20 that needs this box's MAC).
+  profile, and the flashed tests 20 and 21, which need this box's MAC).

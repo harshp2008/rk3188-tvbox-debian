@@ -76,8 +76,8 @@ NO_FETCH=1 tools/build-all.sh          # compares out/ with boards/<board>/refer
 ```
 
 * A change that should not alter the images (docs, tools, refactoring): every
-  image must still MATCH. On this project's box with its `local.env`, test 20
-  must equal `6bba3d04…6cc6` (uart2), the image that ran on the box.
+  image must still MATCH. On this project's box with its `local.env`, test 21
+  must equal `f3ef7b01…56e6` (uart2), the image that runs on the box.
 * A change that should alter them: say exactly what differs and why (compare
   the DTBs with `dtc -I dtb -O dts`, the initramfs files under
   `build/initramfs/`, the kernel `.config`), then record the new hashes in
