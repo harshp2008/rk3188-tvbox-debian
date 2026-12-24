@@ -14,7 +14,7 @@ matter, grouped by problem, so you do not have to read all of them.
 | `toolkit-real-runs.md` | what `tools/safe/` did on the real box, with output; what is not validated |
 | `usb-ram-boot.md` | can a kernel be tried from RAM over USB? (not verified) |
 | `flash-and-rollback.md` | every image that was flashed on the box, with hashes and rollbacks |
-| `first-boot-checklist.md`, `test6-checklist.md` | step-by-step checklists used on the box |
+| `first-boot-checklist.md`, `archive/test6-checklist.md` | step-by-step checklists used on the box |
 
 ## Ethernet (RK3188 EMAC + RTL8201F): from "no link" to no loss
 
@@ -67,10 +67,10 @@ matter, grouped by problem, so you do not have to read all of them.
 | `porting.md` | chip vs board vs generic pieces; how to check a change |
 | `publishing.md` | how the GitHub copy is scrubbed and kept in step (`publish-sync.sh`) |
 
-## Plans and running log
+## Finished plans
 
-`test5-plan.md`, `test6-plan.md`, `test7-plan.md` (the running log of tests 7–20
-and this publication step).
+`test5-plan.md` (finished). Older finished plans and the running log of tests
+7–21 are in `archive/` (`archive/README.md`).
 
 ## Remote access
 

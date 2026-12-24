@@ -17,7 +17,7 @@ patches, fragment and initramfs (results below).
 | Model / effort | Opus 5.5 (claude-opus-5-5) / high |
 | Workspace | <repo>, branch `master`, no remote |
 | Start commit | `f4e0ec0` (Add experiment record for the test-5 build) |
-| **Revert point** | **`f4e0ec0`**: `git reset --hard f4e0ec0` undoes this session (removes `out/test6/`, patches 0007–0011, `tests/test_test6.py`, `initramfs/kuser-check.c`, `docs/test6-plan.md`, this record, and the commit of `data/serial-test7-*`: keep a copy of that log first). `src/` then still holds patches 0007–0011: reverse them newest first (`patch -p1 -R`, 0011 … 0007) before rebuilding test 5 with `tools/make-initramfs.sh && tools/build-kernel.sh`. The test-2…5 *images* in `out/` were never changed (hashes below). |
+| **Revert point** | **`f4e0ec0`**: `git reset --hard f4e0ec0` undoes this session (removes `out/test6/`, patches 0007–0011, `tests/test_test6.py`, `initramfs/kuser-check.c`, `docs/archive/test6-plan.md`, this record, and the commit of `data/serial-test7-*`: keep a copy of that log first). `src/` then still holds patches 0007–0011: reverse them newest first (`patch -p1 -R`, 0011 … 0007) before rebuilding test 5 with `tools/make-initramfs.sh && tools/build-kernel.sh`. The test-2…5 *images* in `out/` were never changed (hashes below). |
 | End commit | the commit that adds this record (HEAD) |
 | Inputs (read only) | `data/serial-test7-test5kernel-uart2.log` (497 lines: the tail of an initramfs session, one loader banner, one complete boot into Debian); the user's report of the test-5 run (in the prompt); `data/serial-test6-test4kernel-uart2.log` (reboot loop); `data/images/kernel.img` (vendor 3.0.36, unpacked to the scratchpad, kallsyms decoded, disassembled with the project objdump); `data/box-dumps/*`; kernel 6.18.66 sources |
 | Downloaded | nothing (two web searches for the RK3188 GRF_IO_CON3 bit layout: no usable result) |
@@ -227,7 +227,7 @@ address the box's dmesg names.
 - [x] Debug kit handed to Debian (`/run/rk3188/bin`); `diag` knows `end0` and `diag boot`.
 - [x] Box kernel, 4 DTBs, 4 plan-B images in `out/test6`, verify-android OK ×4; patch stack checked against the pristine tarball.
 - [x] Tests: 112 laptop tests pass (`bash tests/run-all.sh`: ALL CHECKS PASSED, 0 skipped; 21 new in `test_test6.py`); QEMU noroot/stay/debian PASS.
-- [x] Docs: `docs/test6-plan.md` (box test plan), flash-and-rollback (test-6 section), kernel-config, README.
+- [x] Docs: `docs/archive/test6-plan.md` (box test plan), flash-and-rollback (test-6 section), kernel-config, README.
 - [x] Scratch files removed (see Final checks).
 
 ### To do

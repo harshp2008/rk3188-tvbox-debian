@@ -42,7 +42,7 @@ key not read (agent socket only); nothing pushed.
 
 | file | change |
 |---|---|
-| patch 0012 (emac.h, emac_main.c) | `arc_emac_post()` shared by xmit and UFLO re-send; flags `tx-retry` (≤3 re-sends under the TX lock), `tx-sram` (16 × 1536 B SRAM slots, ≤15 in flight); counters listed in docs/test7-plan.md; `pollrate` param |
+| patch 0012 (emac.h, emac_main.c) | `arc_emac_post()` shared by xmit and UFLO re-send; flags `tx-retry` (≤3 re-sends under the TX lock), `tx-sram` (16 × 1536 B SRAM slots, ≤15 in flight); counters listed in docs/archive/test7-plan.md; `pollrate` param |
 | patch 0013 (emac_rockchip.c) | flag `vendor-qos` (default on), params `qos_peri`=0xa, `qos_cpu`=0, `msch_readlatency`=0x3f; live QoS stats; GPU/LCDC QoS never touched (power domains) |
 | DT | `syscon@10128000` (0x5000, ends at qos_gpu), SRAM pool `emac-tx-sram@1000` (0x6000), emac `kiui,cpu-axi-bus`, `kiui,tx-sram` |
 | initramfs | `diag qos` (read only), os-release test7 |
@@ -181,7 +181,7 @@ unknown; the test-5 watchdog is what saved it.
 6. Session 2: the prompt's check downloads *to* the box (box RX); the fault is box TX. Kept as asked and added the box→laptop pull to every run.
 7. Session 2: run A hung the box's TX (watchdog restart at 3819 s); repeated once as A2 to get the TX numbers.
 9. Session 3: no new bugs. The MSCH write (0x3f, the vendor value) changed nothing: the loader had already set 0x3f. The guard could not analyse a long inline Python script; it was run from a file instead.
-8. Session 2 note: test-plan claim "frames ≤ 1280 B never failed" (session 1, from the test-6 report) was wrong; corrected above and in docs/test7-plan.md.
+8. Session 2 note: test-plan claim "frames ≤ 1280 B never failed" (session 1, from the test-6 report) was wrong; corrected above and in docs/archive/test7-plan.md.
 
 ## Decisions without asking
 `vendor-qos` on by default, `tx-retry`/`tx-sram` off (first run isolates QoS);

@@ -102,7 +102,7 @@ class TestPatches(unittest.TestCase):
         self.assertLessEqual(292 + 256 + 256, total - ch)
         self.assertLessEqual(512 + 128 + 164, total - ch)
         self.assertGreater(512 + 128 + 256, total)         # the vendor layout never fitted
-        self.assertIn("512,128,164", read("docs", "test6-plan.md"))
+        self.assertIn("512,128,164", read("docs", "archive", "test6-plan.md"))
 
     def test_0008_phy_deferral(self):
         p = patch("0008-")
