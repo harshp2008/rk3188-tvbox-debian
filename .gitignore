@@ -14,3 +14,5 @@ backups/
 /vendor/
 /local.scrub-literals
 /local.scrub-rules
+# failed transfer attempts (0 bytes moved), kept on the build laptop only
+/data/2026-12-02-port2*/
