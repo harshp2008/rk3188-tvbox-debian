@@ -100,6 +100,21 @@ class TestPublishSync(unittest.TestCase):
         self.assertEqual(self.rev("topic~1"), before)     # fast-forward of main: mergeable as is
         self.assertEqual(self.git("show", "topic:new.txt", repo=self.remote), "about example-ssid")
 
+    def test_review_branch_still_merges_after_master_moved(self):
+        self.assertEqual(self.sync().returncode, 0)
+        self.git("checkout", "-q", "-b", "topic")
+        self.commit("new.txt", "about %s\n" % SECRET, "topic work")
+        self.assertEqual(self.sync(BRANCH="topic").returncode, 0)
+        # master gets another commit and is published before the merge
+        self.git("checkout", "-q", "master")
+        self.commit("other.txt", "y\n", "master moved")
+        self.assertEqual(self.sync().returncode, 0)
+        self.git("merge", "-q", "--no-edit", "topic")
+        r = self.sync()
+        self.assertEqual(r.returncode, 0, r.stdout + r.stderr)
+        # the pushed branch is now part of main (GitHub shows the PR as merged)
+        self.git("merge-base", "--is-ancestor", "topic", "main", repo=self.remote)
+
     def test_push_as_names_the_remote_branch(self):
         self.assertEqual(self.sync().returncode, 0)
         self.commit("new.txt", "x\n", "second")

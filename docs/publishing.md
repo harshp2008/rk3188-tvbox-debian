@@ -49,6 +49,10 @@ git merge --ff-only my-branch        # on master
 tools/publish/publish-sync.sh        # public main fast-forwards; GitHub marks the PR merged
 ```
 
+If `master` got commits after the branch was pushed, `--ff-only` refuses: use a
+plain `git merge my-branch`. The sync still fast-forwards. Do not rebase a
+branch that is already pushed (its commits would get new ids).
+
 If the button was pressed anyway: nothing is lost, but the public `main` must
 then be reconciled by hand (decide on purpose).
 
