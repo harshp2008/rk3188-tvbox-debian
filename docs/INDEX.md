@@ -44,7 +44,7 @@ matter, grouped by problem, so you do not have to read all of them.
 | scope and plan | `experiments/2026-12-03_0105_emmc-migration-scope.md` |
 | write guard (everything read-only) | patch `0020`, `experiments/2026-12-03_1950_emmc-test14-on-box.md` |
 | card stuck in power-up busy: CMD1 argument `0x40300000` | patch `0022`, `experiments/2026-12-03_2015_emmc-init-diagnosis.md`, `…_2110_emmc-cmd1-test15.md`, `…_2205_emmc-test15-on-box.md` |
-| full backup (read twice) | `experiments/2026-12-03_2230_emmc-full-backup.md`, `emmc-backup-and-restore.md` |
+| full backup (read twice) | `experiments/2026-12-03_2230_emmc-full-backup.md`, `backup-and-restore.md` |
 | partitions from the cmdline, only `emmcroot` writable | patch `0023`, `experiments/2026-12-03_2330_emmc-partitions-test16.md`, `…_0000_emmc-test16-on-box.md` |
 | Debian copied to `emmcroot`, initramfs root choice | `experiments/2026-12-04_0100_emmcroot-format-copy.md`, `…_0200_emmc-root-initramfs-test17.md`, `…_0300_emmc-root-test17-on-box.md` |
 

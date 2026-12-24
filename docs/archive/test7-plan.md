@@ -456,7 +456,7 @@ Whole card (15,140,864 sectors) imaged to `backups/emmc-2026-12-03/emmc-full-151
 (git-ignored), sha256 `b1f20ad0…debd8`; a second read hashed on the box matches. Cross-check:
 misc, boot (test 15), recovery, backup, kpanic, system match; kernel differs as expected (test-1
 image, `b170663e…`). Cuts of loader area, cache, userdata, user saved with hashes. Restore note:
-`docs/emmc-backup-and-restore.md`. Details: `../experiments/2026-12-03_2230_emmc-full-backup.md`.
+`docs/backup-and-restore.md`. Details: `../experiments/2026-12-03_2230_emmc-full-backup.md`.
 
 ## Test 16 = eMMC migration test 3: cmdline partitions, only `emmcroot` writable (built 2026-12-03, NOT flashed)
 
