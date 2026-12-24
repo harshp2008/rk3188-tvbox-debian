@@ -65,7 +65,7 @@ matter, grouped by problem, so you do not have to read all of them.
 | `formats.md` | KRNL and Android boot image containers, the Rockchip id |
 | `live-poke-table.md` | register pokes from the box shell (debug kit) |
 | `porting.md` | chip vs board vs generic pieces; how to check a change |
-| `publishing.md` | how the GitHub copy is scrubbed and kept in step (`publish-sync.sh`) |
+| `publishing.md` | how the GitHub copy is scrubbed and kept in step (`publish-sync.sh`), and how to review a change as a pull request. Last run: `experiments/2026-12-25_0031_publish-sync.md` |
 
 ## Finished plans
 
