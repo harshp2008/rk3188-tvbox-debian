@@ -55,6 +55,7 @@ class TestPatches(unittest.TestCase):
         self.assertIn("writel(BIT(12 + 16), rk3188_cru_base + RK2928_CLKGATE_CON(5));", a)
         self.assertIn('+\trk3188_emmc_clocks_on();\n \tkiui_log("M0 eMMC before:', p)
 
+    @unittest.skipUnless(os.path.isdir(os.path.join(ROOT, "src", "linux-6.18.66")), "kernel source not fetched")
     def test_gate_bits_match_mainline_clock_tree(self):
         src = read("src", "linux-6.18.66", "drivers", "clk", "rockchip", "clk-rk3188.c")
         self.assertRegex(src, r'SCLK_EMMC, "sclk_emmc".*?\n.*?\n\s*RK2928_CLKGATE_CON\(2\), 14, GFLAGS')
