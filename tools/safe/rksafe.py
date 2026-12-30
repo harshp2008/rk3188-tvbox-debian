@@ -24,9 +24,9 @@ SECTOR = 512
 # whole, aligned blocks so nothing past the requested range can be written.
 RK_BLOCK = 0x20
 
-# rkflashtool commands by effect (rkflashtool v5.2 usage text)
-READ_ONLY_CMDS = {"v", "n", "p", "r"}          # chip version, flash info, parameters, read flash
-WRITE_CMDS = {"w"}                              # write flash (LBA range)
+# rkflashtool commands by effect (rkflashtool v5.2 usage text). These tools
+# use v (chip version) and r (read flash), and w (write an LBA range) only in
+# the flasher. n (flash info) and p (parameters) only read too.
 NEVER_CMDS = {"P", "e", "j", "M", "B", "l", "L", "b", "m", "i"}  # never sent by these tools
 
 

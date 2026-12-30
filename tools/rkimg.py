@@ -140,8 +140,7 @@ def verify_krnl_bytes(data, partition_size=KERNEL_PARTITION_SIZE, margin=DEFAULT
 
 
 # ----------------------------------------------------------------- Android boot image v0
-HDR_FMT = "<8s10I16s512s32s1024s"
-HDR_SIZE = struct.calcsize(HDR_FMT)  # 1632
+HDR_FMT = "<8s10I16s512s32s1024s"  # the header struct, 1632 bytes
 HDR_FIELDS = ["magic", "kernel_size", "kernel_addr", "ramdisk_size", "ramdisk_addr",
               "second_size", "second_addr", "tags_addr", "page_size", "header_version",
               "os_version", "name", "cmdline", "id", "extra_cmdline"]
