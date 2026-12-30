@@ -17,6 +17,7 @@ from test_test9 import read  # noqa: E402
 OV = ("rootfs", "overlay")
 
 
+# Import the rk3188-tailnet-hosts script (no .py suffix) as a module.
 def hosts_module():
     p = os.path.join(ROOT, *OV, "usr", "local", "sbin", "rk3188-tailnet-hosts")
     loader = importlib.machinery.SourceFileLoader("tailnet_hosts", p)
@@ -34,6 +35,7 @@ STATUS = """{"BackendState": "Running", "MagicDNSSuffix": "example-tailnet.ts.ne
           "c": {"DNSName": "", "TailscaleIPs": ["100.64.0.4"]}}}"""
 
 
+# The systemd limits on the hub user's slice.
 class TestLimits(unittest.TestCase):
     def test_slice_dropin(self):
         f = read(*OV, "etc", "systemd", "system", "user-988.slice.d", "50-mcpgw-limits.conf")
@@ -41,6 +43,7 @@ class TestLimits(unittest.TestCase):
             self.assertIn("\n" + line + "\n", "\n" + f)
 
 
+# rk3188-tailnet-hosts writes only its own block in the hosts file.
 class TestTailnetHosts(unittest.TestCase):
     def setUp(self):
         self.m = hosts_module()
@@ -53,6 +56,7 @@ class TestTailnetHosts(unittest.TestCase):
             f.write("127.0.0.1\tlocalhost\n::1\tlocalhost ip6-localhost\n")
         self.m.HOSTS = self.hosts
 
+    # Run the script against a faked 'tailscale status' answer.
     def run_with(self, out, rc=0):
         res = mock.Mock(returncode=rc, stdout=out, stderr="")
         real_mkstemp = tempfile.mkstemp
@@ -93,6 +97,7 @@ class TestTailnetHosts(unittest.TestCase):
         self.assertIn("\nOnUnitActiveSec=5min\n", tim)
 
 
+# The published docs hold no personal tailnet values.
 class TestDocs(unittest.TestCase):
     def test_no_personal_tailnet_values(self):
         for parts in (("docs", "mcp-hub.md"), ("docs", "experiments", "2026-12-04_1500_mcp-hub-on-box.md")):

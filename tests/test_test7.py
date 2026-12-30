@@ -28,11 +28,13 @@ VMLINUX = os.path.join(ROOT, "build", "kernel-obj", "vmlinux")
 ARC = os.path.join(ROOT, "src", "linux-6.18.66", "drivers", "net", "ethernet", "arc")
 
 
+# Text of a repo file, given as path parts.
 def read(*p):
     with open(os.path.join(ROOT, *p)) as f:
         return f.read()
 
 
+# Text of the one kernel patch whose file name starts with prefix.
 def patch(prefix):
     names = [n for n in os.listdir(os.path.join(ROOT, "kernel", "patches")) if n.startswith(prefix)]
     assert len(names) == 1, names
@@ -50,6 +52,7 @@ def func(src, head):
     return f[:f.index("\n}\n") + 3]
 
 
+# The committed test-7 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG7), "test-7 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_test4_checklist_still_holds(self):
@@ -69,6 +72,7 @@ class TestConfig(unittest.TestCase):
             self.assertEqual(b.get(s), "y", s)
 
 
+# Kernel patches 0012 (EMAC underflow) and 0013 (bus QoS).
 class TestPatches(unittest.TestCase):
     def test_order_and_count(self):
         # test 7 = 0001..0013; later tests add patches after them (test_test8.py)
@@ -209,6 +213,7 @@ def dts_tree(text):
     return tree
 
 
+# The bus syscon and SRAM pool added to the device tree.
 class TestDT(unittest.TestCase):
     @unittest.skipUnless(os.path.isdir(ARC), "kernel source not fetched")
     def test_source(self):
@@ -257,6 +262,7 @@ class TestDT(unittest.TestCase):
                             self.assertEqual(len(p6[k].split()), len(p7[k].split()), (path, k))
 
 
+# diag qos and the test-7 version strings.
 class TestInitramfs(unittest.TestCase):
     def test_diag_qos(self):
         d = read("initramfs", "diag")
@@ -291,6 +297,7 @@ class TestInitramfs(unittest.TestCase):
         self.assertIn('lines[:5] == ["10", "0", "63", "0", "end"]', read("tools", "qemu-smoke.py"))
 
 
+# Strings that must be in the built vmlinux (skipped without a build of this release).
 @unittest.skipUnless(os.path.exists(VMLINUX), "kernel not built")
 class TestVmlinux(unittest.TestCase):
     def test_strings(self):
@@ -303,6 +310,7 @@ class TestVmlinux(unittest.TestCase):
             self.assertIn(s, data, s)
 
 
+# The built out/test7 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T7), "out/test7 not built yet")
 class TestTest7Images(unittest.TestCase):
     def test_planb_images(self):
@@ -335,6 +343,7 @@ class TestTest7Images(unittest.TestCase):
             self.assertIn("  test7/plan-b/boot-planB-uart%d.img\n" % n, sums)
 
 
+# The host tools this test added or changed never write to the box.
 class TestToolsNeverFlash(unittest.TestCase):
     def test_changed_tools(self):
         for t in (("tools", "qemu-smoke.py"), ("initramfs", "diag")):

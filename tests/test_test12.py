@@ -21,6 +21,7 @@ CFG8 = os.path.join(ROOT, "kernel", "config-6.18.66-kiui-test8")
 CFG12 = os.path.join(ROOT, "kernel", "config-6.18.66-kiui-test12")
 
 
+# Kernel patch 0018: the reduced reboot recipe becomes the default.
 class TestPatch0018(unittest.TestCase):
     def test_order_and_count(self):
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
@@ -38,6 +39,7 @@ class TestPatch0018(unittest.TestCase):
         self.assertEqual(re.findall(r"^\+\+\+ b/(\S+)", p, re.M), ["drivers/clk/rockchip/clk-rk3188.c"])
 
 
+# The committed test-12 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG12), "test-12 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_same_as_test8_apart_from_name(self):
@@ -45,6 +47,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual({k for k in set(a) | set(b) if a.get(k) != b.get(k)}, {"CONFIG_LOCALVERSION"})
 
 
+# The version strings (os-release, config fragment, QEMU tag) name test 12.
 class TestVersions(unittest.TestCase):
     def test_os_release_and_fragment(self):
         self.assertGreaterEqual(int(re.search(r'VERSION="test(\d+)', read("initramfs", "os-release")).group(1)), 12)
@@ -52,6 +55,7 @@ class TestVersions(unittest.TestCase):
         self.assertNotIn("HOTPLUG_CPU", f)
 
 
+# The built out/test12 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T12), "out/test12 not built yet")
 class TestImages(unittest.TestCase):
     def test_planb_images(self):

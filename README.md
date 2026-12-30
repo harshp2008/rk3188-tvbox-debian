@@ -219,13 +219,15 @@ Porting to another RK3188 box: `docs/porting.md`, and with an AI agent:
 | | |
 |---|---|
 | `docs/INDEX.md` | **docs index**: the Ethernet, reboot and eMMC fixes without reading every experiment |
+| `docs/ARCHITECTURE.md` | the layout: folders, the build chain, what may not move |
 | `docs/experiments/` | the lab notebook: every test, in order, with hashes and results |
 | `docs/archive/` | finished test plans and checklists |
 | `boards/kaiboer-kiui-3188/` | everything specific to this board |
 | `kernel/` | patches, device tree, config fragment, resolved configs per test |
 | `initramfs/` | `/init` and helpers (busybox) |
 | `rootfs/` | Debian overlay files |
-| `tools/` | fetch/build/pack scripts, `rkimg.py`, `tools/safe/` (doctor, backup, flasher) |
+| `tools/` | fetch/build/pack scripts, `rkimg.py`, `tools/safe/` (doctor, backup, flasher), `tools/publish/` |
+| `tools/box/` | measurement and install scripts used against a running box |
 | `tests/` | laptop-only tests (`tests/run-all.sh`) |
 | `data/` | serial logs and read-only dumps from the box, personal identifiers removed |
 

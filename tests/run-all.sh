@@ -3,7 +3,7 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 echo "== shell syntax (bash -n, dash -n)"
-for f in initramfs/init initramfs/udhcpc.script initramfs/diag tools/*.sh tests/run-all.sh; do bash -n "$f"; done
+for f in initramfs/init initramfs/udhcpc.script initramfs/diag tools/*.sh tools/box/*.sh tests/run-all.sh; do bash -n "$f"; done
 dash -n initramfs/init
 dash -n initramfs/udhcpc.script
 dash -n initramfs/diag

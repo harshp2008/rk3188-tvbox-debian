@@ -9,6 +9,7 @@ matter, grouped by problem, so you do not have to read all of them.
 | | |
 |---|---|
 | `../README.md` | risk, recovery ladder, step 0 (loader mode) |
+| `ARCHITECTURE.md` | what is in which folder, the build chain, what may not move |
 | `first-test-profile.md` | the recommended first build: eMMC writes all refused, root on a USB stick |
 | `backup-and-restore.md` | backup of your own eMMC (read twice), restore, why never another box's image |
 | `toolkit-real-runs.md` | what `tools/safe/` did on the real box, with output; what is not validated |
@@ -35,7 +36,7 @@ matter, grouped by problem, so you do not have to read all of them.
 | `reboot loader`, OTG USB reset | patches `0011`, `0019` |
 | last piece: the CMD0 "done" bit was eaten by dw_mmc's interrupt handler; controller interrupts off before CMD0 | patches `0026`, `0027`, `experiments/2026-12-04_0800_test19-cd0-diagnosis.md`, `…_0900_test19-variants-and-test20.md`, `…_1000_test20-on-box.md` |
 | live tests that ruled other causes out | `experiments/2026-12-02_2115_…`, `…_2125_…`, `…_2132_…`, `…_2215_…`, `…_2330_…` |
-| slow shutdowns (90 s / 15 s) from the USB console session on ttyGS0; helper unit soft-disconnects the gadget first | `rootfs/overlay/…/rk3188-ttyGS0-hangup.service`, `rk3188-tty-hangup`, `tools/box-install-ttygs0-stop.sh`, `experiments/2026-12-04_1300_gadget-console-and-pendrive-resets.md` |
+| slow shutdowns (90 s / 15 s) from the USB console session on ttyGS0; helper unit soft-disconnects the gadget first | `rootfs/overlay/…/rk3188-ttyGS0-hangup.service`, `rk3188-tty-hangup`, `tools/box/box-install-ttygs0-stop.sh`, `experiments/2026-12-04_1300_gadget-console-and-pendrive-resets.md` |
 
 ## eMMC: read-only first, then a Debian root on it
 
@@ -65,7 +66,7 @@ matter, grouped by problem, so you do not have to read all of them.
 | `formats.md` | KRNL and Android boot image containers, the Rockchip id |
 | `live-poke-table.md` | register pokes from the box shell (debug kit) |
 | `porting.md` | chip vs board vs generic pieces; how to check a change |
-| `publishing.md` | how the GitHub copy is scrubbed and kept in step (`publish-sync.sh`), and how to review a change as a pull request. Last run: `experiments/2026-12-25_0031_publish-sync.md` |
+| `publishing.md` | how the GitHub copy is scrubbed and kept in step (`publish-sync.sh`), and how to review a change as a pull request. Last runs: `experiments/2026-12-25_0031_publish-sync.md`, `experiments/2026-12-30_1451_codebase-cleanup.md` |
 
 ## Finished plans
 

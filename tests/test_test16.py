@@ -19,11 +19,13 @@ T16 = os.path.join(ROOT, "out", "test16")
 CAP = 15140864  # eMMC user area, sectors (vendor log and test 15)
 
 
+# A blkdevparts size such as 4M, in 512-byte sectors.
 def unit(v):
     n, u = int(v[:-1]), v[-1]
     return n * {"K": 2, "M": 2048, "G": 2048 * 1024}[u]
 
 
+# The eMMC partitions on the built-in kernel command line.
 def cmdline_parts():
     frag = read("kernel", "rk3188-kiui.config")
     m = re.search(r'^CONFIG_CMDLINE="[^"]*blkdevparts=mmcblk1:([^ "]+)', frag, re.M)
@@ -38,6 +40,7 @@ def cmdline_parts():
     return out
 
 
+# The eMMC partitions of the vendor table (data/cmdline.txt).
 def vendor_parts():
     cl = read("data", "cmdline.txt")
     out = []
@@ -47,6 +50,7 @@ def vendor_parts():
     return out
 
 
+# The command-line partitions match the vendor table; only emmcroot is writable.
 class TestLayout(unittest.TestCase):
     def test_matches_vendor_table(self):
         got = cmdline_parts()
@@ -76,6 +80,7 @@ class TestLayout(unittest.TestCase):
         self.assertGreater(m - 1, n)
 
 
+# Kernel patch 0023: writes pass only to the emmcroot partition.
 class TestPatch0023(unittest.TestCase):
     def setUp(self):
         self.p = patch("0023-")
@@ -114,6 +119,7 @@ class TestPatch0023(unittest.TestCase):
         self.assertIn("static unsigned int kiui_cmd1_arg = 0x40300000;", added(patch("0022-")))
 
 
+# The committed test-16 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG16), "test-16 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_changes_vs_test15(self):
@@ -129,12 +135,14 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(b["CONFIG_MMC_BLOCK_MINORS"], "16")
 
 
+# The version strings (os-release, config fragment, QEMU tag) name test 16.
 class TestVersions(unittest.TestCase):
     def test_names(self):
         o = read("initramfs", "os-release")
         self.assertGreaterEqual(int(re.search(r'VERSION="test(\d+)', o).group(1)), 16)
 
 
+# The built out/test16 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T16), "out/test16 not built yet")
 class TestImages(unittest.TestCase):
     def test_sums(self):

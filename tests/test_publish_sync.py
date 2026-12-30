@@ -28,6 +28,7 @@ def filter_python():
 PY = filter_python()
 
 
+# tools/publish/publish-sync.sh against throwaway local repositories.
 @unittest.skipUnless(PY, "git-filter-repo not installed (docs/publishing.md)")
 class TestPublishSync(unittest.TestCase):
     def setUp(self):
@@ -50,30 +51,37 @@ class TestPublishSync(unittest.TestCase):
         self.git("init", "-q", "-b", "master")
         self.commit("log.txt", "joined %s\n" % SECRET, "first")
 
+    # Delete the sandbox, after checking it is not a mount point.
     def remove_tmp(self):
         self.assertFalse(os.path.ismount(self.tmp))
         shutil.rmtree(self.tmp)
 
+    # Write a file in the sandbox repository.
     def write(self, path, text):
         with open(os.path.join(self.repo, path), "w") as f:
             f.write(text)
 
+    # Run git in the sandbox repository (or repo) and return its output.
     def git(self, *args, repo=None):
         return subprocess.run(["git", "-C", repo or self.repo] + list(args), env=self.env,
                               capture_output=True, text=True, check=True).stdout.strip()
 
+    # Write one file and commit it.
     def commit(self, path, text, message):
         self.write(path, text)
         self.git("add", "-A")
         self.git("commit", "-q", "-m", message)
 
+    # Run publish-sync.sh with extra arguments and environment.
     def sync(self, *args, **env):
         return subprocess.run([os.path.join(self.repo, "tools", "publish", "publish-sync.sh")] + list(args),
                               env=dict(self.env, **env), capture_output=True, text=True)
 
+    # The commit a ref points to in the fake remote.
     def rev(self, ref):
         return self.git("rev-parse", ref, repo=self.remote)
 
+    # The branch names in the fake remote.
     def branches(self):
         return self.git("for-each-ref", "--format=%(refname:short)", "refs/heads", repo=self.remote).split()
 

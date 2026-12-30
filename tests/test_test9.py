@@ -27,27 +27,32 @@ VMLINUX = os.path.join(ROOT, "build", "kernel-obj", "vmlinux")
 CLK = os.path.join(ROOT, "src", "linux-6.18.66", "drivers", "clk", "rockchip", "clk-rk3188.c")
 
 
+# Text of a repo file, given as path parts.
 def read(*p):
     with open(os.path.join(ROOT, *p)) as f:
         return f.read()
 
 
+# Text of the one kernel patch whose file name starts with prefix.
 def patch(prefix):
     names = [n for n in os.listdir(os.path.join(ROOT, "kernel", "patches")) if n.startswith(prefix)]
     assert len(names) == 1, names
     return read("kernel", "patches", names[0])
 
 
+# The lines a patch adds, without the leading '+'.
 def added(p):
     return "\n".join(l[1:] for l in p.splitlines() if l.startswith("+") and not l.startswith("+++"))
 
 
+# The patched side of a patch's hunks: context and added lines.
 def after(p):
     # the patched side of the hunks: context and added lines
     return "\n".join(l[1:] for l in p.splitlines()
                      if (l.startswith("+") and not l.startswith("+++")) or l.startswith(" "))
 
 
+# The lines a patch removes, without the leading '-'.
 def removed(p):
     return "\n".join(l[1:] for l in p.splitlines() if l.startswith("-") and not l.startswith("---"))
 
@@ -62,6 +67,7 @@ def later_removed(n):
     return out
 
 
+# Kernel patch 0015: CPUs off and the vendor register sequence at reboot.
 class TestPatch0015(unittest.TestCase):
     def test_order_and_count(self):
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
@@ -125,6 +131,7 @@ class TestPatch0015(unittest.TestCase):
                 self.assertIn(line, src)
 
 
+# The committed test-9 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG9), "test-9 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_test4_checklist_still_holds(self):
@@ -146,6 +153,7 @@ class TestConfig(unittest.TestCase):
                               "CONFIG_HOTPLUG_CORE_SYNC_DEAD"})
 
 
+# The version strings (os-release, config fragment, QEMU tag) name test 9.
 class TestVersions(unittest.TestCase):
     def test_os_release(self):
         o = read("initramfs", "os-release")
@@ -159,6 +167,7 @@ class TestVersions(unittest.TestCase):
         # test 9-11 had CPU hotplug on; test 12 turns it off again (not needed)
 
 
+# Strings that must be in the built vmlinux (skipped without a build of this release).
 @unittest.skipUnless(os.path.exists(VMLINUX), "kernel not built")
 class TestVmlinux(unittest.TestCase):
     def test_strings(self):
@@ -171,6 +180,7 @@ class TestVmlinux(unittest.TestCase):
             self.assertIn(s, data, s)
 
 
+# The built out/test9 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T9), "out/test9 not built yet")
 class TestTest9Images(unittest.TestCase):
     def test_planb_images(self):

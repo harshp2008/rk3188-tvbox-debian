@@ -40,11 +40,13 @@ FORBIDDEN = {0x101C0020, 0x10180020,          # dwc2 GRXSTSP: FIFO pop
              0x10204014, 0x10204018}          # EMAC RXERR/MISS: counters the driver accumulates
 
 
+# Text of a repo file, given as path parts.
 def read(*p):
     with open(os.path.join(ROOT, *p)) as f:
         return f.read()
 
 
+# (class, machine, program header types) of an ELF file.
 def elf_info(path):
     with open(path, "rb") as f:
         hdr = f.read(52)
@@ -59,6 +61,7 @@ def elf_info(path):
     return ei_class, e_machine, types
 
 
+# initramfs/mii.c, the PHY register tool: it builds, and uses the MII ioctls safely.
 class TestMiiTool(unittest.TestCase):
     @unittest.skipUnless(os.access(ARM_GCC, os.X_OK), "project toolchain not unpacked")
     def test_builds_static_arm(self):
@@ -105,7 +108,9 @@ class TestMiiTool(unittest.TestCase):
             self.assertEqual(r.returncode, 1)
 
 
+# initramfs/diag, the on-box report script, only reads.
 class TestDiagReadOnly(unittest.TestCase):
+    # The diag script without comments.
     def code(self):
         return "\n".join(l.split(" #")[0] for l in read("initramfs", "diag").splitlines()
                          if not l.lstrip().startswith("#"))
@@ -218,6 +223,7 @@ class TestDiagReadOnly(unittest.TestCase):
         self.assertIn("mount -t debugfs debugfs /sys/kernel/debug", read("initramfs", "init"))
 
 
+# The old out/test3 build against test 2 (skipped if absent).
 class TestTest3Build(unittest.TestCase):
     def test_kernel_config(self):
         cfg = read("kernel", "config-6.18.66-kiui-test3")
@@ -230,6 +236,7 @@ class TestTest3Build(unittest.TestCase):
         # test 2 config kept as it was (devmem off there: the reason for test 3)
         self.assertIn("# CONFIG_DEVMEM is not set", read("kernel", "config-6.18.66-kiui-test2"))
 
+    # (uart number, test-2 DTB, test-3 DTB) for the four consoles.
     def dtb_pairs(self):
         for n in range(4):
             with open(os.path.join(ROOT, "out", "dtb", "rk3188-kiui-box-uart%d.dtb" % n), "rb") as f:
@@ -312,6 +319,7 @@ class TestVendorKallsyms(unittest.TestCase):
             cls.rows.append((int(a, 16), n))
             cls.syms.setdefault(n, set()).add(int(a, 16))   # static names can repeat
 
+    # The 32-bit word at a vendor kernel virtual address.
     def word(self, addr):
         return struct.unpack_from("<I", self.kernel, addr - 0xC0408000)[0]
 

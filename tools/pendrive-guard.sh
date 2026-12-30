@@ -5,9 +5,10 @@
 #
 #   tools/pendrive-guard.sh /dev/sdX [image]
 #
-# Checks: whole-disk block device, on USB, removable, about 32 GB
-# (28..34 GB), not the disk holding / or /home, nothing on it mounted,
-# image present and smaller than the drive.
+# Checks: whole-disk block device, on USB, about 32 GB (28..34 GB), not the
+# disk holding /, /home or /boot, nothing on it mounted, image present and
+# smaller than the drive. A drive that does not report itself removable only
+# gets a note.
 set -euo pipefail
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 DEV=${1:?usage: $0 /dev/sdX [image]}
@@ -18,7 +19,6 @@ fail() { echo "REFUSED: $*"; exit 1; }
 
 [ -b "$DEV" ] || fail "$DEV is not a block device"
 [ -f "$IMG" ] || fail "image $IMG not found (tools/build-rootfs.sh all)"
-name=$(basename "$DEV")
 type=$(lsblk -dno TYPE "$DEV")
 [ "$type" = disk ] || fail "$DEV is a '$type', give the WHOLE disk (e.g. /dev/sdb, not /dev/sdb1)"
 tran=$(lsblk -dno TRAN "$DEV" | tr -d ' ')

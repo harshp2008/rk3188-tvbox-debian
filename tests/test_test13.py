@@ -19,6 +19,7 @@ CFG13 = os.path.join(ROOT, "kernel", "config-6.18.66-kiui-test13")
 T13 = os.path.join(ROOT, "out", "test13")
 
 
+# Kernel patch 0019: reset the OTG port before the eMMC de-init.
 class TestPatch0019(unittest.TestCase):
     def test_order_and_count(self):
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
@@ -44,6 +45,7 @@ class TestPatch0019(unittest.TestCase):
             self.assertIn('"' + tag, added(p))
 
 
+# The committed test-13 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG13), "test-13 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_only_the_release_changed(self):
@@ -51,12 +53,14 @@ class TestConfig(unittest.TestCase):
         self.assertEqual({k for k in set(a) | set(b) if a.get(k) != b.get(k)}, {"CONFIG_LOCALVERSION"})
 
 
+# The version strings (os-release, config fragment, QEMU tag) name test 13.
 class TestVersions(unittest.TestCase):
     def test_names(self):
         self.assertGreaterEqual(int(re.search(r'VERSION="test(\d+)', read("initramfs", "os-release")).group(1)), 13)
         self.assertIn("OTG USB reset + soft disconnect", read("initramfs", "os-release"))
 
 
+# The built out/test13 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T13), "out/test13 not built yet")
 class TestImages(unittest.TestCase):
     def test_sums(self):

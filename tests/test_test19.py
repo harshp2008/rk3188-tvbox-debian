@@ -22,6 +22,7 @@ T19 = os.path.join(ROOT, "out", "test19")
 SRC = os.path.join(ROOT, "src", "linux-6.18.66", "drivers", "clk", "rockchip", "clk-rk3188.c")
 
 
+# Text of the one kernel patch whose file name starts with prefix.
 def patch(prefix):
     d = os.path.join(ROOT, "kernel", "patches")
     n = [x for x in os.listdir(d) if x.startswith(prefix)]
@@ -29,10 +30,12 @@ def patch(prefix):
     return open(os.path.join(d, n[0])).read()
 
 
+# The lines a patch adds, without the leading '+'.
 def added(p):
     return "\n".join(l[1:] for l in p.splitlines() if l.startswith("+") and not l.startswith("+++"))
 
 
+# Kernel patch 0026: diagnostic logging and CMD0 variants at reboot.
 class TestPatch(unittest.TestCase):
     def setUp(self):
         self.p = patch("0026-")
@@ -85,6 +88,7 @@ class TestPatch(unittest.TestCase):
             self.assertEqual(r.returncode, 0, n)
 
 
+# The committed test-19 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG19), "test-19 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_only_the_release_changed(self):
@@ -92,12 +96,14 @@ class TestConfig(unittest.TestCase):
         self.assertEqual({k for k in set(a) | set(b) if a.get(k) != b.get(k)}, {"CONFIG_LOCALVERSION"})
 
 
+# The version strings (os-release, config fragment, QEMU tag) name test 19.
 class TestVersions(unittest.TestCase):
     def test_names(self):
         o = read("initramfs", "os-release")
         self.assertGreaterEqual(int(re.search(r'VERSION="test(\d+)', o).group(1)), 19)
 
 
+# The built out/test19 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T19), "out/test19 not built yet")
 class TestImages(unittest.TestCase):
     def test_sums(self):

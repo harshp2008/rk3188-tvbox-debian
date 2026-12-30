@@ -13,7 +13,6 @@ import re
 import struct
 import subprocess
 import sys
-import tempfile
 import unittest
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -31,15 +30,18 @@ KUSER = os.path.join(ROOT, "build", "debugkit", "kuser-check")
 DTC = os.path.join(ROOT, "build", "kernel-obj", "scripts", "dtc", "dtc")
 
 
+# Text of a repo file, given as path parts.
 def read(*p):
     with open(os.path.join(ROOT, *p)) as f:
         return f.read()
 
 
+# A script without its comment lines, so checks see only what runs.
 def code_of(text):
     return "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
 
 
+# Text of the one kernel patch whose file name starts with prefix.
 def patch(prefix):
     names = [n for n in os.listdir(os.path.join(ROOT, "kernel", "patches")) if n.startswith(prefix)]
     assert len(names) == 1, names
@@ -51,6 +53,7 @@ def added(p):
     return "\n".join(l[1:] for l in p.splitlines() if l.startswith("+") and not l.startswith("+++"))
 
 
+# The committed test-6 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG6), "test-6 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_test4_checklist_still_holds(self):
@@ -72,6 +75,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(b["CONFIG_DYNAMIC_DEBUG"], "y")
 
 
+# Kernel patches 0007 to 0011.
 class TestPatches(unittest.TestCase):
     def test_order_and_count(self):
         # test 6 = 0001..0011; later tests add patches after them (test_test7.py)
@@ -171,6 +175,7 @@ class TestPatches(unittest.TestCase):
         self.assertEqual(1 << (12 + 16), 0x10000000)
 
 
+# The loader boot-flag modes in the device tree.
 class TestDT(unittest.TestCase):
     def test_source(self):
         d = read("kernel", "dts", "rk3188-kiui-box.dtsi")
@@ -202,6 +207,7 @@ class TestDT(unittest.TestCase):
                 self.assertEqual(d5, d6)
 
 
+# kuser-check and the debug kit handed to Debian.
 class TestInitramfs(unittest.TestCase):
     def test_tools_for_debian(self):
         init = read("initramfs", "init")
@@ -249,6 +255,7 @@ class TestInitramfs(unittest.TestCase):
         self.assertGreaterEqual(int(m.group(1)), 6)
 
 
+# The built out/test6 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T6), "out/test6 not built yet")
 class TestTest6Images(unittest.TestCase):
     def test_planb_images(self):
@@ -284,6 +291,7 @@ class TestTest6Images(unittest.TestCase):
             self.assertIn("  test6/plan-b/boot-planB-uart%d.img\n" % n, sums)
 
 
+# The host tools this test added or changed never write to the box.
 class TestToolsNeverFlash(unittest.TestCase):
     def test_changed_tools(self):
         for t in ("build-debugkit.sh", "make-initramfs.sh", "qemu-smoke.py"):

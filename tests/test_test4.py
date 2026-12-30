@@ -25,11 +25,13 @@ CFG4 = os.path.join(ROOT, "kernel", "config-6.18.66-kiui-test4")
 KSRC = os.path.join(ROOT, "src", "linux-6.18.66")
 
 
+# Text of a repo file, given as path parts.
 def read(*p):
     with open(os.path.join(ROOT, *p)) as f:
         return f.read()
 
 
+# A kernel .config as a dict of its CONFIG_ symbols.
 def config(path):
     d = {}
     with open(path) as f:
@@ -83,6 +85,7 @@ WANT = {
 }
 
 
+# The committed test-4 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG4), "test-4 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_checklist(self):
@@ -109,6 +112,7 @@ class TestConfig(unittest.TestCase):
         self.assertIn("# CONFIG_COMPAT_32BIT_TIME is not set", read("kernel", "config-6.18.66-kiui-test3"))
 
 
+# Kernel patches 0002 (dwc2) and 0003 (EMAC).
 class TestPatches(unittest.TestCase):
     P2 = "0002-usb-dwc2-cancel-delayed-works-before-destroying-wq.patch"
     P3 = "0003-net-arc-emac-safe-stall-restart-and-bounded-report.patch"
@@ -173,11 +177,13 @@ class TestPatches(unittest.TestCase):
 TEST4_COMMIT = "4a8627a"
 
 
+# A file's content as committed with test 4.
 def git_show(path):
     return subprocess.run(["git", "-C", ROOT, "show", "%s:%s" % (TEST4_COMMIT, path)],
                           capture_output=True, text=True, check=True).stdout
 
 
+# The test-4 initramfs /init (read from git history).
 class TestInit(unittest.TestCase):
     def setUp(self):
         if not have_rev(TEST4_COMMIT):
@@ -239,6 +245,7 @@ class TestInit(unittest.TestCase):
         self.assertNotRegex(self.code, r"10180000\.usb\S*\s*>|> *\S*10180000")
 
 
+# The built out/test4 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T4), "out/test4 not built yet")
 class TestTest4Images(unittest.TestCase):
     def test_dtb_only_usbphy_supply_added(self):
@@ -331,6 +338,7 @@ class TestTest4Images(unittest.TestCase):
             self.assertIn("  test4/plan-b/boot-planB-uart%d.img\n" % n, sums)
 
 
+# The QEMU smoke test never touches the box.
 class TestQemuTools(unittest.TestCase):
     def test_overlay_is_qemu_only(self):
         o = read("kernel", "qemu-virt.config")

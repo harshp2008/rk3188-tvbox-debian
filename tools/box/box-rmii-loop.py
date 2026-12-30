@@ -13,7 +13,7 @@
 # back intact (PACKET_HOST copies; the PACKET_OUTGOING copies are ignored).
 # A frame with a bad FCS is dropped by the EMAC, so "lost" = damaged on the
 # RMII path (or dropped for lack of RX buffers: rx_missed is printed too).
-import os, socket, struct, sys, time, random, select
+import socket, struct, sys, time, random, select
 
 ETH_P = 0x88b5
 iface, count = sys.argv[1], int(sys.argv[2])
@@ -26,6 +26,7 @@ s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(ETH_P))
 s.bind((iface, ETH_P))
 s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 << 20)
 
+# One interface statistics counter from sysfs, -1 if absent.
 def stat(name):
     try:
         return int(open("/sys/class/net/%s/statistics/%s" % (iface, name)).read())

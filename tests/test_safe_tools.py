@@ -36,16 +36,19 @@ BOOT_SECTORS=0x%x
 """ % (FW, TOTAL, BOOT_OFF, BOOT_CNT)
 
 
+# A raw Rockchip PARM block (magic, length, text, CRC).
 def parm_block(text):
     t = text.encode()
     return b"PARM" + struct.pack("<I", len(t)) + t + struct.pack("<I", rkimg.rkcrc32(t))
 
 
+# A small boot image that passes the flasher's checks.
 def boot_image(tag=b"A"):
     return rkimg.build_android(kernel=tag * 3000, ramdisk=b"R" * 100, partition_size=BOOT_CNT * 512, margin=0,
                                meta={"page_size": 2048})
 
 
+# A fake box (eMMC file, rkflashtool and lsusb stand-ins) for tools/safe.
 class SafeToolsBase(unittest.TestCase):
     def setUp(self):
         os.makedirs(os.path.join(ROOT, "build"), exist_ok=True)
@@ -71,6 +74,7 @@ class SafeToolsBase(unittest.TestCase):
     def tearDown(self):
         shutil.rmtree(self.tmp)
 
+    # Fill the fake eMMC with random data and the given parameter text.
     def write_disk(self, param):
         data = bytearray(os.urandom(TOTAL * 512))
         pb = parm_block(param)
@@ -78,20 +82,24 @@ class SafeToolsBase(unittest.TestCase):
         with open(self.disk, "wb") as f:
             f.write(data)
 
+    # The whole fake eMMC.
     def disk_bytes(self):
         with open(self.disk, "rb") as f:
             return f.read()
 
+    # Run a tools/safe script on the fake box; (exit code, output).
     def run_tool(self, tool, *args, env=None):
         p = subprocess.run([sys.executable, "-I", os.path.join(ROOT, "tools", "safe", tool), "--board", self.board]
                            + list(args), env=env or self.env, capture_output=True, text=True, cwd=ROOT)
         return p.returncode, p.stdout + p.stderr
 
+    # The rkflashtool commands the fake saw, in order.
     def commands(self):
         if not os.path.exists(self.log):
             return []
         return [l.split()[0] for l in open(self.log) if l.strip()]
 
+    # Back up the fake eMMC, optionally corrupting read number flip.
     def make_backup(self, flip=None):
         env = dict(self.env)
         if flip:
@@ -101,6 +109,7 @@ class SafeToolsBase(unittest.TestCase):
         return rc, o, out
 
 
+# doctor.py reads only, and reports a board that differs.
 class TestDoctor(SafeToolsBase):
     def test_matching_box_read_only(self):
         rc, o = self.run_tool("doctor.py")
@@ -142,6 +151,7 @@ class TestDoctor(SafeToolsBase):
         self.assertEqual(p.returncode, 0, p.stdout + p.stderr)
 
 
+# emmc-backup.py accepts a backup only if two reads match.
 class TestBackup(SafeToolsBase):
     def test_two_matching_reads(self):
         rc, o, out = self.make_backup()
@@ -163,12 +173,14 @@ class TestBackup(SafeToolsBase):
         self.assertFalse(os.path.exists(os.path.join(out, "SHA256SUMS")))
 
 
+# flash-boot.py writes only the boot partition, only after its checks.
 class TestFlash(SafeToolsBase):
     def setUp(self):
         super().setUp()
         self.img = os.path.join(self.tmp, "boot.img")
         open(self.img, "wb").write(boot_image())
 
+    # Run flash-boot.py with a backup and a boot image.
     def flash(self, backup, *extra, image=None):
         return self.run_tool("flash-boot.py", "--backup", backup, image or self.img, *extra)
 
@@ -274,6 +286,7 @@ class TestFlash(SafeToolsBase):
         self.assertEqual(self.disk_bytes(), before)
 
 
+# The rkflashtool allow-list in rksafe.
 class TestWrapper(unittest.TestCase):
     def test_allow_list(self):
         os.environ.setdefault("RKFLASHTOOL", sys.executable)   # only needs to exist

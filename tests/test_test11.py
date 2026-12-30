@@ -23,6 +23,7 @@ CFG11 = os.path.join(ROOT, "kernel", "config-6.18.66-kiui-test11")
 VMLINUX = os.path.join(ROOT, "build", "kernel-obj", "vmlinux")
 
 
+# Kernel patch 0017: de-initialise the eMMC before a reboot.
 class TestPatch0017(unittest.TestCase):
     def test_order_and_count(self):
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
@@ -54,6 +55,7 @@ class TestPatch0017(unittest.TestCase):
             self.assertIn('"' + tag, a)
 
 
+# The committed test-11 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG11), "test-11 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_only_the_release_changed(self):
@@ -61,6 +63,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual({k for k in set(a) | set(b) if a.get(k) != b.get(k)}, {"CONFIG_LOCALVERSION"})
 
 
+# The version strings (os-release, config fragment, QEMU tag) name test 11.
 class TestVersions(unittest.TestCase):
     def test_os_release(self):
         o = read("initramfs", "os-release")
@@ -74,6 +77,7 @@ class TestVersions(unittest.TestCase):
         self.assertGreaterEqual(int(re.search(r'CONFIG_LOCALVERSION="-kiui-test(\d+)"', f).group(1)), 11)
 
 
+# Strings that must be in the built vmlinux (skipped without a build of this release).
 @unittest.skipUnless(os.path.exists(VMLINUX), "kernel not built")
 class TestVmlinux(unittest.TestCase):
     def test_strings(self):
@@ -85,6 +89,7 @@ class TestVmlinux(unittest.TestCase):
             self.assertTrue(s in data, s)
 
 
+# The built out/test11 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T11), "out/test11 not built yet")
 class TestTest11Images(unittest.TestCase):
     def test_planb_images(self):

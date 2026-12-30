@@ -84,6 +84,8 @@ PEN = 'LABEL="rootfs" UUID="83019e23" TYPE="ext4"'
 EMMC = 'LABEL="emmcroot" UUID="b7edd070" TYPE="ext4"'
 
 
+# Source root-choice.sh in shell with stub devices and a counted clock;
+# (output, mounts, log).
 def run(shell, **env):
     t = tempfile.mkdtemp(dir=os.path.join(ROOT, "build"))
     try:
@@ -107,8 +109,10 @@ def run(shell, **env):
         shutil.rmtree(t)
 
 
+# How long the initramfs waits for a pen drive, to the second.
 @unittest.skipUnless(SHELLS, "no busybox ash or dash on the laptop")
 class TestPenWait(unittest.TestCase):
+    # Run one case in every shell, require the same output, return it.
     def each(self, **env):
         outs = [run(s, **dict(env)) for s in SHELLS]
         for o in outs[1:]:
@@ -222,6 +226,7 @@ class TestPenWait(unittest.TestCase):
                 self.assertTrue(" ro" in line, line)
 
 
+# The end of /init with the new wait; no new eMMC writes.
 class TestInitWiring(unittest.TestCase):
     def test_final_branch(self):
         init = read("initramfs", "init")
@@ -240,6 +245,7 @@ class TestInitWiring(unittest.TestCase):
             self.assertRegex(l, r"-o ro(,noload)? ", l)
 
 
+# Text of the one kernel patch whose file name starts with prefix.
 def patch(prefix):
     d = os.path.join(ROOT, "kernel", "patches")
     n = [x for x in os.listdir(d) if x.startswith(prefix)]
@@ -247,10 +253,12 @@ def patch(prefix):
     return open(os.path.join(d, n[0])).read()
 
 
+# The lines a patch adds, without the leading '+'.
 def added(p):
     return "\n".join(l[1:] for l in p.splitlines() if l.startswith("+") and not l.startswith("+++"))
 
 
+# Kernel patches 0024 (PWREN before CMD0) and 0025 (guard message).
 class TestPatches(unittest.TestCase):
     def test_order_and_count(self):
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
@@ -300,6 +308,7 @@ class TestPatches(unittest.TestCase):
             self.assertEqual(r.returncode, 0, n)
 
 
+# The committed test-18 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG18), "test-18 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_only_the_release_changed(self):
@@ -308,6 +317,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(b["CONFIG_LOCALVERSION"], '"-kiui-test18"')
 
 
+# The version strings (os-release, config fragment, QEMU tag) name test 18.
 class TestVersions(unittest.TestCase):
     def test_names(self):
         o = read("initramfs", "os-release")
@@ -316,6 +326,7 @@ class TestVersions(unittest.TestCase):
             self.assertIn('CONFIG_LOCALVERSION="-kiui-test18"', read("kernel", "config-6.18.66-kiui-test18"))
 
 
+# The built out/test18 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T18), "out/test18 not built yet")
 class TestImages(unittest.TestCase):
     def test_sums(self):

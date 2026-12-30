@@ -22,6 +22,7 @@ import rksafe  # noqa: E402
 from rksafe import SECTOR  # noqa: E402
 
 
+# (image path, first eMMC sector) from a backup folder or IMAGE@SECTOR.
 def open_backup(spec):
     if os.path.isdir(spec):
         info = rksafe.read_backup_info(spec)

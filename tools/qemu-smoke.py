@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive qemu-system-arm -M virt through the test-4/5/6 initramfs and report.
+"""Drive qemu-system-arm -M virt through the initramfs (test 4 onwards) and report.
 
 Smoke test only (there is no RK3188 machine in QEMU): the kernel is the
 QEMU build of tools/qemu-smoke.sh (same source, patches, fragment and
@@ -45,6 +45,7 @@ import time
 ANSI = re.compile(r"\x1b(\[[0-9;?!]*[A-Za-z]|\][^\x07]*\x07|[()][A-Z0-9])")
 
 
+# The QEMU serial console: wait for output, type commands.
 class Console:
     def __init__(self, cmd, log):
         self.p = subprocess.Popen(cmd, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
@@ -77,6 +78,7 @@ class Console:
             self.log.flush()
         return self.p.poll() is None or True
 
+    # Wait until the console output matches pattern; TimeoutError if it does not.
     def expect(self, pattern, timeout, progress=None):
         rx = re.compile(pattern, re.M)
         end = time.time() + timeout
@@ -101,6 +103,7 @@ class Console:
                       (time.time() - self.t0, pattern, tail[-1][:100] if tail else ""), flush=True)
         raise TimeoutError("timeout (%d s) waiting for %r" % (timeout, pattern))
 
+    # Type text on the console.
     def send(self, text):
         self.p.stdin.write(text.encode())
         self.p.stdin.flush()
@@ -114,6 +117,7 @@ class Console:
         m = self.expect(r"^%s-E rc=(\d+)$" % tag, timeout)
         return self.buf[start:m.start()].strip("\n"), int(m.group(1))
 
+    # Wait for QEMU to exit (kill it after timeout) and close the log.
     def close(self, timeout=60):
         try:
             self.p.wait(timeout)
@@ -124,6 +128,7 @@ class Console:
         self.log.close()
 
 
+# The qemu-system-arm command line for the chosen kernel and disk.
 def qemu_cmd(a):
     cmd = [a.qemu, "-M", "virt", "-cpu", "cortex-a15", "-smp", "4", "-m", "2048",
            "-kernel", a.kernel, "-display", "none", "-serial", "stdio", "-monitor", "none",
@@ -135,6 +140,7 @@ def qemu_cmd(a):
     return cmd
 
 
+# Collects named pass/fail checks and prints each one.
 class Checks:
     def __init__(self):
         self.results = []
@@ -143,10 +149,12 @@ class Checks:
         self.results.append((name, bool(ok), detail))
         print("  %-4s %s%s" % ("OK" if ok else "FAIL", name, (": " + detail) if detail else ""), flush=True)
 
+    # True if every check so far passed.
     def ok(self):
         return all(r[1] for r in self.results)
 
 
+# Wait for the initramfs rescue shell prompt.
 def shell_ready(c):
     c.expect(r"starting a busybox shell on the console", 60)
     time.sleep(2)
@@ -157,6 +165,7 @@ def shell_ready(c):
 TAG = "kiui-test8"
 
 
+# Kernel features the initramfs needs, checked from its shell.
 def kernel_checks(c, chk):
     out, _ = c.run("uname -r")
     chk("kernel release", TAG in out, out)
@@ -175,6 +184,7 @@ def kernel_checks(c, chk):
         test6_kernel_checks(c, chk, "kuser-check")
 
 
+# The kuser-helper checks added for test 6.
 def test6_kernel_checks(c, chk, kuser):
     out, rc = c.run(kuser)
     chk("kuser helpers (CONFIG_KUSER_HELPERS=y): " + kuser,
@@ -198,6 +208,7 @@ def test6_kernel_checks(c, chk, kuser):
             rc == 0 and lines[:5] == ["10", "0", "63", "0", "end"], out.replace("\n", " | "))
 
 
+# No root filesystem anywhere: init must end in the rescue shell.
 def scenario_noroot(c, chk):
     c.expect(r"\[init\] usb: no 101c0000\.usb platform device", 300)
     chk("USB host section skipped cleanly (no such device in QEMU)", True)
@@ -217,6 +228,7 @@ def scenario_noroot(c, chk):
     c.send("poweroff -f\n")
 
 
+# ENTER during the wait stops init in the rescue shell.
 def scenario_stay(c, chk):
     c.expect(r"\[init\] press ENTER within that time to stay", 300)
     c.send("\n")
@@ -228,6 +240,7 @@ def scenario_stay(c, chk):
     c.send("poweroff -f\n")
 
 
+# Wait for init to find the pen drive; True if the boot-from-pen override file was seen.
 def pen_found(c, chk):
     # test 17: the pen drive is found first; with /rk3188-boot-from-pen it is
     # used at once, without it the (absent) eMMC is looked for, then the pen
@@ -239,6 +252,7 @@ def pen_found(c, chk):
     return "override" in m.group(1)
 
 
+# Boot the Debian root filesystem from the USB disk and check it.
 def scenario_debian(c, chk):
     override = pen_found(c, chk)
     chk("override file %s" % ("seen" if override else "absent"), True)
@@ -272,6 +286,7 @@ def scenario_debian(c, chk):
     debian_checks(c, chk)
 
 
+# Checks run inside the booted Debian.
 def debian_checks(c, chk):
     c.run("export SYSTEMD_PAGER= SYSTEMD_COLORS=0 TERM=dumb")
     out, _ = c.run("uname -r; cat /etc/debian_version")
@@ -321,6 +336,7 @@ def debian_checks(c, chk):
     chk("clean poweroff", True)
 
 
+# Load the firewall rules under the test kernel.
 def scenario_nft(c, chk):
     c.expect(r"\[init\] press ENTER within 3 s to stay", 600)
     c.send("\n")
@@ -342,6 +358,7 @@ def scenario_nft(c, chk):
     c.send("poweroff -f\n")
 
 
+# A damaged disk that e2fsck -p can repair is repaired and booted.
 def scenario_fsckfix(c, chk):
     pen_found(c, chk)
     m = c.expect(r"\[init\] fsck: exit (\d+) \(([^)]*)\)", 900)
@@ -359,6 +376,7 @@ def scenario_fsckfix(c, chk):
     c.send("poweroff -f\n")
 
 
+# A disk that e2fsck -p cannot repair is not used.
 def scenario_fsckstop(c, chk):
     pen_found(c, chk)
     m = c.expect(r"\[init\] fsck: exit (\d+)", 300)

@@ -32,6 +32,7 @@ sys.path.insert(0, os.path.join(rksafe.REPO, "tools"))
 import rkimg  # noqa: E402
 
 
+# Refuse to flash unless the backup passed its double read and is unchanged.
 def check_backup(backup_dir, board):
     info = rksafe.read_backup_info(backup_dir)
     if not info.get("verified") or info.get("sha256_read1") != info.get("sha256_read2"):
