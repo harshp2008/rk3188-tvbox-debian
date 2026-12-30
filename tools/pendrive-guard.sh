@@ -18,7 +18,6 @@ fail() { echo "REFUSED: $*"; exit 1; }
 
 [ -b "$DEV" ] || fail "$DEV is not a block device"
 [ -f "$IMG" ] || fail "image $IMG not found (tools/build-rootfs.sh all)"
-name=$(basename "$DEV")
 type=$(lsblk -dno TYPE "$DEV")
 [ "$type" = disk ] || fail "$DEV is a '$type', give the WHOLE disk (e.g. /dev/sdb, not /dev/sdb1)"
 tran=$(lsblk -dno TRAN "$DEV" | tr -d ' ')
