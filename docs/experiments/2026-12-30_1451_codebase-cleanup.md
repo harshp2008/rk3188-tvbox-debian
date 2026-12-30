@@ -6,7 +6,7 @@ no flash, no USB).
 
 | | |
 |---|---|
-| Date | 2026-12-30, 14:51 IST to about 15:10 IST (unattended work-queue run `cleanup-rk3188`, attempt 1, Claude Code, Claude Sonnet 5.6) |
+| Date | 2026-12-30, 14:51 IST to about 15:15 IST (unattended work-queue run `cleanup-rk3188`, attempt 1, Claude Code, Claude Sonnet 5.6) |
 | Repo | the working repository (local only, no remote); public copy `harshp2008/rk3188-tvbox-debian` |
 | Branch | `cleanup/2026-12`, a worktree under `build/worktrees/` |
 | Base | `df25e06` (branch `rk3188-publish`, the open draft pull request #1, itself on `master` `5a6b85d`) |
@@ -100,6 +100,40 @@ Everything at once: the work is only on branch `cleanup/2026-12`;
 `git worktree remove build/worktrees/cleanup-2026-12`, then
 `git branch -D cleanup/2026-12`, leaves `master` and `rk3188-publish` as they
 were.
+
+## The public copy and pull request
+
+Draft pull request
+[rk3188-tvbox-debian#2](https://github.com/harshp2008/rk3188-tvbox-debian/pull/2),
+base `rk3188-publish`, not merged. Made with
+`tools/publish/make-public-copy.sh cleanup/2026-12` into a temporary folder.
+
+| check on the scrubbed copy | result |
+|---|---|
+| the tool's own audit | clean |
+| scrub literals (27), tree and every object in history, also ignoring case | 0 hits |
+| `gitleaks git` and `gitleaks dir` 8.30.1 | clean |
+| `trufflehog git` and `filesystem` 3.101.0 (release checksum verified, `--no-verification`) | 0 secrets |
+| blobs over 10 MB | none (largest 2,457,600 bytes) |
+| `backups/`, `build/`, `out/`, `toolchain/`, `src/`, `local.env`, `local.scrub-*`, `*.img` in any commit | none |
+| head of PR #1 (`daacbee`) is an ancestor (no force push) | yes |
+| `tests/run-all.sh` in the copy | 343 run, 0 failed, 101 skipped (more than locally: tests that look up commit ids skip on rewritten history) |
+
+The checks are repeated for every later push.
+
+| local | public |
+|---|---|
+| `dd8e378` | `119d1dc` |
+| `5ea3136` | `3f2d790` |
+| `8456b89` | `2b48162` |
+| `c44090c` | `3fb44fd` |
+| `91f0920` | `f2be984` |
+| `9551816` | `8ecb252` |
+| `931206d` | `3ed31a1` |
+| `4a81a0b` | `b12ce78` |
+| `705120c` | `105574b` |
+| `2bf221a` | `774d0de` |
+| `ad529f8` | `b9bb5f7` |
 
 ## NEEDS_DECISION (found, not changed)
 
