@@ -24,21 +24,25 @@ CFG8 = os.path.join(ROOT, "kernel", "config-6.18.66-kiui-test8")
 VMLINUX = os.path.join(ROOT, "build", "kernel-obj", "vmlinux")
 
 
+# Text of a repo file, given as path parts.
 def read(*p):
     with open(os.path.join(ROOT, *p)) as f:
         return f.read()
 
 
+# Text of the one kernel patch whose file name starts with prefix.
 def patch(prefix):
     names = [n for n in os.listdir(os.path.join(ROOT, "kernel", "patches")) if n.startswith(prefix)]
     assert len(names) == 1, names
     return read("kernel", "patches", names[0])
 
 
+# The lines a patch adds, without the leading '+'.
 def added(p):
     return "\n".join(l[1:] for l in p.splitlines() if l.startswith("+") and not l.startswith("+++"))
 
 
+# Kernel patch 0014: the PHY's RMII TX sampling offset from the device tree.
 class TestPatch0014(unittest.TestCase):
     def test_order_and_count(self):
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
@@ -79,6 +83,7 @@ class TestPatch0014(unittest.TestCase):
         self.assertIn("@@ -324,6 +325,65 @@", p)
 
 
+# The rmii-tx-offset property, in source and built DTB.
 class TestDeviceTree(unittest.TestCase):
     def test_phy_property(self):
         d = read("kernel", "dts", "rk3188-kiui-box.dtsi")
@@ -97,6 +102,7 @@ class TestDeviceTree(unittest.TestCase):
         self.assertRegex(r.stdout, r"ethernet-phy@0 \{\s*reg = <0x00>;\s*kiui,rmii-tx-offset = <0x05>;")
 
 
+# The committed test-8 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG8), "test-8 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_test4_checklist_still_holds(self):
@@ -113,6 +119,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(b.get("CONFIG_REALTEK_PHY"), "y")
 
 
+# The version strings (os-release, config fragment, QEMU tag) name test 8.
 class TestVersions(unittest.TestCase):
     def test_os_release(self):
         # test 8 or a later build (test_test9.py pins the current one)
@@ -128,6 +135,7 @@ class TestVersions(unittest.TestCase):
         self.assertGreaterEqual(int(m.group(1)), 8)
 
 
+# Strings that must be in the built vmlinux (skipped without a build of this release).
 @unittest.skipUnless(os.path.exists(VMLINUX), "kernel not built")
 class TestVmlinux(unittest.TestCase):
     def test_strings(self):
@@ -140,6 +148,7 @@ class TestVmlinux(unittest.TestCase):
             self.assertIn(s, data, s)
 
 
+# The built out/test8 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T8), "out/test8 not built yet")
 class TestTest8Images(unittest.TestCase):
     def test_planb_images(self):
@@ -168,6 +177,7 @@ class TestTest8Images(unittest.TestCase):
             self.assertIn("  test8/plan-b/boot-planB-uart%d.img\n" % n, sums)
 
 
+# The on-box network loss tools never flash and always restore the PHY.
 class TestLiveTools(unittest.TestCase):
     def test_box_tools_never_flash(self):
         for t in ("box-rmii-loop.sh", "box-rmii-loop.py", "box-tx-phy-check.sh", "box-tx-check.sh"):

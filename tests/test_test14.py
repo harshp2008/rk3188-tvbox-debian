@@ -21,12 +21,14 @@ T14 = os.path.join(ROOT, "out", "test14")
 DTB2 = os.path.join(ROOT, "out", "test14", "dtb", "rk3188-kiui-box-uart2.dtb")
 
 
+# The body of the &emmc node in the board's .dtsi.
 def emmc_node(dtsi):
     m = re.search(r"\n&emmc \{\n(.*?)\n\};\n", dtsi, re.S)
     assert m, "no &emmc node"
     return m.group(1)
 
 
+# Kernel patches 0020 (eMMC read-only) and 0021 (ungate before de-init).
 class TestPatches(unittest.TestCase):
     def test_order_and_count(self):
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
@@ -62,6 +64,7 @@ class TestPatches(unittest.TestCase):
         self.assertIn('GATE(HCLK_EMMC, "hclk_emmc", "hclk_peri", 0, RK2928_CLKGATE_CON(5), 12, GFLAGS)', src)
 
 
+# The eMMC node: enabled, with nothing that could write or damage it.
 class TestDeviceTree(unittest.TestCase):
     def setUp(self):
         self.dtsi = read("kernel", "dts", "rk3188-kiui-box.dtsi")
@@ -84,6 +87,7 @@ class TestDeviceTree(unittest.TestCase):
         self.assertIn("mmc1 = &emmc;", self.dtsi)
 
 
+# The committed test-14 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG14), "test-14 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_only_the_release_changed(self):
@@ -91,6 +95,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual({k for k in set(a) | set(b) if a.get(k) != b.get(k)}, {"CONFIG_LOCALVERSION"})
 
 
+# The version strings (os-release, config fragment, QEMU tag) name test 14.
 class TestVersions(unittest.TestCase):
     def test_names(self):
         o = read("initramfs", "os-release")
@@ -104,6 +109,7 @@ class TestVersions(unittest.TestCase):
         self.assertIn('EMMC_DEV=${EMMC_DEV:-/dev/mmcblk1p10}', read("initramfs", "root-choice.sh"))
 
 
+# The built out/test14 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T14), "out/test14 not built yet")
 class TestImages(unittest.TestCase):
     def test_sums(self):

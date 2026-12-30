@@ -10,11 +10,13 @@ import unittest
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 
+# Text of a repo file, given as path parts.
 def read(*p):
     with open(os.path.join(ROOT, *p)) as f:
         return f.read()
 
 
+# initramfs/init: root search, eMMC limits, USB gadget, first boot.
 class TestInit(unittest.TestCase):
     def setUp(self):
         self.init = read("initramfs", "init")
@@ -62,6 +64,7 @@ class TestInit(unittest.TestCase):
         self.assertGreaterEqual(int(m.group(1)), 8)
 
 
+# The files laid over Debian: nothing secret, the services they enable.
 class TestRootfsOverlay(unittest.TestCase):
     OV = os.path.join(ROOT, "rootfs", "overlay")
 
@@ -133,6 +136,7 @@ class TestRootfsOverlay(unittest.TestCase):
         self.assertEqual(re.findall(r"(?m)^\[([^\]]+)\]", smb), ["global"])
 
 
+# The rootfs and pen drive scripts need no root and refuse unsafe input.
 class TestRecipes(unittest.TestCase):
     def test_build_rootfs_rootless(self):
         t = read("tools", "build-rootfs.sh")
@@ -158,6 +162,7 @@ class TestRecipes(unittest.TestCase):
         self.assertIn("MIN=28000000000", t)
 
 
+# The wanted config symbols and local patch are in the final kernel config.
 class TestKernelConfig(unittest.TestCase):
     def test_fragment_symbols_in_final_config(self):
         cfg = read("kernel", "config-6.18.66-kiui-test2")

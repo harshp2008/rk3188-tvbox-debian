@@ -22,6 +22,7 @@ T20 = os.path.join(ROOT, "out", "test20")
 SRC = os.path.join(ROOT, "src", "linux-6.18.66", "drivers", "clk", "rockchip", "clk-rk3188.c")
 
 
+# Text of the one kernel patch whose file name starts with prefix.
 def patch(prefix):
     d = os.path.join(ROOT, "kernel", "patches")
     n = [x for x in os.listdir(d) if x.startswith(prefix)]
@@ -29,10 +30,12 @@ def patch(prefix):
     return open(os.path.join(d, n[0])).read()
 
 
+# The lines of a patch with the given sign, without it.
 def lines(p, sign):
     return [l[1:] for l in p.splitlines() if l.startswith(sign) and not l.startswith(sign * 3)]
 
 
+# Kernel patch 0027: interrupts off before the reboot CMD0, by default.
 class TestPatch(unittest.TestCase):
     def setUp(self):
         self.p = patch("0027-")
@@ -78,6 +81,7 @@ class TestPatch(unittest.TestCase):
             self.assertEqual(r.returncode, 0, n)
 
 
+# The committed test-20 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG20), "test-20 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_only_the_release_changed(self):
@@ -85,6 +89,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual({k for k in set(a) | set(b) if a.get(k) != b.get(k)}, {"CONFIG_LOCALVERSION"})
 
 
+# The version strings (os-release, config fragment, QEMU tag) name test 20.
 class TestVersions(unittest.TestCase):
     def test_names(self):
         o = read("initramfs", "os-release")
@@ -93,6 +98,7 @@ class TestVersions(unittest.TestCase):
         self.assertRegex(read("kernel", "rk3188-kiui.config"), r'CONFIG_LOCALVERSION="-kiui-test(2\d)"')
 
 
+# The built out/test20 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T20), "out/test20 not built yet")
 class TestImages(unittest.TestCase):
     def test_sums(self):

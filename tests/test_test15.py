@@ -20,6 +20,7 @@ CFG15 = os.path.join(ROOT, "kernel", "config-6.18.66-kiui-test15")
 T15 = os.path.join(ROOT, "out", "test15")
 
 
+# Kernel patch 0022: run-time switches for the eMMC's CMD1 power-up.
 class TestPatch0022(unittest.TestCase):
     def setUp(self):
         self.p = patch("0022-")
@@ -67,6 +68,7 @@ class TestPatch0022(unittest.TestCase):
         self.assertIn("rk3188_emmc_clocks_on();", added(patch("0021-")))
 
 
+# The committed test-15 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG15), "test-15 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_only_the_release_changed(self):
@@ -74,6 +76,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual({k for k in set(a) | set(b) if a.get(k) != b.get(k)}, {"CONFIG_LOCALVERSION"})
 
 
+# The version strings (os-release, config fragment, QEMU tag) name test 15.
 class TestVersions(unittest.TestCase):
     def test_names(self):
         o = read("initramfs", "os-release")
@@ -81,6 +84,7 @@ class TestVersions(unittest.TestCase):
         self.assertIn("mmc_core.kiui_cmd1_", o)
 
 
+# The built out/test15 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T15), "out/test15 not built yet")
 class TestImages(unittest.TestCase):
     def test_sums(self):

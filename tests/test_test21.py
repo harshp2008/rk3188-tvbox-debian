@@ -17,6 +17,7 @@ WANTED = ("CONFIG_NET_CORE", "CONFIG_TUN", "CONFIG_IP_ADVANCED_ROUTER",
           "CONFIG_IP_MULTIPLE_TABLES", "CONFIG_IPV6_MULTIPLE_TABLES")
 
 
+# The config fragment asks for TUN and policy routing; no new patch.
 class TestFragment(unittest.TestCase):
     def test_symbols(self):
         f = read("kernel", "rk3188-kiui.config")
@@ -73,6 +74,7 @@ class TestTailscaleOverlay(unittest.TestCase):
             self.assertNotIn("login.tailscale.com/a/", t)
 
 
+# The committed test-21 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG21), "test-21 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_only_tun_and_policy_routing(self):
@@ -90,6 +92,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(extra, [])
 
 
+# The built out/test21 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T21), "out/test21 not built yet")
 class TestImages(unittest.TestCase):
     def test_sums(self):

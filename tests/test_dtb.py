@@ -17,6 +17,7 @@ from repo_helpers import local_env  # noqa: E402
 UART_BASE = {0: 0x10124000, 1: 0x10126000, 2: 0x20064000, 3: 0x20068000}
 
 
+# A flattened device tree as {node path: {property: bytes}}.
 def parse_fdt(blob):
     magic, total, off_struct, off_strings = struct.unpack_from(">IIII", blob, 0)
     assert magic == 0xD00DFEED, "bad FDT magic"
@@ -51,15 +52,19 @@ def parse_fdt(blob):
     return nodes
 
 
+# A device tree string property.
 def s(v):
     return v.rstrip(b"\0").decode()
 
 
+# A device tree cell-list property as integers.
 def u32s(v):
     return list(struct.unpack(">%dI" % (len(v) // 4), v))
 
 
+# The built device trees against the values taken from the vendor kernel.
 class TestDtbs(unittest.TestCase):
+    # The four shipped DTBs, one per console UART (skips before a build).
     def dtbs(self):
         out = []
         for n in range(4):
@@ -70,6 +75,7 @@ class TestDtbs(unittest.TestCase):
                 out.append((n, f.read()))
         return out
 
+    # The hardware facts every DTB of console uart n must state.
     def check(self, n, blob):
         t = parse_fdt(blob)
         root = t["/"]

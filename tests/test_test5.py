@@ -26,15 +26,18 @@ CFG5 = os.path.join(ROOT, "kernel", "config-6.18.66-kiui-test5")
 IRFS_LIST = os.path.join(ROOT, "build", "initramfs", "initramfs.list")
 
 
+# Text of a repo file, given as path parts.
 def read(*p):
     with open(os.path.join(ROOT, *p)) as f:
         return f.read()
 
 
+# A script without its comment lines, so checks see only what runs.
 def code_of(text):
     return "\n".join(l for l in text.splitlines() if not l.lstrip().startswith("#"))
 
 
+# The committed test-5 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG5), "test-5 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_test4_checklist_still_holds(self):
@@ -53,7 +56,9 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(b["CONFIG_CMDLINE"], a["CONFIG_CMDLINE"])
 
 
+# Kernel patches 0004 to 0006 (USB FIFO, PHY reset, EMAC watchdog).
 class TestPatches(unittest.TestCase):
+    # Text of the one kernel patch whose file name starts with prefix.
     def patch(self, prefix):
         names = [n for n in os.listdir(os.path.join(ROOT, "kernel", "patches")) if n.startswith(prefix)]
         self.assertEqual(len(names), 1, names)
@@ -106,6 +111,7 @@ class TestPatches(unittest.TestCase):
         self.assertEqual([n[:4] for n in names][:6], ["0001", "0002", "0003", "0004", "0005", "0006"])
 
 
+# /init: USB retries, request cap, e2fsck before mounting.
 class TestInit(unittest.TestCase):
     def setUp(self):
         self.init = read("initramfs", "init")
@@ -192,6 +198,7 @@ class TestInit(unittest.TestCase):
         self.assertIn("for d in dev proc sys run; do", sw)
 
 
+# e2fsck is in the initramfs.
 class TestInitramfsContents(unittest.TestCase):
     def test_e2fsck_tool(self):
         t = read("tools", "initramfs-e2fsck.sh")
@@ -217,12 +224,14 @@ class TestInitramfsContents(unittest.TestCase):
         self.assertIn("\nfile /init %s 755 0 0\n" % os.path.join(ROOT, "build", "initramfs", "init"), lst)
 
 
+# The Debian network file matches the kernel's interface name.
 class TestOverlay(unittest.TestCase):
     def test_network_matches_end0(self):
         n = read("rootfs", "overlay", "etc", "systemd", "network", "20-eth0.network")
         self.assertIn("\nName=eth0 end0\n", n)
 
 
+# The built out/test5 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T5), "out/test5 not built yet")
 class TestTest5Images(unittest.TestCase):
     def test_dtbs_identical_to_test4(self):
@@ -271,6 +280,7 @@ class TestTest5Images(unittest.TestCase):
             self.assertIn("  test5/plan-b/boot-planB-uart%d.img\n" % n, sums)
 
 
+# The host tools this test added or changed never write to the box.
 class TestToolsNeverFlash(unittest.TestCase):
     def test_new_tools(self):
         for t in ("initramfs-e2fsck.sh", "qemu-smoke.py"):

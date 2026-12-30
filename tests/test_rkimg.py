@@ -29,6 +29,7 @@ KNOWN = {
 }
 
 
+# A vendor image from data/images or the backup folder, hash-checked; skips if absent.
 def load(name):
     for d in (os.path.join(ROOT, "data", "images"), BACKUP):
         if not d:
@@ -42,6 +43,7 @@ def load(name):
     raise unittest.SkipTest("%s not available" % name)
 
 
+# The Rockchip CRC32 (as rkcrc).
 class TestCrc(unittest.TestCase):
     def test_check_value(self):
         # Rockchip's polynomial is 0x04C10DB7 (NOT the standard 0x04C11DB7), so there
@@ -56,6 +58,7 @@ class TestCrc(unittest.TestCase):
         self.assertEqual(i["crc_stored"], 0xC92A62AB)
 
 
+# Unpacking and repacking the vendor kernel image gives the same bytes.
 class TestKrnlRoundTrip(unittest.TestCase):
     def test_byte_identical(self):
         orig = load("kernel.img")
@@ -81,6 +84,7 @@ class TestKrnlRoundTrip(unittest.TestCase):
                 self.assertEqual(f.read(), orig)
 
 
+# rkimg refuses bad or oversized KRNL images.
 class TestKrnlSafety(unittest.TestCase):
     def test_refuses_too_big(self):
         limit = rkimg.KERNEL_PARTITION_SIZE - rkimg.DEFAULT_MARGIN
@@ -116,6 +120,7 @@ class TestKrnlSafety(unittest.TestCase):
             rkimg.verify_krnl_bytes(bytes(img))
 
 
+# Vendor boot and recovery images survive unpack and repack.
 class TestAndroidRoundTrip(unittest.TestCase):
     def _rt(self, name):
         orig = load(name)
@@ -219,6 +224,7 @@ class TestRockchipId(unittest.TestCase):
     TEST1_PLANB_COMMIT = "147c1bb"
     TEST1_PLANB_SHA = "d764f22783e5a2591cc6f1f8d088c69cf2268215c9316581405ecf04f1bf8041"
 
+    # Kernel and ramdisk of the test-1 image, from git history (skips if absent).
     def test1_parts(self):
         import subprocess
         try:

@@ -59,6 +59,7 @@ PEN = 'LABEL="rootfs" UUID="83019e23" TYPE="ext4"'
 EMMC = 'LABEL="emmcroot" UUID="b7edd070" TYPE="ext4"'
 
 
+# Source root-choice.sh in shell with stub devices; (output, mounts, log).
 def run(shell, **env):
     t = tempfile.mkdtemp(dir=os.path.join(ROOT, "build"))
     try:
@@ -80,8 +81,10 @@ def run(shell, **env):
         shutil.rmtree(t)
 
 
+# Which root the initramfs picks: eMMC, pen drive or override file.
 @unittest.skipUnless(SHELLS, "no busybox ash or dash on the laptop")
 class TestRootChoice(unittest.TestCase):
+    # Run one case in every shell, require the same output, return it.
     def each(self, **env):
         outs = [run(s, **dict(env)) for s in SHELLS]
         for o in outs[1:]:
@@ -171,6 +174,7 @@ class TestRootChoice(unittest.TestCase):
         self.assertIn("RESULT=none", out)
 
 
+# /init sources root-choice.sh and the initramfs packs it.
 class TestWiring(unittest.TestCase):
     def test_init_sources_it_and_list_packs_it(self):
         init = read("initramfs", "init")
@@ -192,6 +196,7 @@ class TestWiring(unittest.TestCase):
         self.assertEqual([n[:4] for n in names][:23], ["%04d" % i for i in range(1, 24)])
 
 
+# The committed test-17 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG17), "test-17 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_only_the_release_changed(self):
@@ -199,6 +204,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual({k for k in set(a) | set(b) if a.get(k) != b.get(k)}, {"CONFIG_LOCALVERSION"})
 
 
+# The version strings (os-release, config fragment, QEMU tag) name test 17.
 class TestVersions(unittest.TestCase):
     def test_names(self):
         o = read("initramfs", "os-release")
@@ -207,6 +213,7 @@ class TestVersions(unittest.TestCase):
             self.assertIn('CONFIG_LOCALVERSION="-kiui-test17"', read("kernel", "config-6.18.66-kiui-test17"))
 
 
+# The built out/test17 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T17), "out/test17 not built yet")
 class TestImages(unittest.TestCase):
     def test_sums(self):

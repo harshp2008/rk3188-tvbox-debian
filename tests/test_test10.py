@@ -27,6 +27,7 @@ VMLINUX = os.path.join(ROOT, "build", "kernel-obj", "vmlinux")
 CLK = os.path.join(ROOT, "src", "linux-6.18.66", "drivers", "clk", "rockchip", "clk-rk3188.c")
 
 
+# The SRAM reset routine as (mnemonic, operands) pairs, from the patch or source text.
 def routine(text):
     m = re.search(r'"rk3188_sram_reset:\\n"\n(.*?)"\t\.global\trk3188_sram_reset_end', text, re.S)
     assert m, "routine not found"
@@ -43,6 +44,7 @@ def later_removed(n):
     return out
 
 
+# Kernel patch 0016: reboot with the vendor loader's own reset routine.
 class TestPatch0016(unittest.TestCase):
     def test_order_and_count(self):
         names = sorted(os.listdir(os.path.join(ROOT, "kernel", "patches")))
@@ -120,6 +122,7 @@ class TestPatch0016(unittest.TestCase):
                 self.assertIn(line, src)
 
 
+# The committed test-10 kernel config: what may differ from the earlier one.
 @unittest.skipUnless(os.path.exists(CFG10), "test-10 kernel not built yet")
 class TestConfig(unittest.TestCase):
     def test_test4_checklist_still_holds(self):
@@ -135,6 +138,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(diff, {"CONFIG_LOCALVERSION"})
 
 
+# The version strings (os-release, config fragment, QEMU tag) name test 10.
 class TestVersions(unittest.TestCase):
     def test_os_release(self):
         o = read("initramfs", "os-release")
@@ -146,6 +150,7 @@ class TestVersions(unittest.TestCase):
         self.assertGreaterEqual(int(re.search(r'CONFIG_LOCALVERSION="-kiui-test(\d+)"', f).group(1)), 10)
 
 
+# Strings that must be in the built vmlinux (skipped without a build of this release).
 @unittest.skipUnless(os.path.exists(VMLINUX), "kernel not built")
 class TestVmlinux(unittest.TestCase):
     def test_strings(self):
@@ -158,6 +163,7 @@ class TestVmlinux(unittest.TestCase):
             self.assertTrue(s in data, s)
 
 
+# The built out/test10 images (skipped until they are built).
 @unittest.skipUnless(os.path.isdir(T10), "out/test10 not built yet")
 class TestTest10Images(unittest.TestCase):
     def test_planb_images(self):
