@@ -13,7 +13,7 @@
 # back intact (PACKET_HOST copies; the PACKET_OUTGOING copies are ignored).
 # A frame with a bad FCS is dropped by the EMAC, so "lost" = damaged on the
 # RMII path (or dropped for lack of RX buffers: rx_missed is printed too).
-import os, socket, struct, sys, time, random, select
+import socket, struct, sys, time, random, select
 
 ETH_P = 0x88b5
 iface, count = sys.argv[1], int(sys.argv[2])
