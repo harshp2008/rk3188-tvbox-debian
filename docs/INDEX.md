@@ -9,6 +9,7 @@ matter, grouped by problem, so you do not have to read all of them.
 | | |
 |---|---|
 | `../README.md` | risk, recovery ladder, step 0 (loader mode) |
+| `ARCHITECTURE.md` | what is in which folder, the build chain, what may not move |
 | `first-test-profile.md` | the recommended first build: eMMC writes all refused, root on a USB stick |
 | `backup-and-restore.md` | backup of your own eMMC (read twice), restore, why never another box's image |
 | `toolkit-real-runs.md` | what `tools/safe/` did on the real box, with output; what is not validated |
