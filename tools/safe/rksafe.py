@@ -2,7 +2,7 @@
 """Shared helpers for the safe-test toolkit (doctor.py, emmc-backup.py,
 flash-boot.py). Standard library only.
 
-Every call to rkflashtool goes through Rk.run(), which only lets through the
+Every call to rkflashtool goes through the Rk class, which only lets through the
 commands a tool was built with. The read-only tools are built without "w", and
 the flasher's "w" is checked against the one sector range it may write.
 """

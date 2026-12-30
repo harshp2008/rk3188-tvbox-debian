@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Drive qemu-system-arm -M virt through the test-4/5/6 initramfs and report.
+"""Drive qemu-system-arm -M virt through the initramfs (test 4 onwards) and report.
 
 Smoke test only (there is no RK3188 machine in QEMU): the kernel is the
 QEMU build of tools/qemu-smoke.sh (same source, patches, fragment and

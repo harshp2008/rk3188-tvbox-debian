@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""Read-only fact gathering from the box over ADB (section 3.2).
+"""Read-only fact gathering from a box still on its stock Android firmware, over
+ADB (section 3.2 of docs/experiments/2026-12-01_1044_first-test-kernel.md).
 
 Every command here only READS (cat/ls/dmesg/id). Nothing is written to the
 box. Output files go only under data/box-dumps/ of this repo. The exact

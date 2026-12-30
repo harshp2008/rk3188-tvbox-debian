@@ -23,7 +23,8 @@ fi
 echo "CONFIG_INITRAMFS_SOURCE=\"$IRFS/initramfs.list\"" >> "$FRAG"
 
 cd "$KSRC"
-# apply local patches (none at the moment; kernel/patches/ keeps them if needed)
+# apply the local patches in kernel/patches/; one whose dry run fails (normally
+# because it is already applied) is skipped
 for p in "$REPO"/kernel/patches/*.patch; do
   [ -e "$p" ] || continue
   patch -p1 --forward --dry-run < "$p" >/dev/null && patch -p1 --forward < "$p"

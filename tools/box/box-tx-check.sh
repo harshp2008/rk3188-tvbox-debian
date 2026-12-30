@@ -2,7 +2,7 @@
 # (copied from the 2026-12-02 test-6 prechecks; needs the laptop http.server:
 #  cd <dir with 20m.bin> && python3 -m http.server 8077 --bind 192.168.1.32
 #  and the same file as /dev/shm/up.bin on the box)
-# run-check.sh NAME OUTDIR : one measurement on the box (test 6 running).
+# box-tx-check.sh NAME OUTDIR : one measurement on the running box.
 #  1. ethtool -S end0 (over the USB link)
 #  2. box downloads 20 MB from the laptop's http.server over Ethernet (box RX)
 #  3. laptop pulls 20 MB from the box over Ethernet via ssh cat (box TX)
