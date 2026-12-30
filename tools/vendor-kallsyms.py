@@ -17,10 +17,12 @@ import struct
 import sys
 
 
+# Little-endian 32-bit word at off.
 def u32(data, off):
     return struct.unpack_from("<I", data, off)[0]
 
 
+# Locate the kallsyms token table and index in a decompressed vendor kernel.
 def find_token_table(data):
     # tokens that are single digits stay single characters: "0\0" ... "9\0"
     pos = data.rfind(b"".join(bytes([c]) + b"\0" for c in b"0123456789"))

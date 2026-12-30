@@ -54,6 +54,7 @@ DEFAULT_MARGIN = 256 * 1024
 VENDOR_KRNL_CONTENT_SIZE = 8 + 0x79C024 + 4  # 7,979,056 bytes
 
 
+# An image was refused: bad format, CRC or size. Nothing is written.
 class RkImgError(Exception):
     pass
 
@@ -104,6 +105,8 @@ def parse_krnl(data):
     }
 
 
+# Wrap a payload in the Rockchip KRNL header and CRC, refusing one too big
+# for the partition.
 def build_krnl(payload, pad_to=None, partition_size=KERNEL_PARTITION_SIZE,
                margin=DEFAULT_MARGIN):
     content = KRNL_MAGIC + struct.pack("<I", len(payload)) + payload + \
@@ -150,6 +153,7 @@ def _pages(n, page):
     return (n + page - 1) // page
 
 
+# Split an Android boot image (v0) into its header fields and parts.
 def parse_android(data):
     if data[:8] != ANDROID_MAGIC:
         raise RkImgError("not an Android boot image")
@@ -281,6 +285,7 @@ def _write_checked(path, data):
         raise RkImgError("read-back of %s differs" % path)
 
 
+# 'info': print what an image file is.
 def cmd_info(a):
     data = _read(a.file)
     print("file: %s  size %d  sha256 %s" % (a.file, len(data), hashlib.sha256(data).hexdigest()))
@@ -325,6 +330,7 @@ def cmd_info(a):
         raise RkImgError("unknown format, magic %r" % data[:8])
 
 
+# 'unpack-krnl': write the payload of a KRNL image.
 def cmd_unpack_krnl(a):
     data = _read(a.file)
     i = parse_krnl(data)
@@ -340,6 +346,7 @@ def cmd_unpack_krnl(a):
     print(json.dumps(meta))
 
 
+# 'pack-krnl': build a KRNL image and verify what was written.
 def cmd_pack_krnl(a):
     payload = _read(a.payload)
     out = build_krnl(payload, a.pad_to, a.partition_size, a.margin)
@@ -354,12 +361,14 @@ def cmd_pack_krnl(a):
               "seen loading something this big" % VENDOR_KRNL_CONTENT_SIZE)
 
 
+# 'verify-krnl': check magic, length, CRC and size.
 def cmd_verify_krnl(a):
     data = _read(a.file)
     i = verify_krnl_bytes(data, a.partition_size, a.margin)
     print("OK %s: payload %d, crc %08x, file %d" % (a.file, i["length"], i["crc_calc"], len(data)))
 
 
+# 'unpack-android': write the parts and header of a boot image.
 def cmd_unpack_android(a):
     data = _read(a.file)
     h, parts = parse_android(data)
@@ -375,6 +384,7 @@ def cmd_unpack_android(a):
     print("unpacked to %s" % a.outdir)
 
 
+# 'pack-android': build a boot image and verify what was written.
 def cmd_pack_android(a):
     kernel = _read(a.kernel)
     ramdisk = _read(a.ramdisk)
@@ -389,6 +399,7 @@ def cmd_pack_android(a):
           % (a.out, len(out), h["id"][:20].hex(), hashlib.sha256(out).hexdigest()))
 
 
+# 'verify-android': check the Rockchip id and size.
 def cmd_verify_android(a):
     data = _read(a.file)
     h, parts = verify_android_bytes(data, a.partition_size)

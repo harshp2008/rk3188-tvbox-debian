@@ -63,6 +63,7 @@ def loader_read(rk, first, count, out=None, label=""):
     return h.hexdigest()
 
 
+# Run a command on the box over ssh, without prompts.
 def ssh(host, cmd, **kw):
     return subprocess.run(["ssh", "-o", "BatchMode=yes", host, cmd], **kw)
 

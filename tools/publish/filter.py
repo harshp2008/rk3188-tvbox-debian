@@ -27,16 +27,19 @@ with open(sys.argv[1], "rb") as f:
         rules.append((rx, rep))
 
 
+# Apply every replacement rule to a byte string.
 def scrub(data):
     for rx, rep in rules:
         data = rx.sub(lambda m, r=rep: r, data)
     return data
 
 
+# git-filter-repo callback: scrub one file version.
 def blob_cb(blob, _metadata):
     blob.data = scrub(blob.data)
 
 
+# git-filter-repo callback: scrub one commit message.
 def message_cb(message):
     return scrub(message)
 

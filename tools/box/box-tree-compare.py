@@ -11,6 +11,8 @@ import stat
 import sys
 
 
+# Metadata and content hash of everything on one filesystem under root,
+# plus the groups of hard-linked files.
 def walk(root):
     out, inodes = {}, {}
     dev = os.lstat(root).st_dev

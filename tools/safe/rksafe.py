@@ -34,6 +34,7 @@ class SafetyError(Exception):
     """A check failed: the tool stops and writes nothing."""
 
 
+# Print why the tool refuses and exit.
 def die(msg, code=2):
     print("REFUSED: " + msg, file=sys.stderr)
     sys.exit(code)
@@ -62,6 +63,7 @@ def load_board(board_dir):
     return conf
 
 
+# The loader-banner lines a board must (or should) show, from loader-banner.txt.
 def load_banner_rules(board_dir):
     rules = []
     with open(os.path.join(board_dir, "loader-banner.txt")) as f:
@@ -134,6 +136,7 @@ def compare_layout(found, known):
     return rows
 
 
+# One partition as text: offset, eMMC sector and size.
 def fmt_part(t, fw):
     if t is None:
         return "-"
@@ -142,6 +145,7 @@ def fmt_part(t, fw):
     return "offset 0x%x (eMMC sector 0x%x), size %s" % (o, o + fw, size)
 
 
+# A byte count as B, KiB, MiB or GiB.
 def human(nbytes):
     for unit in ("B", "KiB", "MiB", "GiB"):
         if nbytes < 1024 or unit == "GiB":
@@ -224,6 +228,7 @@ class Rk:
         lines = [l for l in (p.stdout + p.stderr).splitlines() if "chip version" in l]
         return lines[-1].split("info:", 1)[-1].strip() if lines else ""
 
+    # Write data at sector off, only inside the allowed range.
     def write_range(self, off, data):
         if len(data) % SECTOR:
             raise SafetyError("internal: write data not sector aligned")
@@ -264,10 +269,12 @@ def sha256_file(path, limit=None):
     return h.hexdigest()
 
 
+# SHA-256 of a byte string, in hex.
 def sha256_bytes(b):
     return hashlib.sha256(b).hexdigest()
 
 
+# The backup-info.json of a backup folder.
 def read_backup_info(backup_dir):
     path = os.path.join(backup_dir, "backup-info.json")
     if not os.path.isfile(path):

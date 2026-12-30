@@ -9,8 +9,10 @@ name = os.path.basename(dev)
 disk = re.sub(r'p?\d+$', '', name) if not name.startswith('sd') else re.sub(r'\d+$', '', name)
 size = int(open('/sys/class/block/%s/size' % name).read()) * 512
 EV = re.compile(r'reset high-speed USB device|I/O error|hostbyte=0x0[1-9]|USB disconnect|mmc\d+: (error|timeout)|Buffer I/O error|blk_update_request')
+# The kernel log, one string per line.
 def kmsg_lines():
     return subprocess.run(['dmesg'], capture_output=True, text=True).stdout.splitlines()
+# The disk's SCSI error/timeout counters and read totals, from sysfs.
 def counters():
     p = '/sys/block/%s/device/' % disk
     out = {}
@@ -22,6 +24,8 @@ def counters():
     return out
 fd = os.open(dev, os.O_RDONLY | os.O_DIRECT)
 buf = mmap.mmap(-1, 1 << 20)
+# One read pass over the offsets in gen with bs-byte reads; prints speed, latency
+# and new kernel events, returns the CRCs of a sequential pass.
 def phase(label, gen, bs):
     k0 = len(kmsg_lines()); c0 = counters(); t0 = time.time(); n = 0; lat = []; crcs = []; fails = 0
     mv = memoryview(buf)[:bs]

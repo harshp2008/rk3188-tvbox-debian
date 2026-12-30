@@ -26,6 +26,7 @@ s = socket.socket(socket.AF_PACKET, socket.SOCK_RAW, socket.htons(ETH_P))
 s.bind((iface, ETH_P))
 s.setsockopt(socket.SOL_SOCKET, socket.SO_RCVBUF, 4 << 20)
 
+# One interface statistics counter from sysfs, -1 if absent.
 def stat(name):
     try:
         return int(open("/sys/class/net/%s/statistics/%s" % (iface, name)).read())
