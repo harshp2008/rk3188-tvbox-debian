@@ -97,9 +97,12 @@ Undo newest first.
 | `2bf221a` | docs | `git revert 2bf221a` |
 
 Everything at once: the work is only on branch `cleanup/2026-12`;
-`git worktree remove build/worktrees/cleanup-2026-12`, then
+`git worktree remove --force build/worktrees/cleanup-2026-12`, then
 `git branch -D cleanup/2026-12`, leaves `master` and `rk3188-publish` as they
-were.
+were. `--force` is needed because the worktree still holds links to the main
+checkout's build inputs (`src`, `toolchain`, `out`, `build/*`, `local.*`,
+`data/images/*.img`); removing it deletes the links, not what they point at.
+They were left because the laptop's command guard refused a bulk delete.
 
 ## The public copy and pull request
 
