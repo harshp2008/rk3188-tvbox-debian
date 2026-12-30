@@ -3,7 +3,7 @@
 # (for a root that was built before the fix, e.g. emmcroot copied 2026-12-03).
 # A new rootfs build gets the same files from rootfs/overlay.
 #
-#   tools/box-install-ttygs0-stop.sh [root@192.168.7.2]
+#   tools/box/box-install-ttygs0-stop.sh [root@192.168.7.2]
 #
 # Copies 4 files from rootfs/overlay, sets modes, reloads systemd and starts
 # the helper unit. Writes only to the box's running root (/etc/systemd/system,
@@ -12,7 +12,7 @@
 # Why: docs/experiments/2026-12-04_1300_gadget-console-and-pendrive-resets.md
 set -euo pipefail
 BOX=${1:-root@192.168.7.2}
-OV=$(cd "$(dirname "$0")/../rootfs/overlay" && pwd)
+OV=$(cd "$(dirname "$0")/../../rootfs/overlay" && pwd)
 SSH=(ssh -o BatchMode=yes -o ConnectTimeout=5 "$BOX")
 files=(
 	"etc/systemd/system/serial-getty@ttyGS0.service.d/20-rk3188-stop-session.conf"

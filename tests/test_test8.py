@@ -171,21 +171,21 @@ class TestTest8Images(unittest.TestCase):
 class TestLiveTools(unittest.TestCase):
     def test_box_tools_never_flash(self):
         for t in ("box-rmii-loop.sh", "box-rmii-loop.py", "box-tx-phy-check.sh", "box-tx-check.sh"):
-            code = read("tools", t)
+            code = read("tools", "box", t)
             self.assertNotRegex(code, r"rkflashtool|\badb\b|\bsudo\b|\bdd\b", t)
 
     def test_loop_wrapper_always_restores(self):
-        s = read("tools", "box-rmii-loop.sh")
+        s = read("tools", "box", "box-rmii-loop.sh")
         self.assertIn("trap restore EXIT INT TERM", s)
         self.assertIn("./mii -i $IF w 0 0x2100", s)
         self.assertIn("ethtool -s $IF autoneg on", s)
-        r = subprocess.run(["sh", "-n", os.path.join(ROOT, "tools", "box-rmii-loop.sh")])
+        r = subprocess.run(["sh", "-n", os.path.join(ROOT, "tools", "box", "box-rmii-loop.sh")])
         self.assertEqual(r.returncode, 0)
 
     def test_phy_check_restores(self):
-        s = read("tools", "box-tx-phy-check.sh")
+        s = read("tools", "box", "box-tx-phy-check.sh")
         self.assertIn("trap restore EXIT", s)
-        r = subprocess.run(["bash", "-n", os.path.join(ROOT, "tools", "box-tx-phy-check.sh")])
+        r = subprocess.run(["bash", "-n", os.path.join(ROOT, "tools", "box", "box-tx-phy-check.sh")])
         self.assertEqual(r.returncode, 0)
 
 
